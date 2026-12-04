@@ -1,0 +1,16 @@
+sector,pipeline,center_btjd,offset_hours,coverage,depth_ppt
+88,SPOC,3696.03482,-1,adequate,0.567
+88,SPOC,3696.03482,0,adequate,0.718
+88,SPOC,3696.03482,1,adequate,0.543
+89,SPOC,3726.56492,-1,adequate,1.873
+89,SPOC,3726.56492,0,adequate,1.981
+89,SPOC,3726.56492,1,adequate,1.397
+88,QLP,3696.03482,-1,adequate,-0.048
+88,QLP,3696.03482,0,adequate,-0.381
+88,QLP,3696.03482,1,adequate,-0.207
+89,QLP,3726.56492,-1,adequate,3.034
+89,QLP,3726.56492,0,adequate,3.000
+89,QLP,3726.56492,1,adequate,1.654
+99,QLP,4062.39607,-1,insufficient,
+99,QLP,4062.39607,0,insufficient,
+99,QLP,4062.39607,1,insufficient,
