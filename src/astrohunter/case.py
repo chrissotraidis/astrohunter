@@ -291,13 +291,17 @@ def opinions(p: Project) -> list[dict]:
 CATALOGUES = ("simbad", "vsx", "tess_eb", "toi")
 
 
-def reasons(p: Project) -> dict:
+def reasons(p: Project, windows: bool = True) -> dict:
     """The reasons for and against the target's find, from what the reveals and checks recorded, and the checks still
-    open. Shown beside Decide, as Dighouse shows a find's For and Against."""
+    open. Shown beside Decide, as Dighouse shows a find's For and Against. With windows off, only the checks and
+    opinions are listed, for a page that lists each window already."""
     pro, con, open_ = [], [], []
-    for reveal in reveals(p):
+    revealed = reveals(p) if windows else []
+    for reveal in revealed:
+        # With more than one prediction, each window says which prediction it tested.
+        which = f" ({reveal['prediction']})" if len(revealed) > 1 else ""
         for w in reveal.get("windows", []):
-            where = f"sector {w['sector']}" if w.get("sector") else "the held-back season"
+            where = (f"sector {w['sector']}" if w.get("sector") else "the held-back season") + which
             if w["state"] in ("both_dim", "dims", "lands"):
                 pro.append(f"{w['words']} in {where}")
             elif w["state"] in ("disagree", "no_dip", "misses"):

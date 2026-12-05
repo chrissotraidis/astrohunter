@@ -49,7 +49,7 @@ struct ToolboxView: View {
 }
 
 /// A row of small pills, one of them chosen. Used wherever a picture has more than one side to show.
-private struct Chips: View {
+struct Chips: View {
     let names: [String]
     @Binding var pick: Int
 
@@ -96,7 +96,7 @@ private func caption(_ text: String) -> some View {
 
 // MARK: - How a search works
 
-/// One real search, stage by stage: Monks Mound at Cahokia, run as a test on a site everyone knows.
+/// Two real searches, stage by stage: TIC 1504460's two dips and WISE 0855−0714's motion.
 private struct HowTab: View {
     @EnvironmentObject var app: AppState
     @EnvironmentObject var setup: Setup
@@ -109,7 +109,7 @@ private struct HowTab: View {
         let pack = packs[at]
         let flow = ToolGuide.workflows.first { $0.id == pack.flow }
         if !setup.toolsReady { SetupChecklist() }
-        Text("One real search, at Cahokia in Illinois. Step through it and try each picture.")
+        Text("Two real searches, TIC 1504460 and WISE 0855−0714. Step through them and try each picture.")
             .font(.system(size: 13.5 * Theme.scale)).foregroundStyle(Theme.dim)
 
         StageRail(stage: at) { stage = $0 }
@@ -121,7 +121,7 @@ private struct HowTab: View {
                     Text(pack.summary).font(.system(size: 14 * Theme.scale)).foregroundStyle(Theme.text.opacity(0.86))
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                StageArt(stage: at).frame(maxWidth: .infinity, alignment: .leading)
+                SkyStageArt(stage: at).frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(16)
             .id(at).arrives()
@@ -132,17 +132,17 @@ private struct HowTab: View {
                 Text("Stage \(at + 1) of \(packs.count)").font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint).lineLimit(1)
             }
             let onward = HStack(spacing: 10) {
-                Button { showTools = true } label: { Label("\(pack.tools.count) tools", systemImage: "wrench.and.screwdriver") }
+                Button { showTools = true } label: { Label("\(pack.tools.count) tool\(pack.tools.count == 1 ? "" : "s")", systemImage: "wrench.and.screwdriver") }
                     .buttonStyle(SecondaryButton()).help("The tools the agent uses at this stage")
                     .popover(isPresented: $showTools, arrowEdge: .top) { ToolList(pack: pack).popoverSurface() }
                 if let flow, app.state(of: flow).ready {
-                    Button(flow.id == "choose" ? "Pick a place on the map" : "Run this stage") { app.run(flow) }.buttonStyle(SecondaryButton())
-                        .help(flow.id == "choose" ? "Opens New project with the map." : flow.scope == .project ? "Runs on the open project." : "Starts a chat.")
+                    Button(flow.id == "research" ? "Suggest a target" : "Run this stage") { app.run(flow) }.buttonStyle(SecondaryButton())
+                        .help(flow.scope == .project ? "Runs on the open project." : "Starts a chat.")
                 }
                 if at < packs.count - 1 {
                     Button("Next: \(packs[at + 1].short)") { stage = at + 1 }.buttonStyle(PrimaryButton()).help(packs[at + 1].title)
                 } else {
-                    Button("Try it yourself") { app.startProject(from: StartingPoints.all[0]) }.buttonStyle(PrimaryButton())
+                    Button("Try it yourself") { Task { await app.startExample("tic-1504460") } }.buttonStyle(PrimaryButton())
                 }
             }
             ViewThatFits(in: .horizontal) {
@@ -817,24 +817,16 @@ private struct DataTab: View {
         get { appState.toolboxDetail }
         nonmutating set { appState.toolboxDetail = newValue }
     }
-    @State private var layer: String?
     @State private var asking: ToolGuide.DataSource?
-    /// A place clicked on the map: its name as the sources name where they reach, or "" for somewhere only the
-    /// worldwide sources reach; with where it was, to start a project there.
-    @State private var picked: (name: String, lon: Double, lat: Double)?
+    /// A position clicked on the sky map.
+    @State private var picked: (ra: Double, dec: Double)?
+    @EnvironmentObject private var store: ProjectStore
 
-    /// The sources that reach the picked place: those named for it, and those that reach the whole world.
+    /// The sources that reach the picked position: MAST only where TESS has looked, every other source everywhere.
     private var shown: [ToolGuide.DataSource] {
-        guard let picked else { return ToolGuide.allSources }
-        func norm(_ s: String) -> String { s.lowercased().replacingOccurrences(of: "the ", with: "") }
-        return ToolGuide.allSources.filter { source in
-            let reach = norm(source.reach)
-            return reach.hasPrefix("worldwide") || (!picked.name.isEmpty && reach.hasPrefix(norm(picked.name)))
-        }
+        guard let picked, TESSCoverage.sectors(ra: picked.ra, dec: picked.dec) == 0 else { return ToolGuide.allSources }
+        return ToolGuide.allSources.filter { $0.name != "MAST" }
     }
-
-    private let layers: [(id: String, name: String)] = [("us", "United States"), ("national", "National ground models"),
-                                                         ("surveys", "Surveys flown for archaeology"), ("sonar", "Sonar, the seafloor"), ("ancient", "Ancient places on record")]
 
     var body: some View {
         Group {
@@ -844,7 +836,7 @@ private struct DataTab: View {
                 overview
             }
         }
-        .task { await app.loadSurveys(); await probe() }
+        .task { await probe() }
         .confirmationDialog(asking.map { "Ask the agent about \($0.name)?" } ?? "", isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }),
                             titleVisibility: .visible) {
             Button("Start a chat") { if let asking { app.askGeneral(asking.ask) }; asking = nil }
@@ -856,7 +848,7 @@ private struct DataTab: View {
 
     @ViewBuilder private var overview: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text("All of it is public and needs no account. Click a place on the map to see what reaches it, or press a source to see what AstroHunter takes from it.")
+            Text("All of it is public and needs no account. Click the sky to see what reaches a position, or press a source to see what AstroHunter takes from it.")
                 .font(.system(size: 13.5 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
             if let checked {
@@ -869,34 +861,21 @@ private struct DataTab: View {
                 .help("Sends a small test request to each service from this Mac.")
         }
         VStack(alignment: .leading, spacing: 10) {
-            ZoomableCoverage(highlight: layer, surveys: app.surveys.map(\.box)) { lon, lat in
-                withAnimation(Motion.ease(0.15)) { picked = (Reach.place(lon: lon, lat: lat) ?? "", lon, lat) }
+            SkyMap(dots: NewSkyProjectView.targets(of: store.projects),
+                   chosen: picked.map { SkyMap.Dot(name: "", ra: $0.ra, dec: $0.dec) }) { ra, dec in
+                withAnimation(Motion.ease(0.15)) { picked = (ra, dec) }
             }
-            Flow(spacing: 6) {
-                ForEach(layers, id: \.id) { item in
-                    Button { layer = layer == item.id ? nil : item.id } label: {
-                        HStack(spacing: 6) {
-                            mark(item.id)
-                            Text(item.name).font(.system(size: 12 * Theme.scale, weight: .medium)).foregroundStyle(layer == item.id ? Theme.text : Theme.dim)
-                        }
-                        .padding(.horizontal, 10).frame(height: 26)
-                        .background(Capsule().fill(Theme.ink.opacity(layer == item.id ? 0.12 : 0.05))).contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            caption("Lidar is open in few places. Maps, site lists and papers are read worldwide.")
+            .frame(maxWidth: .infinity)
+            caption("Shaded: where TESS has taken images, through sector \(TESSCoverage.lastSector), brighter where it looked more often. NEOWISE, the catalogues and the papers reach the whole sky. Dots: your projects' stars. Click the sky to see what reaches a position.")
         }
         if let picked {
             HStack(spacing: 10) {
-                Image(systemName: "mappin.circle.fill").foregroundStyle(Theme.tan)
-                Text(picked.name.isEmpty ? "No open lidar here. These sources reach everywhere: maps, site lists and papers."
-                     : "\(picked.name): \(shown.count) sources reach it.")
+                Image(systemName: "scope").foregroundStyle(Theme.tan)
+                Text(String(format: "RA %.2f°, Dec %+.2f°: ", picked.ra, picked.dec).replacingOccurrences(of: "-", with: "−")
+                     + (TESSCoverage.sectors(ra: picked.ra, dec: picked.dec) > 0 ? "\(shown.count) sources reach it." : "TESS has not looked here. \(shown.count) sources reach it."))
                     .font(.system(size: 13.5 * Theme.scale, weight: .medium)).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
-                if !picked.name.isEmpty {
-                    Button("Start a project here") { app.startProject(near: picked.lat, lon: picked.lon) }.buttonStyle(PrimaryButton())
-                }
+                Button("Start a project here") { app.startProject(at: String(format: "%.4f %+.4f", picked.ra, picked.dec)) }.buttonStyle(PrimaryButton())
                 Button("Show all") { withAnimation(Motion.ease(0.15)) { self.picked = nil } }.buttonStyle(SecondaryButton())
             }
             .padding(12).panel(radius: 12)
@@ -912,16 +891,6 @@ private struct DataTab: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading).panel(padding: 14)
-        }
-    }
-
-    @ViewBuilder private func mark(_ id: String) -> some View {
-        switch id {
-        case "us": RoundedRectangle(cornerRadius: 2).fill(Theme.tan).frame(width: 10, height: 10)
-        case "national": RoundedRectangle(cornerRadius: 2).fill(Theme.green).frame(width: 10, height: 10)
-        case "surveys": Circle().fill(Theme.amber).frame(width: 9, height: 9)
-        case "sonar": RoundedRectangle(cornerRadius: 2).fill(Theme.water).frame(width: 10, height: 10)
-        default: RoundedRectangle(cornerRadius: 2).strokeBorder(Theme.dim, style: StrokeStyle(lineWidth: 1.2, dash: [3, 2])).frame(width: 10, height: 10)
         }
     }
 
@@ -960,7 +929,7 @@ private struct DataTab: View {
 
     /// One service: a large picture made from its data, what AstroHunter takes, where it reaches, and one thing to try.
     @ViewBuilder private func page(_ source: ToolGuide.DataSource) -> some View {
-        Button { open = nil } label: { Label("All open data", systemImage: "chevron.left") }.buttonStyle(SecondaryButton())
+        Button { open = nil } label: { Label("All public data", systemImage: "chevron.left") }.buttonStyle(SecondaryButton())
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .top, spacing: 24) {
                 art(source).frame(width: 440)
@@ -995,7 +964,7 @@ private struct DataTab: View {
                     Text("“\(source.ask)”").font(.system(size: 13.5 * Theme.scale)).italic().foregroundStyle(Theme.text.opacity(0.9))
                         .fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 12) {
-                        Button { asking = source } label: { Label("Ask the agent…", glyph: "dig.trowel") }.buttonStyle(PrimaryButton())
+                        Button { asking = source } label: { Label("Ask the agent…", systemImage: "bubble.left") }.buttonStyle(PrimaryButton())
                         if let url = URL(string: source.url) {
                             Link(destination: url) { Label(url.host ?? source.url, systemImage: "arrow.up.right") }
                                 .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.accent)
@@ -1020,22 +989,15 @@ private struct DataTab: View {
             Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
         } else {
             Rectangle().fill(Theme.side).overlay(
-                Image(systemName: source.image == "papers" ? "books.vertical" : source.image == "records" ? "doc.text" : "building.columns")
-                    .font(.system(size: 16 * Theme.scale)).foregroundStyle(Theme.tan.opacity(0.85)))
+                Image(systemName: Self.symbol(source)).font(.system(size: 16 * Theme.scale)).foregroundStyle(Theme.tan.opacity(0.85)))
         }
     }
 
     @ViewBuilder private func art(_ source: ToolGuide.DataSource) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            if source.image == "papers" {
-                PapersArt(then: ("", ""))
-            } else if source.image == "records" {
-                PapersArt(papers: [("11Ms136", "Site · Illinois Site Files · Madison County", true), ("11Ms99", "Site · Illinois Site Files · Madison County", true),
-                                   ("11S1232", "Site · Illinois Site Files · Saint Clair County", true), ("11Ms1672", "Site · Illinois Site Files · Madison County", true)],
-                          yes: "Public record", no: "", then: ("", ""))
-            } else if source.image.isEmpty {
+            if Tour.image(source.image) == nil, !source.image.hasPrefix("start:") {
                 RoundedRectangle(cornerRadius: 12).fill(Theme.side).frame(height: 220)
-                    .overlay(Image(systemName: "building.columns").font(.system(size: 54 * Theme.scale, weight: .light)).foregroundStyle(Theme.tan.opacity(0.8)))
+                    .overlay(Image(systemName: Self.symbol(source)).font(.system(size: 54 * Theme.scale, weight: .light)).foregroundStyle(Theme.tan.opacity(0.8)))
             } else if let image = source.image.hasPrefix("start:")
                         ? StartingPoints.image(named: String(source.image.dropFirst(6))) : Tour.image(source.image) {
                 Image(nsImage: image).resizable().aspectRatio(contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 12))
@@ -1043,6 +1005,11 @@ private struct DataTab: View {
             }
             if !source.caption.isEmpty { caption(source.caption) }
         }
+    }
+
+    /// The drawing for a source that has no picture of its own data.
+    private static func symbol(_ source: ToolGuide.DataSource) -> String {
+        ["papers": "books.vertical", "records": "doc.text", "planets": "circle.circle", "asteroids": "smallcircle.filled.circle"][source.image] ?? "building.columns"
     }
 
     private func probe() async {
@@ -1062,11 +1029,13 @@ private struct DataTab: View {
         await withTaskGroup(of: (String, Bool, Bool).self) { group in
             for source in ToolGuide.allSources {
                 group.addTask {
-                    async let main = answers(source.probe)
+                    // The service is up when its address, or any mirror the tools fall back to, answers.
+                    var main = false
+                    for address in [source.probe] + source.mirrors where !main { main = await answers(address) }
                     // The second part is up when any of its addresses answers.
                     var second = source.alsoProbe.isEmpty
                     for address in source.alsoProbe where !second { second = await answers(address) }
-                    return (source.name, await main, second)
+                    return (source.name, main, second)
                 }
             }
             for await (name, ok, second) in group {

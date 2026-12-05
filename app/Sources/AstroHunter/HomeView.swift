@@ -581,6 +581,12 @@ private struct Desk: View {
     /// Where a project stands, in a few words, from its counts and whether it is a blind test.
     nonisolated static func standing(_ it: ProjectStore.Glance, root: String) -> String {
         func count(_ n: Int, _ word: String) -> String { "\(n.formatted()) \(word)\(n == 1 ? "" : "s")" }
+        if let sky = SkyCase.read(root) {
+            return sky.predictions.isEmpty ? "No prediction yet"
+                : sky.reveals.count < sky.predictions.count ? "\(count(sky.predictions.count - sky.reveals.count, "prediction")) to reveal"
+                : sky.decisions.isEmpty ? "Waiting for your decision"
+                : "Decided: \((sky.decisions.last?["words"] as? String) ?? "")"
+        }
         let test = FileManager.default.fileExists(atPath: root + "/private/state/test.json")
         let scored = FileManager.default.fileExists(atPath: root + "/private/state/score.json")
         return test && scored ? "Its blind test is scored"
@@ -611,14 +617,20 @@ private struct Desk: View {
         }.value
         guard let (newest, all) = found else { recents = []; inbox = []; leads = []; return }
         let blind = Set(store.blindTests)
-        inbox = zip(refs, all).filter { !blind.contains($0.0.path) && $0.1.needsYou + $0.1.toAgree > 0 }
+        // A star whose predictions are all revealed and that is not decided waits for its one decision.
+        let stars = refs.compactMap { ref in SkyCase.read(ref.path).map { (ref: ref, sky: $0) } }
+        let starsWaiting = stars.filter { !$0.sky.predictions.isEmpty && $0.sky.reveals.count == $0.sky.predictions.count && $0.sky.decisions.isEmpty }
+        inbox = (zip(refs, all).filter { !blind.contains($0.0.path) && $0.1.needsYou + $0.1.toAgree > 0 }
             .map { (ref: $0.0, needs: $0.1.needsYou, agree: $0.1.toAgree) }
+            + starsWaiting.map { (ref: $0.ref, needs: 1, agree: 0) })
             .sorted { $0.needs * 10 + $0.agree > $1.needs * 10 + $1.agree }
         leads = Self.strongest(refs, all, skipping: blind)
         recents = newest
         func count(_ n: Int, _ word: String) -> String { "\(n.formatted()) \(word)\(n == 1 ? "" : "s")" }
-        let finds = all.reduce(0) { $0 + $1.finds }
-        let decided = finds - all.reduce(0) { $0 + $1.undecided }
+        // A revealed star counts as a find, and its decision as one decided.
+        let revealedStars = stars.filter { !$0.sky.reveals.isEmpty }
+        let finds = all.reduce(0) { $0 + $1.finds } + revealedStars.count
+        let decided = finds - all.reduce(0) { $0 + $1.undecided } - revealedStars.filter { $0.sky.decisions.isEmpty }.count
         totals = "\(count(all.count, "project")) · \(count(finds, "find")) · \(decided.formatted()) decided"
         Self.last = Reading(totals: totals, recents: recents, session: session, inbox: inbox, leads: leads)
     }

@@ -9,11 +9,11 @@ enum ClaudeCode {
         String(id.dropFirst("claude-code/".count)).replacingOccurrences(of: "claude-", with: "")
     }
 
-    /// Ask a Claude model through Claude Code what one lidar picture shows, to see that it answers and reads images.
+    /// Ask a Claude model through Claude Code what one NEOWISE picture shows, to see that it answers and reads images.
     static func describe(_ claude: String, model: String, picture: String) async -> (ok: Bool, text: String) {
         guard let data = FileManager.default.contents(atPath: picture) else { return (false, "The test picture is missing.") }
         let message: [String: Any] = ["type": "user", "message": ["role": "user", "content": [
-            ["type": "text", "text": "This is a lidar picture of bare ground. In one short sentence, what does it show?"],
+            ["type": "text", "text": "This is a NEOWISE infrared picture of a patch of sky. In one short sentence, what does it show?"],
             ["type": "image", "source": ["type": "base64", "media_type": "image/jpeg", "data": data.base64EncodedString()]],
         ]]]
         guard let line = try? JSONSerialization.data(withJSONObject: message) else { return (false, "Could not write the question.") }

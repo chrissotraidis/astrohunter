@@ -175,7 +175,7 @@ private struct AccountSettings: View {
     private var warnings: [String] {
         var out: [String] = []
         if let notice = app.modelNotice { out.append(notice) }
-        if let m = app.model, !m.readsImages { out.append("\(m.name) cannot read images, so it cannot look at tiles. Choose a model that reads images.") }
+        if let m = app.model, !m.readsImages { out.append("\(m.name) cannot read images, so it cannot look at light curves or blinks. Choose a model that reads images.") }
         if app.secondModelID == nil { out.append("No second opinion model is chosen, so finds cannot get an independent second opinion.") }
         if let refusal = app.refusedSecondModel, app.secondOpinionModels.isEmpty {
             out.append("\(app.secondModelName) refused the last second opinion: \(ProjectOverview.shortReason(refusal)) Choose another model.")
@@ -211,7 +211,7 @@ private struct AccountSettings: View {
         }
         account
         ClaudeAccount()
-        Text("The search inside AstroHunter runs through Codex, so it needs ChatGPT, an OpenAI key, or a router such as OpenCodex. With Claude alone, search from Claude Code and decide the finds here.")
+        Text("The search inside AstroHunter runs through Codex, so it needs ChatGPT, an OpenAI key, or a router such as OpenCodex. With Claude alone, search from Claude Code and decide here.")
             .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
 
         VStack(spacing: 0) {
@@ -232,7 +232,7 @@ private struct AccountSettings: View {
             }
         }
         VStack(spacing: 0) {
-            SettingRow(title: "Model", note: "Runs the search and looks at every tile, so it must read images.") {
+            SettingRow(title: "Model", note: "Runs the search and looks at the light curves and images, so it must read images.") {
                 ModelPicker(title: app.modelName, models: engine.models, current: app.model?.id) { app.modelID = $0.id; app.modelNotice = nil }
             }
             Hairline()
@@ -323,7 +323,7 @@ private struct AccountSettings: View {
         .panel()
     }
 
-    /// The second-opinion models in the order they are asked, each with a check that sends it one lidar picture.
+    /// The second-opinion models in the order they are asked, each with a check that sends it one NEOWISE picture.
     private var secondOrder: some View {
         // The chosen model, then the defaults this Mac offers (the same model is listed once whichever way it is reached).
         let ids = ([app.secondModelID].compactMap { $0 } + ModelInfo.secondOpinionOrder.filter { id in app.opinionChoices.contains { $0.id == id } })
@@ -333,7 +333,7 @@ private struct AccountSettings: View {
         return VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(ids.count > 1 ? "Asked in this order" : "Check that it answers").font(.system(size: 13.5 * Theme.scale, weight: .medium))
-                Text("Check sends one lidar picture and shows the reply. GPT-6 Luna costs least; Claude Sonnet found more known features in a test (19 of 24, against 9).")
+                Text("Check sends one NEOWISE picture and shows the reply. The first model that answers, and did not make the prediction, gives the opinion.")
                     .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.dim).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
             }
             ForEach(Array(ids.enumerated()), id: \.element) { i, id in
@@ -357,7 +357,7 @@ private struct AccountSettings: View {
                     if model != nil {
                         Button("Check") { app.checkModel(id) }.buttonStyle(SecondaryButton())
                             .disabled(app.modelCheck[id]?.text == "Asking…")
-                            .help("Sends the model one lidar picture and shows what it says.")
+                            .help("Sends the model one NEOWISE picture and shows what it says.")
                     }
                 }
             }
@@ -572,14 +572,14 @@ private struct DataSettings: View {
 
         StorageSettings()
 
-        GroupTitle("Privacy") { StatusWord(ok: true, text: "Locations never leave this Mac") }
+        GroupTitle("Privacy") { StatusWord(ok: true, text: "Keys and sign-ins never leave this Mac") }
         PrivacyTable()
 
         GroupTitle("Free keys") {
-            Text("Two open data services ask for one").font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint)
+            Text("One open data service asks for one").font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint)
         }
         OpenDataKeys()
-        Text("Each key is checked with its own service when you save it, and sent nowhere else. Finland and Sweden also give their lidar to a free account. AstroHunter does not read those two yet.")
+        Text("Each key is checked with its own service when you save it, and sent nowhere else.")
             .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
     }
 }
@@ -598,10 +598,7 @@ private struct StorageSettings: View {
 
     /// The downloads kept outside the projects: what a person would call each, what it is, and whether it can be cleared.
     private static var kept: [(id: String, title: String, about: String, color: Color)] {
-        [("loose", "Raw points no project holds", "Kept in case a search returns to the same ground.", Theme.amber),
-         ("files", "Lidar files as downloaded", "Kept so the same file is not downloaded twice.", Theme.water),
-         ("national", "National ground models", "Map sheets from national services, kept for the next search nearby.", Theme.violet),
-         ("quicklook", "Quick looks", "The pictures behind What is this?", Theme.rose)]
+        [("files", "Archive files as downloaded", "Kept so the same file is not downloaded twice.", Theme.water)]
     }
 
     private func bytes(_ id: String, in use: DiskUse) -> Int64 { id == "loose" ? use.loose : use.kept[id] ?? 0 }
@@ -618,7 +615,7 @@ private struct StorageSettings: View {
         if let use {
             VStack(spacing: 0) {
                 bar(use).padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 6)
-                part(Theme.tan, "Projects", "\(use.byProject.count) folders: the ground, the pictures, the finds and your decisions.", use.projects) {
+                part(Theme.tan, "Projects", "\(use.byProject.count) folders: the observations, the pictures, the case records and your decisions.", use.projects) {
                     Button(listing ? "Hide the list" : "List them") { withAnimation(Motion.ease(0.15)) { listing.toggle() } }.buttonStyle(SecondaryButton())
                 }
                 if listing { projects(use) }
@@ -760,17 +757,15 @@ private struct PrivacyTable: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            row("mappin.and.ellipse", "Locations", "in each project's private folder")
+            row("scope", "Positions", "in each project's case record: in astronomy a position names the target, so it goes with the project")
             Hairline()
-            row("doc.text", "Records, notes and reports", "carry no location; a report is a draft only you send")
+            row("doc.text", "Records, notes and reports", "in the project folder; a report is a draft only you send")
             Hairline()
             row("key", "Keys", "in a file only you can read")
             Hairline()
             row("bubble.left", "Messages and pictures", "to the model you chose, through the engine", to: "Model provider")
             Hairline()
-            row("magnifyingglass", "An area or search words", "to the open data service asked, and nothing else", to: "Open data")
-            Hairline()
-            row("map", "Where you look in New project", "its map is Apple's, as are Open in Maps and Name the nearest town", to: "Apple Maps")
+            row("magnifyingglass", "A position or search words", "to the archive asked, and nothing else", to: "Archives")
             Hairline()
             row("arrow.down.circle", "A version check, once a day", "asks for the latest version number", to: "GitHub",
                 trailing: AnyView(Toggle("", isOn: $checkUpdates).labelsHidden().toggleStyle(.switch).controlSize(.small)
@@ -799,15 +794,11 @@ private struct PrivacyTable: View {
     }
 }
 
-/// Accounts some open data services ask for. Denmark's ground model needs a free token from Dataforsyningen; OpenAlex,
-/// where the literature is searched, shares a small daily budget among everyone without a key.
+/// Accounts open data services ask for. OpenAlex, where the literature is searched, shares a small daily budget among
+/// everyone without a key.
 private struct OpenDataKeys: View {
     var body: some View {
         VStack(spacing: 0) {
-            KeyRow(name: "dataforsyningen", service: "Dataforsyningen", title: "Denmark's ground model", field: "token", get: "Get a token",
-                   note: "Dataforsyningen gives a token with a free account. Without it, Denmark cannot be searched.",
-                   link: "https://confluence.kds.dk/display/MYD/Log%2Bind%2Bog%2BToken")
-            Hairline()
             KeyRow(name: "openalex", service: "OpenAlex", title: "Books and papers (OpenAlex)", field: "key", get: "Get a key",
                    note: "Without a key, your network shares about 100 literature searches a day, then Crossref is used. Asking for a key sends OpenAlex your email address.",
                    link: "https://help.openalex.org/api/authentication/")
@@ -957,19 +948,19 @@ private struct ToolsSettings: View {
     private var example: some View {
         HStack(alignment: .top, spacing: 0) {
             step("You ask", "person") {
-                Text("“Is there open lidar over the Newark Earthworks?”")
+                Text("“Which TESS sectors observed TIC 1504460?”")
             }
             arrow
             step("The agent uses two tools", "wrench.and.screwdriver") {
                 VStack(alignment: .leading, spacing: 4) {
-                    Label("Find a place", glyph: "mappin.and.ellipse")
-                    Label("Find lidar for an area", glyph: "dig.mound")
+                    Label("Find a star", systemImage: "scope")
+                    Label("List the observations", systemImage: "tray.full")
                 }
                 .foregroundStyle(Theme.tan)
             }
             arrow
             step("You get", "text.bubble") {
-                Text("An answer that names each survey over that ground.")
+                Text("An answer that names each sector and the light curves MAST holds for it.")
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -1082,7 +1073,7 @@ private struct RunSettings: View {
                 }
             }
             Hairline().padding(.leading, 48)   // aligns under the names
-            part(4, "The tools", "do the work: fetch lidar, check a find, keep the record.",
+            part(4, "The tools", "do the work: fetch light curves and images, check a find, keep the record.",
                  ok: setup.toolsReady ? true : setup.toolsBusy ? nil : false,
                  status: setup.toolsReady ? "\(ToolGuide.toolCount) ready" : setup.toolsBusy ? "Preparing" : setup.uv == nil ? "Needs uv" : (setup.toolsProblem ?? "Not prepared")) {
                 if setup.toolsReady || setup.toolsBusy {
@@ -1171,7 +1162,7 @@ private struct AboutSettings: View {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 56, height: 56)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("AstroHunter \(version)").font(.system(size: 17 * Theme.scale, weight: .semibold))
-                    Text("A free, open tool for searching public lidar for places people built.")
+                    Text("A free, open tool for finding what changed in public telescope data.")
                         .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 8)
@@ -1211,7 +1202,7 @@ private struct AboutSettings: View {
         }
         .panel()
 
-        Text("Open source, under the Apache 2.0 licence. The word lidar is written in lowercase here, as the US Geological Survey writes it.")
+        Text("Open source, under the Apache 2.0 licence.")
             .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
     }
 }

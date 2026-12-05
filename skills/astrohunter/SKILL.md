@@ -52,4 +52,4 @@ Write to the person in the app's words. Tool names may use other words; do not s
 
 ## Ending a run
 
-End with `write_summary`, passing what you would do next as a lesson. When asked to report back, also write a short report in `reports/`: the target, each prediction and what its reveal showed, the checks, the second opinions if any, and what is open. A draft for ExoFOP, the Transient Name Server or the Minor Planet Center goes in `reports/` for the person to read and send.
+End with `write_summary`, passing what you would do next as a lesson. When asked to report back, call `write_report` with your advice: two plain sentences on what you would try next and why. It builds the report from the case record, what needs the person's decision first, in at most 400 words. A draft for ExoFOP, the Transient Name Server or the Minor Planet Center goes in `reports/` for the person to read and send.
