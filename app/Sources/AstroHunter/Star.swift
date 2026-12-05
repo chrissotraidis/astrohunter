@@ -189,8 +189,12 @@ struct StarView: View {
     }
 
     private func reductions(_ windows: [JSON], center: Double) -> String {
-        let names = windows.filter { abs(($0["center"] as? Double ?? 0) - center) < 1e-6 }
-            .flatMap { ($0["observation_ids"] as? [String]) ?? [] }.compactMap { $0.split(separator: "-").last.map(String.init) }
+        var names: [String] = []
+        for w in windows where abs((w["center"] as? Double ?? 0) - center) < 1e-6 {
+            for id in (w["observation_ids"] as? [String]) ?? [] {
+                if let last = id.split(separator: "-").last { names.append(String(last)) }
+            }
+        }
         return names.sorted { $0 == "SPOC" ? true : $1 == "SPOC" ? false : $0 < $1 }.joined(separator: " and ")
     }
 

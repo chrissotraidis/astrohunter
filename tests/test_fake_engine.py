@@ -63,7 +63,7 @@ def test_the_apps_own_tool_calls_reach_the_real_tools(engine):
     """Listing the tools and calling one go to the tool server itself, started as the engine starts it."""
     servers = engine.ask("mcpServerStatus/list", wait=120)["data"]
     assert [s["name"] for s in servers] == ["astrohunter"]
-    assert len(servers[0]["tools"]) == 80 and "find_target" in servers[0]["tools"]   # 68 from Dighouse, 4 for the archives (G3), 3 for predictions (G4), 1 to decide (G5), 1 for the blink (G6), 2 for checks (G7), 1 for second opinions (G8)
+    assert len(servers[0]["tools"]) == 81 and "find_target" in servers[0]["tools"]   # 68 from Dighouse, 4 for the archives (G3), 3 for predictions (G4), 1 to decide (G5), 1 for the blink (G6), 2 for checks (G7), 1 for second opinions (G8), 1 for the examples (G9)
     thread = engine.ask("thread/start", {"ephemeral": True, "approvalPolicy": "never"})["thread"]["id"]
     out = engine.ask("mcpServer/tool/call", {"threadId": thread, "server": "astrohunter", "tool": "feature_guide", "arguments": {}}, wait=120)
     assert not out.get("isError") and "Charcoal hearth" in out["content"][0]["text"]

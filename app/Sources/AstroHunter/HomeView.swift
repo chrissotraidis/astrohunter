@@ -116,12 +116,15 @@ struct HomeView: View {
                 if app.offersTutorial {
                     hero.arrives()
                     // For a first visit, and for anyone part-way through: one real search, a step at a time.
-                    StartTile(icon: "dig.trowel", title: app.tutorialProject == nil ? "Start your first project" : "Continue your first project",
-                              text: "Ten minutes at Serpent Mound, a step at a time: get the ground, look at it, open a find, read the record and make a decision. You can leave and come back.",
-                              strong: true) { app.startTutorial() }
+                    StartTile(icon: "sparkles", title: app.startingExample == "tic-1504460" ? "Setting up TIC 1504460…" : "Start your first project",
+                              text: "Ten minutes with TIC 1504460, a star that dipped twice: open the later TESS data its prediction is about, check it and decide. You can leave and come back.",
+                              strong: true) { Task { await app.startExample("tic-1504460") } }
                         .coach(.start, radius: 14)
                         .padding(.top, -8)
                         .arrives(1)
+                    if let problem = app.exampleProblem {
+                        Label(problem, systemImage: "exclamationmark.triangle").font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.amber)
+                    }
                     HowStrip().arrives(1)
                 } else {
                     Desk()
@@ -174,9 +177,9 @@ struct HomeView: View {
                 TransitMark(lively: true).frame(width: 46, height: 20)
                 Text("OPEN ASTRONOMY").font(.system(size: 12.5 * Theme.scale, weight: .bold)).kerning(1.5).foregroundStyle(Theme.tan)
             }
-            Text("Help find what the forest is hiding.").font(.system(size: 36 * Theme.scale, weight: .bold))
+            Text("Help find what changed in the sky.").font(.system(size: 36 * Theme.scale, weight: .bold))
                 .fixedSize(horizontal: false, vertical: true)
-            Text("AstroHunter searches public lidar, laser scans that see the ground through the trees, for mounds, walls and earthworks. An AI agent does the slow work and writes down every step, so you can check it.")
+            Text("AstroHunter searches public telescope data for stars that dim and points that move. An AI agent does the slow work and writes down every step, so you can check it.")
                 .font(.system(size: 17 * Theme.scale)).foregroundStyle(Theme.text.opacity(0.78)).lineSpacing(5).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 10) {
                 FindSomething()
@@ -187,8 +190,8 @@ struct HomeView: View {
 
     private var reveal: some View {
         VStack(alignment: .leading, spacing: 6) {
-            ForestReveal()
-            Text("Serpent Mound, Ohio, from open USGS lidar. Drag the handle to take the trees away.")
+            HeroBlink()
+            Text("WISE 0855−0714, a brown dwarf 7.4 light years away, in NEOWISE infrared images from 2014 to 2024. Drag the handle to step through the years.")
                 .font(.system(size: 11.5 * Theme.scale)).foregroundStyle(Theme.faint).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -197,21 +200,21 @@ struct HomeView: View {
     private var ways: some View {
         PageSection(title: app.offersTutorial ? "" : "Start a new search") {
             LazyVGrid(columns: paths, spacing: 12) {
-                StartChoice(icon: "map", title: "Pick a place",
-                            text: "Click anywhere on the map with open lidar and start a search there.", tint: Theme.sky) {
+                StartChoice(icon: "scope", title: "Pick a star",
+                            text: "Name a star, a catalogue number or a position, and start a project there.", tint: Theme.sky) {
                     app.startProject()
                 }
-                .help("Opens New project on a map that shades where open lidar reaches.")
-                StartChoice(icon: "sparkle.magnifyingglass", title: "Suggest a place",
-                            text: "The agent weighs open data against what is on record and proposes three searches.", tint: Theme.clay) {
+                .help("Opens New project.")
+                StartChoice(icon: "sparkle.magnifyingglass", title: "Suggest a target",
+                            text: "The agent weighs public data against what is on record and proposes three targets.", tint: Theme.clay) {
                     if let flow = ToolGuide.workflows.first(where: { $0.id == "research" }) { app.preview(flow) }
                 }
                 .help("Shows what the agent will do, with Start.")
-                StartChoice(icon: "dig.grid", title: "Test it blind",
-                            text: "It searches a famous site without being told which, then gets a score.", tint: Theme.amber) {
+                StartChoice(icon: "checkmark.seal", title: "Test it blind",
+                            text: "It searches a known object without being told which, then gets a score.", tint: Theme.amber) {
                     app.testPicking = true
                 }
-                .help("Choose a site; the agent's finds are scored against the published features.")
+                .help("Choose a known object; the agent's finds are scored against what is published.")
             }
             HStack(spacing: 16) {
                 // A project someone shared, or one from before: a folder, opened like any folder.
@@ -223,29 +226,13 @@ struct HomeView: View {
         }
     }
 
-    /// Where a search can begin: known sites to learn on, open surveys still worth searching, or anywhere on the map.
+    /// Where a project can begin: two real targets with their data ready, set up in one press.
     private var starts: some View {
-        PageSection(title: "Places to start",
-                    caption: startKind == 0 ? "Real earthworks, a ring fort and a wreck, each with open data ready. One press sets up the project."
-                        : startKind == 1 ? "Lidar flown for archaeology and published openly, from OpenTopography's live catalog."
-                        : "The shaded places have open data the tools fetch with no account. Click anywhere to start a project there.") {
-            Segmented(choices: [.init(value: 0, title: "Known sites"), .init(value: 1, title: "Open surveys"), .init(value: 2, title: "The map", icon: "map")],
-                      pick: $startKind)
-            switch startKind {
-            case 0:
-                // A mix first: earthworks, a ring fort in Saxony and a wreck, then the rest.
-                let lead = ["cahokia", "newark", "lauske", "thunder-bay"]
-                let ordered = StartingPoints.all.filter { lead.contains($0.id) } + StartingPoints.all.filter { !lead.contains($0.id) }
-                let shown = allSites ? ordered : Array(ordered.prefix(4))
-                LazyVGrid(columns: cards, alignment: .leading, spacing: 12) {
-                    ForEach(shown) { point in StartCard(point: point, compact: true) { app.startProject(from: point) } }
-                }
-                Button(allSites ? "Show fewer" : "Show all \(StartingPoints.all.count) sites") {
-                    withAnimation(.easeOut(duration: 0.2)) { allSites.toggle() }
-                }
-                .buttonStyle(SecondaryButton())
-            case 1: surveys
-            default: WhereItReaches()
+        PageSection(title: "Stars to start with",
+                    caption: "Two real targets with public data ready. One press sets up the project, with its prediction saved and the later data held back.") {
+            LazyVGrid(columns: cards, alignment: .leading, spacing: 12) {
+                ExampleCard(id: "tic-1504460", title: "TIC 1504460", text: "A star that dipped twice in TESS. Open the later sectors its orbit predicts.")
+                ExampleCard(id: "wise-0855", title: "WISE 0855−0714", text: "A cold brown dwarf crossing ten years of NEOWISE images. Predict where it will be.")
             }
         }
     }
@@ -317,7 +304,7 @@ private struct FindSomething: View {
             if let flow = ToolGuide.workflows.first(where: { $0.id == "timed-research" }) { app.run(flow) }
         } label: { Label("Find something", systemImage: "sparkle.magnifyingglass") }
         .buttonStyle(PrimaryButton(large: true))
-        .help("The agent picks a region with open lidar and little on record, searches it on its own for as long as you choose, and brings back what needs your decision.")
+        .help("The agent picks targets with public data and little on record, works on its own for as long as you choose, and brings back what needs your decision.")
     }
 }
 
@@ -326,13 +313,13 @@ private struct HowStrip: View {
     @EnvironmentObject var app: AppState
 
     private let steps: [(icon: String, title: String, text: String, stage: Int)] = [
-        ("dig.grid", "It searches", "The agent fetches open lidar, takes the trees away and looks at every tile of ground.", 2),
-        ("dig.layers", "It checks", "Each find gets a slice, a second model's opinion, open maps and what is published.", 3),
-        ("dig.brush", "You decide", "Every step is kept in a folder you can read. Nothing is called a site until you say so.", 5),
+        ("dig.grid", "It searches", "The agent fetches public telescope data for the target and marks what changed.", 2),
+        ("dig.layers", "It checks", "Each find gets its pixels checked, the catalogues searched and a second model's opinion.", 3),
+        ("dig.brush", "You decide", "Every step is kept in a folder you can read. Nothing is called a discovery.", 5),
     ]
 
     var body: some View {
-        PageSection(title: "How it works", caption: "A small area takes 5 to 15 minutes. Press a step to see it in a real search.") {
+        PageSection(title: "How it works", caption: "A target with its data ready takes a few minutes. Press a step to see it in a real search.") {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 160), spacing: 12, alignment: .top), count: 3), spacing: 12) {
                 ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
                     Button { app.showHow(stage: step.stage) } label: {

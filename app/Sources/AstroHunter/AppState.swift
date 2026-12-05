@@ -69,6 +69,9 @@ final class AppState: ObservableObject {
     @Published var tutorialOn = UserDefaults.standard.bool(forKey: "tutorialOn") {
         didSet { UserDefaults.standard.set(tutorialOn, forKey: "tutorialOn") }
     }
+    /// The worked example being set up from Home, while its data downloads.
+    @Published var startingExample: String?
+    @Published var exampleProblem: String?
     @Published var tutorialProject = UserDefaults.standard.string(forKey: "tutorialProject") {
         didSet { UserDefaults.standard.set(tutorialProject, forKey: "tutorialProject") }
     }
