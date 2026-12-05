@@ -2107,6 +2107,25 @@ def run_status(project: str) -> dict:
     }
 
 
+@tool
+def light_curve(project: str, observation_id: str, bin_minutes: float = 10) -> dict:
+    """For the app: a whole opened light curve to draw, binned to bin_minutes (0 for every cadence). A held-back
+    observation is refused until a reveal opens it."""
+    p = Project(project).check()
+    if not case.openable(p, observation_id):
+        raise ValueError(f"{observation_id} is held back until a reveal opens it.")
+    o = next(o for o in case.observations(p) if o["id"] == observation_id)
+    return {"observation_id": observation_id, "reduction": o.get("reduction"),
+            **lightcurves.series(_archive_file(p, o), o.get("flux_field", "PDCSAP_FLUX"), bin_minutes)}
+
+
+@tool
+def mark_light_curve(project: str, time_btjd: float, note: str, by: str, observation_id: str = "", phase: float = -1) -> dict:
+    """For the app: a person's own mark on a light curve, where they see a dip, with their note. Kept in case/marks.json
+    beside the measurements, never in place of them."""
+    return case.add_mark(Project(project).check(), time_btjd, note, by, observation_id, None if phase < 0 else phase)
+
+
 def main() -> None:
     mcp.run()
 

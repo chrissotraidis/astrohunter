@@ -94,3 +94,17 @@ def points(path: str | Path, flux_field: str, center: float, span_days: float = 
     change = 1000 * (flux[near] / np.median(flux[near]) - 1)
     step = max(1, math.ceil(len(hours) / most))
     return [[round(float(h), 4), round(float(c), 3)] for h, c in zip(hours[::step], change[::step])]
+
+def series(path: str | Path, flux_field: str, bin_minutes: float = 0) -> dict:
+    """A whole light curve for drawing: BTJD times and brightness change in ppt against the median, binned to bin_minutes
+    when given (the mean of each bin). Only good cadences."""
+    time, flux, about = read(path, flux_field)
+    change = 1000 * (flux / np.median(flux) - 1)
+    if bin_minutes > 0 and len(time):
+        width = bin_minutes / 1440
+        index = np.floor((time - time[0]) / width).astype(int)
+        counts = np.bincount(index)
+        keep = counts > 0
+        time = (np.bincount(index, weights=time)[keep] / counts[keep])
+        change = (np.bincount(index, weights=change)[keep] / counts[keep])
+    return {"sector": about["sector"], "time": [round(float(t), 5) for t in time], "ppt": [round(float(c), 3) for c in change]}

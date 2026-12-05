@@ -40,3 +40,12 @@ Keep it cheap to check: read the accessibility tree first, take a screenshot onl
 Stop when V1 to V8 are checked, or for a decision this file leaves open.
 
 ## Log
+
+### V1 interactive light curve: done, 2026-12-05
+
+- Check passed in the running test copy (TIC 1504460 2, prediction P-005). Folded on 30.5301 days, the sector 62 QLP dip and the sector 89 SPOC and QLP dips sit together at phase zero inside the shaded 3.78-hour window, and sector 88 shows no matching dip. At 30-minute bins, sector 89 shows the dip by eye at BTJD 3726.6, inside the shaded window. A mark at phase +0.0002 (BTJD 2261.1245) with its note was saved, committed in the project, listed under the chart after quitting and reopening, and listed in the Records tab under Marks.
+- The engine serves the binned series (`light_curve`, which refuses a held-back file) and saves marks (`mark_light_curve`). The chart thins what it draws to 6,000 dots and computes nothing that goes into the record.
+- Screens: `visual/v1-sector89-30min.png`, `visual/v1-folded-30.53d.png`, `visual/v1-mark-saved.png`, `visual/v1-dusk-largest.png`, `visual/v1-graphite-largest.png`.
+- QA: binning, fold switch, period slider, Saved orbit, sector menu, zoom, pan, Show all, click to mark, Save mark and Cancel all worked. The sector buttons above the chart now turn it to their sector, and folding opens on the day around phase zero. Night, Dusk and Graphite are all legible. At the largest text the segmented binning control and sector menu stayed small, so they now use the large control size from Larger up. In the accessibility tree the chart reads as "Light curve of sector 89" with its points, windows in view and marks, and the period, zoom and pan sliders are labelled.
+- Left for V8: series colours follow the order of the sectors on screen, so a sector's colour can change between the unfolded and folded views.
+

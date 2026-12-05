@@ -190,6 +190,7 @@ struct StarView: View {
             VStack(alignment: .leading, spacing: 14) {
                 if let reveal {
                     windowsRevealed(reveal)
+                    if let root = store.current?.path { SkyLightCurve(root: root, prediction: p, focus: chosen).id(root + pid) }
                     if let center = chosen ?? (reveal["windows"] as? [JSON])?.first?["center"] as? Double {
                         WindowChart(drawn: sky.drawn[pid] ?? [], center: center, duration: (p["basis"] as? JSON)?["duration_hours"] as? Double ?? 0)
                     }

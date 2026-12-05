@@ -81,7 +81,7 @@ These live in the tools, so they hold whichever model is running.
 
 AstroHunter has Dighouse's layout. The sidebar holds New chat, Home, Toolbox, Find a chat, your projects and Settings, and one page shows at a time. A project puts its workspace beside its chat: the star or field, its observations, each find and the record. **Decide** shows one find at a time with the reasons for and against, and a key records your decision and your reason.
 
-What you look at is the sky: light curves with each predicted window marked, dated images to blink between, and a map of the whole sky showing where TESS has looked. The look is midnight navy with starlight cream and one amber for what needs you.
+What you look at is the sky: light curves you can zoom, bin and fold on any period, with each predicted window shaded and your own marks saved to the case, dated images to blink between, and a map of the whole sky showing where TESS has looked. The look is midnight navy with starlight cream and one amber for what needs you.
 
 <table>
   <tr>
