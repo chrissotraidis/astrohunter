@@ -2126,6 +2126,28 @@ def mark_light_curve(project: str, time_btjd: float, note: str, by: str, observa
     return case.add_mark(Project(project).check(), time_btjd, note, by, observation_id, None if phase < 0 else phase)
 
 
+@tool
+def pixel_grid(project: str, observation_id: str, center_btjd: float, duration_hours: float) -> dict:
+    """For the app: the light each pixel of a SPOC target pixel file lost during a window, as an 11 × 11 grid around
+    the target, with the target, the pixel that lost most and the Gaia DR3 stars on the grid (brighter than G 18).
+    Gaia's answer is kept in data/gaia-neighbours.json so the picture redraws offline."""
+    p = Project(project).check()
+    if not case.openable(p, observation_id):
+        raise ValueError(f"{observation_id} is held back until a reveal opens it.")
+    o = next(o for o in case.observations(p) if o["id"] == observation_id)
+    t = case.target(p) or {}
+    kept = p.path("data", "gaia-neighbours.json")
+    if kept.exists():
+        neighbours = json.loads(kept.read_text())
+    else:
+        # The grid is 11 TESS pixels of 21″ across, so its corners are within 165″ of the target.
+        neighbours = skychecks.gaia_neighbours(t["ra_deg"], t["dec_deg"], 165)
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        kept.write_text(json.dumps(neighbours, indent=1))
+    return {"observation_id": observation_id, "sector": o.get("sector"), "center_btjd": center_btjd,
+            **skychecks.pixel_grid(_archive_file(p, o), center_btjd, duration_hours, neighbours)}
+
+
 def main() -> None:
     mcp.run()
 

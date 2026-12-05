@@ -190,8 +190,11 @@ struct StarView: View {
             VStack(alignment: .leading, spacing: 14) {
                 if let reveal {
                     windowsRevealed(reveal)
-                    if let root = store.current?.path { SkyLightCurve(root: root, prediction: p, focus: chosen).id(root + pid) }
-                    if let center = chosen ?? (reveal["windows"] as? [JSON])?.first?["center"] as? Double {
+                    if let root = store.current?.path {
+                        SkyLightCurve(root: root, prediction: p, focus: chosen).id(root + pid)
+                        SkyPixels(root: root, prediction: p, focus: chosen).id(root + pid + "-pixels")
+                    }
+                    if let center = chosen ?? firstDrawn(sky.drawn[pid] ?? []) ?? (reveal["windows"] as? [JSON])?.first?["center"] as? Double {
                         WindowChart(drawn: sky.drawn[pid] ?? [], center: center, duration: (p["basis"] as? JSON)?["duration_hours"] as? Double ?? 0)
                     }
                     Text("Two reductions of one sector are one observation of the sky. Only the sign is read: no false-alarm probability is estimated.")
@@ -210,6 +213,11 @@ struct StarView: View {
                 }
             }
         }
+    }
+
+    /// The centre of the first window with observations to draw, so the chart does not open empty.
+    private func firstDrawn(_ drawn: [JSON]) -> Double? {
+        drawn.first { !(($0["points"] as? [[Double]]) ?? []).isEmpty }?["center"] as? Double
     }
 
     private func basis(_ p: JSON) -> String {

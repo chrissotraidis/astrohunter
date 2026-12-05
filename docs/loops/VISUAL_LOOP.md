@@ -49,3 +49,12 @@ Stop when V1 to V8 are checked, or for a decision this file leaves open.
 - QA: binning, fold switch, period slider, Saved orbit, sector menu, zoom, pan, Show all, click to mark, Save mark and Cancel all worked. The sector buttons above the chart now turn it to their sector, and folding opens on the day around phase zero. Night, Dusk and Graphite are all legible. At the largest text the segmented binning control and sector menu stayed small, so they now use the large control size from Larger up. In the accessibility tree the chart reads as "Light curve of sector 89" with its points, windows in view and marks, and the period, zoom and pan sliders are labelled.
 - Left for V8: series colours follow the order of the sectors on screen, so a sector's colour can change between the unfolded and folded views.
 
+### V2 pixels you can see: done, 2026-12-05
+
+- Check passed in the running test copy (TIC 1504460 2, P-005). The Pixels section reads "Most light lost 0.6 pixel (12″) from the target" for sector 89, matching the pixels check in For and Against, and 0.4 pixel (8″) for sector 88. Gaia DR3 (VizieR I/355/gaiadr3, G < 18, within 165″) puts 21 stars on the sector 89 grid and three within one TESS pixel of the target: G 17.3 at 16″, G 16.8 at 18″ and G 14.1 at 18″.
+- The engine computes the grid (`pixel_grid`, sharing one light-loss routine with the pixels check, refusing a held-back file) and keeps Gaia's answer in the project's data/gaia-neighbours.json, so the picture redraws offline.
+- Screens: `visual/v2-pixels-sector89.png`, `visual/v2-dusk-largest.png`, `visual/v2-graphite-largest.png`.
+- QA: the window segments switch between sectors 88 and 89, the sector buttons above choose the window, and hovering a pixel reads its loss in e⁻/s. Night, Dusk and Graphite are legible. At the largest text the segment label wrapped to "Win-dow", so the label is hidden on screen and kept for VoiceOver. The target cross was hard to see on the brightest pixel and now has a dark outline. The accessibility tree reads the grid as "Pixels of sector 89 around the window" with the offset and the neighbour counts.
+- Also fixed: the window chart below opened on sector 61, which has no data in its window. It now opens on the first window with data.
+- Alongside: a new app icon (an amber finder reticle around the star, a planet in transit and the dip inside the reticle) in app/Resources and docs/images, and a README pass with collapsible questions and the two new screens.
+
