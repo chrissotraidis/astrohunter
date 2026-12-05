@@ -2196,6 +2196,35 @@ def mark_blink(project: str, prediction_id: str, season_index: int, x: float, y:
                                None if nearest is None else tracks[nearest], None if nearest is None else offsets[nearest])
 
 
+@tool
+def planet_hosts() -> dict:
+    """For the app's sky map: every star with a confirmed planet in the NASA Exoplanet Archive (pscomppars), with its
+    position and number of planets. Kept for a week in the cache so the map draws them offline."""
+    kept = sources.cache_dir() / "planet-hosts.json"
+    if kept.exists() and time.time() - kept.stat().st_mtime < 7 * 86400:
+        return {"hosts": json.loads(kept.read_text())}
+    query = "select hostname, ra, dec, sy_pnum from pscomppars"
+    with httpx.Client(timeout=60, follow_redirects=True) as client:
+        r = client.get("https://exoplanetarchive.ipac.caltech.edu/TAP/sync", params={"query": query, "format": "json"})
+        r.raise_for_status()
+    hosts = {}
+    for row in r.json():
+        if row.get("ra") is None or row.get("dec") is None:
+            continue
+        hosts[row["hostname"]] = {"name": row["hostname"], "ra": round(float(row["ra"]), 5), "dec": round(float(row["dec"]), 5),
+                                  "planets": int(row.get("sy_pnum") or 1)}
+    listed = sorted(hosts.values(), key=lambda h: h["name"])
+    kept.parent.mkdir(parents=True, exist_ok=True)
+    kept.write_text(json.dumps(listed))
+    return {"hosts": listed}
+
+
+@tool
+def nearest_star(ra: float, dec: float, radius_arcsec: float = 30) -> dict:
+    """The TESS Input Catalog star nearest a position (ICRS degrees), within radius_arcsec. For the sky map's click."""
+    return archives.nearest_star(ra, dec, radius_arcsec)
+
+
 def main() -> None:
     mcp.run()
 

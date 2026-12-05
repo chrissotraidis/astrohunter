@@ -23,6 +23,9 @@ struct NewSkyProjectView: View {
     @State private var making = false
     @State private var problem: String?
     @State private var others: [SkyMap.Dot] = []
+    /// Telescope images that zoom, or the whole-sky map of where TESS has looked.
+    @State private var images = true
+    @State private var hosts: [SkyMap.Dot] = []
 
     var body: some View {
         GeometryReader { geo in
@@ -44,6 +47,13 @@ struct NewSkyProjectView: View {
         .background(Theme.bg)
         .task {
             others = Self.targets(of: store.projects)
+            if let text = try? await app.engine.callTool("planet_hosts", [:]),
+               let got = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? JSON {
+                hosts = (got["hosts"] as? [JSON] ?? []).compactMap { h in
+                    guard let ra = h["ra"] as? Double, let dec = h["dec"] as? Double else { return nil }
+                    return SkyMap.Dot(name: h["name"] as? String ?? "", ra: ra, dec: dec)
+                }
+            }
             if let typed = point.search, !typed.isEmpty { query = typed; await look() }
         }
     }
@@ -176,17 +186,62 @@ struct NewSkyProjectView: View {
             guard let ra = t["ra_deg"] as? Double, let dec = t["dec_deg"] as? Double else { return nil }
             return SkyMap.Dot(name: t["name"] as? String ?? "", ra: ra, dec: dec)
         }
-        return SkyMap(dots: others, chosen: chosen) { ra, dec in
-            query = String(format: "%.4f %+.4f", ra, dec)
-            Task { await look() }
+        return Group {
+            if images {
+                ZoomableSky(targets: others, hosts: hosts, chosen: chosen) { ra, dec in
+                    Task { await pick(ra, dec) }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+            } else {
+                SkyMap(dots: others, chosen: chosen) { ra, dec in
+                    query = String(format: "%.4f %+.4f", ra, dec)
+                    Task { await look() }
+                }
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .top) {
-            Text(found == nil ? "Shaded sky has TESS images. Click anywhere to look there." : "Click anywhere else to look there.")
-                .font(.system(size: 12.5 * Theme.scale, weight: .semibold)).padding(.horizontal, 12).padding(.vertical, 6)
-                .panel(radius: 14)
+            HStack(spacing: 10) {
+                Picker("Sky", selection: $images) {
+                    Text("Telescope images").tag(true)
+                    Text("Where TESS looked").tag(false)
+                }
+                .pickerStyle(.segmented).labelsHidden().fixedSize()
+                .controlSize(Theme.scale >= 1.2 ? .large : .regular)
+                Text(images ? "Scroll or pinch to zoom, drag to move, click a star to look it up."
+                            : (found == nil ? "Shaded sky has TESS images. Click anywhere to look there." : "Click anywhere else to look there."))
+                    .font(.system(size: 12.5 * Theme.scale, weight: .semibold))
+            }
+            .padding(.horizontal, 12).padding(.vertical, 6)
+            .panel(radius: 14)
+            .padding(.top, 8)
         }
-        .overlay(alignment: .bottomLeading) { legend }
+        .overlay(alignment: .bottomLeading) { images ? AnyView(imageLegend) : AnyView(legend) }
+    }
+
+    /// A click on the images names the nearest TESS Input Catalog star and looks it up, or looks up the position
+    /// itself when no star is that close.
+    private func pick(_ ra: Double, _ dec: Double) async {
+        var named = String(format: "%.5f %+.5f", ra, dec)
+        if let text = try? await app.engine.callTool("nearest_star", ["ra": ra, "dec": dec, "radius_arcsec": 20]),
+           let got = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? JSON,
+           got["status"] as? String == "found", let name = got["name"] as? String {
+            named = name
+        }
+        query = named
+        await look()
+    }
+
+    private var imageLegend: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            legendRow(Rectangle().strokeBorder(Theme.primary, lineWidth: 1.5).frame(width: 10, height: 10), "Your projects")
+            legendRow(Circle().strokeBorder(Color(red: 0.5, green: 0.83, blue: 1), lineWidth: 1.5).frame(width: 10, height: 10),
+                      "Stars with known planets (NASA Exoplanet Archive, \(hosts.count))")
+            legendRow(Image(systemName: "plus").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.amber), "The star you found")
+            Text("DSS2 colour images through CDS HiPS, drawn by Aladin Lite. Needs the internet.")
+                .font(.system(size: 11.5 * Theme.scale)).foregroundStyle(Theme.faint)
+        }
+        .padding(12).background(Theme.bg.opacity(0.82), in: RoundedRectangle(cornerRadius: 10)).panel(radius: 10).padding(8)
     }
 
     private var legend: some View {

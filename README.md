@@ -210,7 +210,7 @@ Yes. A project is a folder of Markdown and JSON records under git. Send the fold
 
 ## Where the work stands
 
-Goals G0 to G13 of the build plan are done and logged, each checked in the running app beside Dighouse. The visual plan, [docs/loops/VISUAL_LOOP.md](docs/loops/VISUAL_LOOP.md), is under way: the interactive light curve (V1) and the pixels behind each window (V2) are in, with a blink, a zoomable sky, a screen for many stars and more tools to come. What is not done yet, and what waits on Chris, is at the end of the log and in [docs/PARITY.md](docs/PARITY.md): among them, Find something across several stars run for a full session, the agent's own blind search of a hidden star, a sky map that zooms, and a first run on a separate macOS account.
+Goals G0 to G13 of the build plan are done and logged, each checked in the running app beside Dighouse. The visual plan, [docs/loops/VISUAL_LOOP.md](docs/loops/VISUAL_LOOP.md), is under way: the interactive light curve (V1), the pixels behind each window (V2), a blink with contrast, zoom and a difference view (V3) and a sky of telescope images that zooms from the whole sky to one star (V4) are in, with a screen for many stars and more tools to come. What is not done yet, and what waits on Chris, is at the end of the log and in [docs/PARITY.md](docs/PARITY.md): among them, Find something across several stars run for a full session, the agent's own blind search of a hidden star, and a first run on a separate macOS account.
 
 - **The build plan** is [docs/loops/BUILD_LOOP.md](docs/loops/BUILD_LOOP.md), with goals checked in the running app and a log of what was seen.
 - **The comparison with Dighouse** is [docs/PARITY.md](docs/PARITY.md).
