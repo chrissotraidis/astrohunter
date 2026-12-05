@@ -58,3 +58,11 @@ Stop when V1 to V8 are checked, or for a decision this file leaves open.
 - Also fixed: the window chart below opened on sector 61, which has no data in its window. It now opens on the first window with data.
 - Alongside: a new app icon (an amber finder reticle around the star, a planet in transit and the dip inside the reticle) in app/Resources and docs/images, and a README pass with collapsible questions and the two new screens.
 
+### V3 blink: done, 2026-12-05
+
+- Check passed in the running test copy on WISE 0855−0714, set up with Home's start button (prediction P-001: one point at 8.1″ a year through May 2014, 2017 and April 2020), then revealed in the app. The April 2024 season landed 0.45 pixel (0.62″) from the prediction. A mark placed by eye on the point in that season was saved 0.3 pixel from the track, inside the 2-pixel check, committed in the project and listed under the picture and in Records.
+- The engine sends the stacked seasons as numbers (`blink_stacks`, the held-back one only after its reveal, kept as data/stacks-P-001-held.npy) and measures each mark against the nearest track (`mark_blink`). The picture's stretch, zoom and difference are drawing only.
+- The blink now has a speed slider (0.2 to 1.6 s a season), contrast as black and white percentiles, zoom 1×, 2× and 4× held on the track, and a difference view (each season minus the median of the others), as WiseView has. The arrow keys step the seasons.
+- Screens: `visual/v3-blink-season4.png`, `visual/v3-difference-4x.png`, `visual/v3-dusk-largest-2x.png`, `visual/v3-graphite-largest-difference.png`.
+- QA: earlier, play, later, both contrast sliders, difference, the three zooms, speed, click to mark, Save mark and Cancel all worked, and play moved from season 1 to season 3 in two seconds. Night, Dusk and Graphite are legible at the largest text. Two faults were found and fixed. The stacks were read once, so after a reveal the held-back season fell back to its saved picture until the app restarted. And at 4× the rings grew with the picture and covered the point. In the accessibility tree the picture reads its season, date, "as a difference" when on, and its marks. The sliders read their values in percent and seconds.
+

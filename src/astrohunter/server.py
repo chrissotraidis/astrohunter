@@ -301,6 +301,7 @@ def _reveal_motion(p: Project, saved: dict) -> list[dict]:
     held = images.stack([_archive_file(p, known[i]) for i in held_ids], sky)
     training = np.load(p.path("data", f"stacks-{saved['id']}.npy"))
     checked = images.check_held_back([w["track"] for w in saved["windows"]], training, held)
+    np.save(p.path("data", f"stacks-{saved['id']}-held.npy"), held)
     images.save_png(held, p.path("case", "blink", saved["id"], f"season-{saved['basis']['held_back_season']:02d}.png"))
     return [{"observation_id": held_ids[0], "predicted_xy": c["predicted_xy"], "found_xy": c["found_xy"],
              "offset_pixels": None if c["offset_pixels"] is None else round(c["offset_pixels"], 3), "lands": c["lands"]}
@@ -2146,6 +2147,53 @@ def pixel_grid(project: str, observation_id: str, center_btjd: float, duration_h
         kept.write_text(json.dumps(neighbours, indent=1))
     return {"observation_id": observation_id, "sector": o.get("sector"), "center_btjd": center_btjd,
             **skychecks.pixel_grid(_archive_file(p, o), center_btjd, duration_hours, neighbours)}
+
+
+@tool
+def blink_stacks(project: str, prediction_id: str) -> dict:
+    """For the app: the stacked seasons of a motion prediction as numbers, so the blink can be stretched, zoomed and
+    differenced on screen. The held-back season is included only after its reveal. Values are W2 counts against each
+    exposure's median; rows start at the south edge."""
+    p = Project(project).check()
+    saved = next((s for s in case.predictions(p) if s["id"] == prediction_id), None)
+    if saved is None or saved["kind"] != "motion_track":
+        raise ValueError(f"{prediction_id} is not a saved motion prediction.")
+    stacks = list(np.load(p.path("data", f"stacks-{prediction_id}.npy")))
+    seasons = list(saved["basis"]["training_seasons"])
+    revealed = any(r["prediction"] == prediction_id for r in case.reveals(p))
+    if revealed:
+        held = p.path("data", f"stacks-{prediction_id}-held.npy")
+        if not held.exists():
+            g = saved["basis"]["grid"]
+            _, sky = images.grid(g["center_ra"], g["center_dec"])
+            known = {o["id"]: o for o in case.observations(p)}
+            np.save(held, images.stack([_archive_file(p, known[i]) for i in saved["windows"][0]["observation_ids"]], sky))
+        stacks.append(np.load(held))
+        seasons.append(saved["basis"]["held_back_season"])
+    return {"prediction_id": prediction_id, "seasons": seasons, "shape": list(stacks[0].shape),
+            "stacks": [[None if not np.isfinite(v) else round(float(v), 2) for v in s.ravel()] for s in stacks]}
+
+
+@tool
+def mark_blink(project: str, prediction_id: str, season_index: int, x: float, y: float, note: str, by: str) -> dict:
+    """For the app: a person's own mark on a blink season, in grid pixels (rows from the south edge), with how far it
+    lies from the nearest saved track in that season: the training point, or after the reveal the point found."""
+    p = Project(project).check()
+    saved = next((s for s in case.predictions(p) if s["id"] == prediction_id), None)
+    if saved is None or saved["kind"] != "motion_track":
+        raise ValueError(f"{prediction_id} is not a saved motion prediction.")
+    training = len(saved["basis"]["training_seasons"])
+    reveal = next((r for r in case.reveals(p) if r["prediction"] == prediction_id), None)
+    if season_index < training:
+        tracks = [w["track"]["xy_training"][season_index] for w in saved["windows"]]
+    elif season_index == training and reveal:
+        tracks = [w["found_xy"] for w in reveal["windows"] if w.get("found_xy")]
+    else:
+        raise ValueError("The held-back season can be marked only after its reveal.")
+    offsets = [float(np.hypot(x - t[0], y - t[1])) for t in tracks]
+    nearest = int(np.argmin(offsets)) if offsets else None
+    return case.add_blink_mark(p, prediction_id, season_index, [x, y], note, by,
+                               None if nearest is None else tracks[nearest], None if nearest is None else offsets[nearest])
 
 
 def main() -> None:

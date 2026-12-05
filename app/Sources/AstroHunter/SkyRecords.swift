@@ -35,7 +35,7 @@ struct SkyRecordsView: View {
                     row(o["model"] as? String ?? "", [o["agrees"] as? Bool == true ? "agrees" : "does not agree", o["summary"] as? String ?? ""])
                 }
                 section("Marks", list("marks"), empty: "No marks on the light curve yet.") { m in
-                    row(SkyLightCurve.markWords(m), [String((m["marked"] as? String ?? "").prefix(10))])
+                    row(m["kind"] as? String == "blink" ? BlinkView.markWords(m) : SkyLightCurve.markWords(m), [String((m["marked"] as? String ?? "").prefix(10))])
                 }
                 section("Decisions", list("decisions"), empty: "Not decided yet.") { d in
                     row(d["words"] as? String ?? "", ["by \(d["by"] as? String ?? "?")", String((d["decided"] as? String ?? "").prefix(10)), d["reason"] as? String ?? ""])

@@ -258,7 +258,8 @@ struct SkyLightCurve: View {
     }
 
     private func readMarks() {
-        marks = FileManager.default.contents(atPath: root + "/case/marks.json").flatMap { try? JSONSerialization.jsonObject(with: $0) as? [JSON] } ?? []
+        let all = FileManager.default.contents(atPath: root + "/case/marks.json").flatMap { try? JSONSerialization.jsonObject(with: $0) as? [JSON] } ?? []
+        marks = all.filter { $0["kind"] == nil }
     }
 
     private func saveMark(_ x: Double) async {
