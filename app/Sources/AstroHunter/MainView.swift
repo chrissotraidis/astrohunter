@@ -351,7 +351,7 @@ struct Sidebar: View {
                     }
                     ForEach(store.projects.filter { !store.blindTests.contains($0.path) }) { project in projectRows(project) }
                     if store.projects.isEmpty {
-                        EmptyLine(icon: "dig.grid", text: "No projects yet. Start one from Home.").padding(.horizontal, 10)
+                        EmptyLine(icon: "square.grid.3x3", text: "No projects yet. Start one from Home.").padding(.horizontal, 10)
                     }
                     if !chat.generalThreads.isEmpty {
                         header("Chats")

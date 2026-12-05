@@ -254,7 +254,7 @@
    {
     "tile": "t1-r002c003"
    },
-   "dig.layers",
+   "checklist",
    "Cut a slice on tile r002c003"
   ],
   [
@@ -263,7 +263,7 @@
     "tile": "t1-r002c003",
     "candidate": "C-004"
    },
-   "dig.layers",
+   "checklist",
    "Cut a slice through C-004"
   ],
   [
@@ -279,7 +279,7 @@
    {
     "candidates": "all"
    },
-   "dig.layers",
+   "checklist",
    "Checked every open find: slices, shapes, open maps"
   ],
   [
@@ -287,7 +287,7 @@
    {
     "candidates": "C-001,C-002"
    },
-   "dig.layers",
+   "checklist",
    "Checked C-001,C-002: slices, shapes, open maps"
   ],
   [
@@ -325,7 +325,7 @@
   [
    "some_new_tool",
    {},
-   "dig.trowel",
+   "scope",
    "some_new_tool"
   ]
  ],

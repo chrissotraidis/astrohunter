@@ -261,7 +261,7 @@ struct HomeView: View {
             VStack(spacing: 0) {
                 ForEach(app.surveys) { survey in
                     HStack(alignment: .center, spacing: 12) {
-                        IconTile(name: "dig.grid", size: 30)
+                        IconTile(name: "square.grid.3x3", size: 30)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(survey.title).font(.system(size: 13.5 * Theme.scale, weight: .medium)).fixedSize(horizontal: false, vertical: true)
                             Text((survey.collected.isEmpty ? "" : "Flown \(survey.collected) · ") + "OpenTopography")
@@ -321,9 +321,9 @@ private struct HowStrip: View {
     @EnvironmentObject var app: AppState
 
     private let steps: [(icon: String, title: String, text: String, stage: Int)] = [
-        ("dig.grid", "It searches", "The agent fetches public telescope data for the target and marks what changed.", 2),
-        ("dig.layers", "It checks", "Each find gets its pixels checked, the catalogues searched and a second model's opinion.", 3),
-        ("dig.brush", "You decide", "Every step is kept in a folder you can read. Nothing is called a discovery.", 5),
+        ("square.grid.3x3", "It searches", "The agent fetches public telescope data for the target and marks what changed.", 2),
+        ("checklist", "It checks", "Each find gets its pixels checked, the catalogues searched and a second model's opinion.", 3),
+        ("hand.raised", "You decide", "Every step is kept in a folder you can read. Nothing is called a discovery.", 5),
     ]
 
     var body: some View {
@@ -459,7 +459,7 @@ private struct Desk: View {
                         ForEach(recents, id: \.ref.path) { row in
                             Button { app.open(row.ref) } label: {
                                 HStack(alignment: .center, spacing: 12) {
-                                    IconTile(name: "dig.trowel", size: 34)
+                                    IconTile(name: "scope", size: 34)
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(row.ref.name).font(.system(size: 13.5 * Theme.scale, weight: .semibold))
                                             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
@@ -660,7 +660,7 @@ private struct LeadCard: View {
                         if let picture {
                             Image(nsImage: picture).resizable().aspectRatio(contentMode: .fill).scaleEffect(hover ? 1.04 : 1)
                         } else {
-                            Glyph(name: "dig.mound", size: 22 * Theme.scale).foregroundStyle(Theme.faint)
+                            Glyph(name: "moon.stars", size: 22 * Theme.scale).foregroundStyle(Theme.faint)
                         }
                     }
                     .clipped()

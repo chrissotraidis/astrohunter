@@ -123,7 +123,7 @@ struct CommandPalette: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 1) {
                         if rows.isEmpty {
-                            EmptyLine(icon: "dig.sieve", text: "Nothing matches. Try a project name, a find such as C-001, or a command such as look.")
+                            EmptyLine(icon: "magnifyingglass", text: "Nothing matches. Try a project name, a find such as C-001, or a command such as look.")
                                 .padding(.horizontal, 10)
                         }
                         ForEach(Array(rows.enumerated()), id: \.element.id) { index, item in

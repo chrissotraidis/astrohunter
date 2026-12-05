@@ -94,7 +94,7 @@ struct TestPicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Glyph(name: "dig.grid", size: 16 * Theme.scale).foregroundStyle(Theme.tan)
+                Glyph(name: "square.grid.3x3", size: 16 * Theme.scale).foregroundStyle(Theme.tan)
                 Text("Test it on a known site").font(.system(size: 17 * Theme.scale, weight: .semibold))
                 Spacer()
                 Button("Cancel") { dismiss() }.buttonStyle(SecondaryButton()).keyboardShortcut(.cancelAction)
@@ -309,7 +309,7 @@ struct QuickLookCard: View {
                 Text(caption).font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.faint).lineLimit(2)
                 Spacer(minLength: 8)
                 if box.count == 4 {
-                    Button { app.searchHere(name: name, box: box) } label: { Label("Search this properly", glyph: "dig.trowel") }
+                    Button { app.searchHere(name: name, box: box) } label: { Label("Search this properly", glyph: "scope") }
                         .buttonStyle(SecondaryButton())
                         .help("Make a project here and run the whole search: every tile, the checks, what is published, and a report.")
                 }

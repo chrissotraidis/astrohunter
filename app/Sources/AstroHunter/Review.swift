@@ -12,7 +12,7 @@ struct ReportSheet: View {
             .drop { $0.hasPrefix("# ") || $0.isEmpty }.joined(separator: "\n")
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
-                Glyph(name: "dig.trowel", size: 16 * Theme.scale).foregroundStyle(Theme.tan)
+                Glyph(name: "scope", size: 16 * Theme.scale).foregroundStyle(Theme.tan)
                 Text("Search report").font(.system(size: 17 * Theme.scale, weight: .semibold))
                 Text(store.current?.name ?? "").font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.dim).lineLimit(1)
                 Spacer()

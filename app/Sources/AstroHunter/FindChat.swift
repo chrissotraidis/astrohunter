@@ -32,7 +32,7 @@ struct FindChatSheet: View {
                     let rows = showArchive ? archive : results
                     if rows.isEmpty {
                         if !searching || term.isEmpty || showArchive {
-                            EmptyLine(icon: "dig.sieve", text: showArchive ? "No archived chats." : term.isEmpty ? "Type to search chats in every project." : "No chat says that.")
+                            EmptyLine(icon: "magnifyingglass", text: showArchive ? "No archived chats." : term.isEmpty ? "Type to search chats in every project." : "No chat says that.")
                                 .padding(.horizontal, 10)
                         }
                     }

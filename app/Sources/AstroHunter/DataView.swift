@@ -17,7 +17,7 @@ struct DataView: View {
                 // In the order a search uses them: the ground it has, more of it, then what comes out at the end.
                 section("The ground", summary) {
                     if store.terrains.isEmpty {
-                        EmptyLine(icon: "dig.mound", text: store.screenedBefore != nil ? "The ground stayed on the Mac this project came from. Get it again, or add a file of your own below, only if you want to look at it yourself."
+                        EmptyLine(icon: "moon.stars", text: store.screenedBefore != nil ? "The ground stayed on the Mac this project came from. Get it again, or add a file of your own below, only if you want to look at it yourself."
                                   : "None yet. Get the ground, or add a file of your own below.")
                     } else {
                         VStack(spacing: 0) {
