@@ -371,6 +371,15 @@ Found on the way: the Save panel's Go to folder field picked a recent folder in 
 
 Not checked: a second Mac or a second macOS account (`sudo` needs Chris's password), full screen, the window reopening where it was closed, notifications, and Publishing to GitHub, which would make a real repository on Chris's account.
 
+### 2026-12-05 · G9 finished: every button on Home, and its words
+
+The two G9 checks left in part were run again on the finished Home, in a copy with an empty home and no projects, beside Dighouse with none.
+
+| Check | Result | What was seen |
+|---|---|---|
+| Every button on Home opens the right place | Passed | Find something opens the timed session's sheet in astronomy words; See how it works opens the Toolbox on How a search works; Start your first project and the two star cards set up their projects (G9); Pick a star opens New project with the sky map (G10); Suggest a target opens What should I look at? with Start; Test it blind opens the scorecard (G12); Open a project folder… opens a received case (G13); Waiting for you's Decide opens the star's Sky page (G11) |
+| Home matches Dighouse's Home in layout and word count | Passed | The same sections in the same order: the pitch with Find something and See how it works, the moving picture, the message box, Start your first project, How it works, the three ways to start, Open a project folder, then the places or stars to start with. Counted from the accessibility text with every lazy row loaded: 327 words in AstroHunter against 377 in Dighouse. The difference is Dighouse's Places to start, with three tabs (Known sites, Open surveys, The map) and four site cards, where AstroHunter has two star cards |
+
 ## Where the session stopped (2026-12-05, after G13)
 
 G0 to G13 are done and logged. What is left, from PARITY.md and the logs above:
