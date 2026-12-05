@@ -102,7 +102,8 @@ struct HomeView: View {
 
     private let cards = [GridItem(.adaptive(minimum: 200), spacing: 12, alignment: .top)]
     /// Three ways to start, always in one row that spans the column, like the chat box above them.
-    private let paths = Array(repeating: GridItem(.flexible(minimum: 160), spacing: 12, alignment: .top), count: 3)
+    /// Four ways to start, two by two.
+    private let paths = Array(repeating: GridItem(.flexible(minimum: 160), spacing: 12, alignment: .top), count: 2)
     /// 0 shows the known sites, 1 the open surveys, 2 the map of where open data reaches.
     @AppStorage("startTab") private var startKind = 0
     @State private var allSites = false
@@ -215,6 +216,11 @@ struct HomeView: View {
                     app.testPicking = true
                 }
                 .help("Runs the scorecard: known planets, eclipsing binaries, injected dips, artefacts, missing coverage and a known mover.")
+                StartChoice(icon: "square.grid.3x3", title: "Screen many stars",
+                            text: "Up to 24 two-dip stars, each predicted first and measured by code, ranked in a grid.", tint: Theme.sky) {
+                    app.batchPicking = true
+                }
+                .help("Runs the batch screen with no model and ranks the stars by what their later windows showed.")
             }
             HStack(spacing: 16) {
                 // A project someone shared, or one from before: a folder, opened like any folder.

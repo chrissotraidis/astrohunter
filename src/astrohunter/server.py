@@ -224,18 +224,27 @@ def reveal_prediction(project: str, prediction_id: str, by: str) -> dict:
             for row in lightcurves.measure(_archive_file(p, o), o["flux_field"], [w["center"]], duration):
                 rows.append({"observation_id": oid, "sector": o.get("sector"), "reduction": o.get("reduction"), **row})
     case.record_results(p, prediction_id, rows, method="lightcurves.measure (the research replay's window check)")
-    # The points around each window, for the app to draw beside the measurements.
-    for w in saved["windows"]:
-        for oid in w["observation_ids"]:
-            o = known[oid]
-            drawn = {"observation_id": oid, "sector": o.get("sector"), "reduction": o.get("reduction"), "center": w["center"],
-                     "duration_hours": duration, "time_system": "BTJD",
-                     "points": lightcurves.points(_archive_file(p, o), o["flux_field"], w["center"])}
-            case._write(p.path("case", "windows", prediction_id, f"{oid}.json"), drawn)
+    draw_windows(p, saved)
     states = case.save_window_states(p, prediction_id)
     commit(p.root, f"Light curves around the windows of {prediction_id}")
     case.save_reasons(p)
     return {"prediction": prediction_id, "revealed": done["revealed"], "results": rows, "windows": states}
+
+
+def draw_windows(p: Project, saved: dict) -> None:
+    """The points around each window of a revealed prediction, for the app to draw beside the measurements: one file per
+    window and observation, since a short orbit puts several windows in one sector. A file from before, named by the
+    observation alone, held only the last of them and is replaced."""
+    known = {o["id"]: o for o in case.observations(p)}
+    folder = p.path("case", "windows", saved["id"])
+    for w in saved["windows"]:
+        for oid in w["observation_ids"]:
+            o = known[oid]
+            drawn = {"observation_id": oid, "sector": o.get("sector"), "reduction": o.get("reduction"), "center": w["center"],
+                     "duration_hours": saved["basis"]["duration_hours"], "time_system": "BTJD",
+                     "points": lightcurves.points(_archive_file(p, o), o["flux_field"], w["center"])}
+            case._write(folder / f"{oid}-{w['center']:.5f}.json", drawn)
+            (folder / f"{oid}.json").unlink(missing_ok=True)
 
 
 def _season_frames(p: Project, season: int) -> list[dict]:
@@ -2223,6 +2232,30 @@ def planet_hosts() -> dict:
 def nearest_star(ra: float, dec: float, radius_arcsec: float = 30) -> dict:
     """The TESS Input Catalog star nearest a position (ICRS degrees), within radius_arcsec. For the sky map's click."""
     return archives.nearest_star(ra, dec, radius_arcsec)
+
+
+@tool
+def start_batch(tics: str) -> dict:
+    """For the app: begin a batch screen of up to 24 stars from Hawthorn et al. 2024's list (TIC numbers separated by
+    commas), forgetting the last batch. Then call screen_batch_star for each, in turn. No model takes part."""
+    from . import batch
+    return batch.start([t for t in tics.split(",") if t.strip()])
+
+
+@tool
+def screen_batch_star(tic: str, by: str) -> dict:
+    """For the app: screen one star of the batch. Makes its project, holds back up to four later TESS sectors, saves
+    the orbit with the most windows in them (chosen from file headers before any flux is read), reveals it as the
+    person running the batch, and measures each window by code. Returns the star's row with its rank score."""
+    from . import batch
+    return batch.screen_star(tic, by)
+
+
+@tool
+def latest_batch() -> dict:
+    """For the app: the last batch screen, star by star, with each star's rank."""
+    from . import batch
+    return batch.latest()
 
 
 def main() -> None:
