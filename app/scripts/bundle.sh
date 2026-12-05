@@ -16,5 +16,7 @@ cp ../pyproject.toml ../uv.lock ../README.md ../skills/astrohunter/SKILL.md "$AP
 # Sign with a stable identity when there is one, so macOS remembers permissions (such as reading the Documents folder)
 # across rebuilds; an ad hoc signature is new on every build and macOS asks again. ASTROHUNTER_SIGN overrides the choice.
 IDENTITY="${ASTROHUNTER_SIGN:-$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/Apple Development/{print $2; exit}')}"
+# A checkout in a folder that syncs to iCloud gives files Finder information, which codesign refuses.
+xattr -cr "$APP"
 codesign --force --deep --sign "${IDENTITY:--}" "$APP" >/dev/null 2>&1 || codesign --force --deep --sign - "$APP" >/dev/null 2>&1
 echo "Built $APP"

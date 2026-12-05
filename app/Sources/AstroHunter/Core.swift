@@ -13,15 +13,17 @@ struct Palette {
         Color(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
     }
 
-    /// The colours of the app icon: dark soil, the tan ground line, the green canopy.
-    static let earth = Palette(
-        bg: rgb(0x261E17), side: rgb(0x1A1410), raised: rgb(0x362B21), pop: rgb(0x382D23), ink: rgb(0xFFE6C4),
-        text: rgb(0xF3EBDF), dim: rgb(0xC4B4A0), faint: rgb(0x92826F), accent: rgb(0x7DD666), accentDeep: rgb(0x3F8433),
-        tan: rgb(0xE2B170), green: rgb(0x7DD666), amber: rgb(0xF2A640), primary: rgb(0xF4E6CF))
-    static let canopy = Palette(
-        bg: rgb(0x141B15), side: rgb(0x0D130E), raised: rgb(0x202B22), pop: rgb(0x232E25), ink: rgb(0xE0FFE0),
-        text: rgb(0xEAF2E8), dim: rgb(0xAEBFAD), faint: rgb(0x7B8C7A), accent: rgb(0xE2B170), accentDeep: rgb(0x8A6235),
-        tan: rgb(0xE2B170), green: rgb(0x7DD666), amber: rgb(0xF2A640), primary: rgb(0xE9F3E4))
+    /// The colours of the app icon: a midnight sky, starlight cream, the pale cyan of data and the amber of the dip.
+    /// `tan` is the warm label colour and `green` means "passed" or "looks real", as in Dighouse.
+    static let night = Palette(
+        bg: rgb(0x111829), side: rgb(0x0B101D), raised: rgb(0x1B2439), pop: rgb(0x1F2940), ink: rgb(0xD6E4FF),
+        text: rgb(0xEEF1F7), dim: rgb(0xAEB8CC), faint: rgb(0x7D879E), accent: rgb(0x8FD3FF), accentDeep: rgb(0x2E6F97),
+        tan: rgb(0xF0C987), green: rgb(0x72D6A0), amber: rgb(0xF2A33A), primary: rgb(0xF3E9D2))
+    /// The sky just after sunset: violet and warm gold.
+    static let dusk = Palette(
+        bg: rgb(0x1A1630), side: rgb(0x120F23), raised: rgb(0x262140), pop: rgb(0x2A2447), ink: rgb(0xE8E0FF),
+        text: rgb(0xF1EEF8), dim: rgb(0xBDB4D2), faint: rgb(0x887F9F), accent: rgb(0xF0C987), accentDeep: rgb(0x8A6A35),
+        tan: rgb(0xF0C987), green: rgb(0x72D6A0), amber: rgb(0xF2A33A), primary: rgb(0xF1ECF9))
     static let graphite = Palette(
         // Its own colour for menus. It used to borrow the theme's, which the theme was still working out when the app
         // started in this look, so the app stopped before its window opened.
@@ -32,20 +34,20 @@ struct Palette {
 
 /// The looks a person can pick in Settings.
 enum Look: String, CaseIterable {
-    case earth = "Earth", canopy = "Canopy", graphite = "Graphite"
+    case night = "Night", dusk = "Dusk", graphite = "Graphite"
 
     var palette: Palette {
         switch self {
-        case .earth: return .earth
-        case .canopy: return .canopy
+        case .night: return .night
+        case .dusk: return .dusk
         case .graphite: return .graphite
         }
     }
 
     var note: String {
         switch self {
-        case .earth: return "Soil brown"
-        case .canopy: return "Forest green"
+        case .night: return "Midnight blue"
+        case .dusk: return "Violet and gold"
         case .graphite: return "Neutral grey"
         }
     }
@@ -92,7 +94,7 @@ final class WindowSize: @unchecked Sendable {
 @Observable
 final class LookNow: @unchecked Sendable {
     static let shared = LookNow()   // set only on the main thread, from AppState.look
-    var palette = (Look(rawValue: UserDefaults.standard.string(forKey: "look") ?? "") ?? .earth).palette
+    var palette = (Look(rawValue: UserDefaults.standard.string(forKey: "look") ?? "") ?? .night).palette
 }
 
 enum Theme {

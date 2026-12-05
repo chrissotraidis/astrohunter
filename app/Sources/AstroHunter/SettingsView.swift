@@ -504,7 +504,7 @@ private struct LookSettings: View {
                         .frame(height: 78).clipShape(RoundedRectangle(cornerRadius: 9))
                         HStack(spacing: 6) {
                             Text(look.rawValue).font(.system(size: 13.5 * Theme.scale, weight: .semibold))
-                            if look == .earth { Text("Default").font(.system(size: 11.5 * Theme.scale)).foregroundStyle(Theme.faint) }
+                            if look == .night { Text("Default").font(.system(size: 11.5 * Theme.scale)).foregroundStyle(Theme.faint) }
                             Spacer()
                             if app.look == look { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent) }
                         }

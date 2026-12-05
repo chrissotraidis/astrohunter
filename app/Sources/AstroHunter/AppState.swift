@@ -111,7 +111,7 @@ final class AppState: ObservableObject {
     @Published var chatWidth = UserDefaults.standard.object(forKey: "chatWidth") as? Double ?? 440 {
         didSet { UserDefaults.standard.set(chatWidth, forKey: "chatWidth") }
     }
-    @Published var look = Look(rawValue: UserDefaults.standard.string(forKey: "look") ?? "") ?? .earth {
+    @Published var look = Look(rawValue: UserDefaults.standard.string(forKey: "look") ?? "") ?? .night {
         didSet {
             UserDefaults.standard.set(look.rawValue, forKey: "look")
             Theme.palette = look.palette

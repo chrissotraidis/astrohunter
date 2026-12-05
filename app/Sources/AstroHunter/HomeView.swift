@@ -171,8 +171,8 @@ struct HomeView: View {
     private var pitch: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
-                MoundMark(lively: true).frame(width: 46, height: 20)
-                Text("OPEN ARCHAEOLOGY").font(.system(size: 12.5 * Theme.scale, weight: .bold)).kerning(1.5).foregroundStyle(Theme.tan)
+                TransitMark(lively: true).frame(width: 46, height: 20)
+                Text("OPEN ASTRONOMY").font(.system(size: 12.5 * Theme.scale, weight: .bold)).kerning(1.5).foregroundStyle(Theme.tan)
             }
             Text("Help find what the forest is hiding.").font(.system(size: 36 * Theme.scale, weight: .bold))
                 .fixedSize(horizontal: false, vertical: true)

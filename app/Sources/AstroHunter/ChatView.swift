@@ -633,7 +633,7 @@ private struct EmptyChat: View {
             ScrollView {
                 VStack(spacing: 24) {
                     VStack(spacing: 8) {
-                        if store.current == nil { MoundMark(lively: true).frame(width: 64, height: 28).padding(.bottom, 4) }
+                        if store.current == nil { TransitMark(lively: true).frame(width: 64, height: 28).padding(.bottom, 4) }
                         Text(heading.0).font(.system(size: 26 * Theme.scale, weight: .semibold))
                         Text(heading.1).font(.system(size: 14 * Theme.scale)).foregroundStyle(Theme.dim).multilineTextAlignment(.center).lineSpacing(2)
                             .fixedSize(horizontal: false, vertical: true).frame(maxWidth: 520)
