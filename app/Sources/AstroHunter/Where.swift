@@ -110,7 +110,7 @@ struct Locator: View {
                 return p
             }
             context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Theme.side))
-            for ring in CoverageMap.land { context.fill(path(ring), with: .color(Theme.ink.opacity(0.17))) }
+            for ring in Reach.land { context.fill(path(ring), with: .color(Theme.ink.opacity(0.17))) }
             // Where open lidar reaches, faintly, as on the other maps.
             context.fill(path(Reach.unitedStates), with: .color(Theme.tan.opacity(0.3)))
             for country in Reach.national { context.fill(path(country.ring), with: .color(Theme.green.opacity(0.22))) }

@@ -99,6 +99,9 @@ final class Engine: ObservableObject {
             // Newer engines ask before every tool call. AstroHunter's own tools are part of the app, so they are approved here;
             // tools the person adds still ask.
             "-c", "mcp_servers.astrohunter.default_tools_approval_mode=\"approve\"",
+            // The tool server still carries Dighouse's ground-search tools. The agent never needs them for a star, and
+            // each one's description would be sent with every turn, so the engine does not offer them.
+            "-c", "mcp_servers.astrohunter.disabled_tools=[\(Self.groundSearchTools.map(toml).joined(separator: ","))]",
             // The engine starts tool servers with only a few of its own variables, so the folders go in the server's own
             // settings: where init_project puts a project named without a folder, and the GitHub folder, used only when
             // the person asks to work out of it.
@@ -324,6 +327,20 @@ final class Engine: ObservableObject {
             }
         }
     }
+
+    /// Tools from Dighouse's search of the ground (lidar tiles, mounds, old maps, sections and their finds) that a star's
+    /// search never uses. The engine leaves them out of what it offers the agent.
+    static let groundSearchTools = [
+        "find_place", "open_surveys", "survey_area", "find_gaps", "open_resources", "search_records", "export_finds",
+        "export_ground", "init_project", "suggest_project", "find_data", "fetch_terrain", "add_points", "import_terrain",
+        "view_terrain", "render_tiles", "make_tiles", "follow_height", "look_at_tiles", "sweep", "who_to_tell", "next_tiles",
+        "view_tile", "record_verdict", "add_measured_rises", "flag_candidate", "cut_section", "check_finds", "second_look",
+        "ask_second_opinions", "opinion_pictures", "second_look_failed", "shape_check", "check_old_maps", "record_old_maps",
+        "old_map_views", "check_modern", "suggest_decision", "set_status", "decide_many", "find_views", "compare_flights",
+        "undo_decision", "lead_progress", "raise_rise", "list_candidates", "add_control", "add_evidence", "quick_look",
+        "calibration_site", "start_calibration", "record_calibration", "find_mounds", "feature_guide", "list_tests",
+        "start_test", "score_test",
+    ]
 
     private func toml(_ s: String) -> String {
         "\"" + s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""

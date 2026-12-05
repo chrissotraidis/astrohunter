@@ -721,18 +721,6 @@ struct Attachment: Identifiable, Hashable {
     }
 }
 
-/// An open lidar survey from a public catalog.
-struct Survey: Identifiable, Hashable {
-    let id: String
-    let title: String
-    let collected: String
-    let why: String
-    let url: String
-    let box: [Double]
-    /// A small area inside the survey that is known to hold ground data.
-    let start: [Double]
-}
-
 /// A tool server the person added to AstroHunter.
 struct ToolServer: Identifiable, Codable, Hashable {
     var name: String
