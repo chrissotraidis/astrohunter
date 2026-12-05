@@ -162,6 +162,23 @@ REDUCTIONS = {("TESS", "SPOC"): "SPOC", ("HLSP", "QLP"): "QLP"}
 SINGLE_SECTOR = re.compile(r"-s(\d{4})-")
 
 
+def nearest_star(ra: float, dec: float, radius_arcsec: float = 30) -> dict:
+    """The TESS Input Catalog star nearest a position, within a radius, with its separation and TESS magnitude."""
+    with _client() as client:
+        try:
+            rows = _mast(client, {"service": "Mast.Catalogs.Tic.Cone", "format": "json",
+                                  "params": {"ra": ra, "dec": dec, "radius": radius_arcsec / 3600}})
+        except (httpx.HTTPError, ValueError) as exc:
+            return _failed("MAST's TESS Input Catalog", exc)
+    if not rows:
+        return _answer("empty", f"No TESS Input Catalog star within {radius_arcsec:g}″.")
+    # MAST gives each row's distance in arcminutes.
+    row = min(rows, key=lambda r: float(r.get("dstArcSec", 0) or 0) or float(r.get("distance", 0) or 0))
+    separation = float(row.get("dstArcSec") or 60 * float(row.get("distance") or 0))
+    return _answer("found", f"TIC {row['ID']} is {separation:.1f}″ away", name=f"TIC {row['ID']}",
+                   arcsec=round(separation, 2), tmag=row.get("Tmag"), ra_deg=row.get("ra"), dec_deg=row.get("dec"))
+
+
 def tess_sectors(ra: float, dec: float) -> dict:
     """The TESS sectors whose full-frame images cover a position, from TESScut."""
     try:
