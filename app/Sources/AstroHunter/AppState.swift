@@ -13,7 +13,7 @@ enum PaneLayout: String, CaseIterable {
 }
 
 enum WorkTab: String, CaseIterable {
-    case map = "Map", records = "Records", notes = "Notes", sources = "Sources", data = "Data"
+    case map = "Sky", records = "Records", notes = "Notes", sources = "Sources", data = "Data"
 }
 
 enum SettingsSection: String, CaseIterable {

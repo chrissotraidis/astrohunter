@@ -35,11 +35,11 @@ A goal that touches a row updates it in the same pull request. Before a goal is 
 | The window reopens where it was closed (DEMO_LOOP D1) | The same | Same | Not built | |
 | Full screen | The same | Same | Not built | |
 | The literature search and the Sources tab | The same, with ADS, arXiv and OpenAlex among the sources | Same | Not built | |
-| Decide: close views, ranks, For and Against, keys, Agree in bulk, Done with Undo | The same, with the light curve, the pixels or the blink as the close views, and keys Artefact, Known object, Other star, Worth a closer look | Adapted | Not built | |
+| Decide: close views, ranks, For and Against, keys, Agree in bulk, Done with Undo | The same, with the light curve, the pixels or the blink as the close views, and keys Artefact, Known object, Other star, Worth a closer look | Adapted | In part: the four keys with a reason on the Sky page, saved with a name and kept after a restart. No close views, For and Against, bulk or Undo yet (G7) | 2026-12-04 |
 | Compare two flights | Blink two dates | Adapted | Not built | |
 | Turn it in 3D | No counterpart in the first app | Dropped: a 3D view adds nothing to a light curve or a point source | | |
 | Mark a spot, and Ask the agent about it | Mark a dip on a light curve or a point on an image, and ask the agent about it | Adapted | Not built | |
-| A project's Map, Records, Notes, Sources and Data tabs | Sky, Records, Notes, Sources and Data | Adapted | Not built | |
+| A project's Map, Records, Notes, Sources and Data tabs | Sky, Records, Notes, Sources and Data | Adapted | Sky works for a target's case. Records, Notes, Sources and Data are still Dighouse's | 2026-12-04 |
 | Publishing a project to GitHub | The same | Same | Not built | |
 | A lead's progress, and the letter to the records office | A lead's progress, and a draft for ExoFOP, the Transient Name Server or the Minor Planet Center | Adapted | Not built | |
 | Export finds as GeoJSON, under `private/` | Export finds as a table with positions, which are not private in astronomy | Adapted | Not built | |

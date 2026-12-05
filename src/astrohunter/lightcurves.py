@@ -81,3 +81,16 @@ def measure(path: str | Path, flux_field: str, centers: list[float], duration_ho
                          "coverage": "too little data" if depth is None else "adequate",
                          "depth_ppt": None if depth is None else round(float(depth), 3)})
     return rows
+
+
+def points(path: str | Path, flux_field: str, center: float, span_days: float = 0.6, most: int = 600) -> list[list[float]]:
+    """The good cadences within span_days of a centre, as [hours from the centre, brightness change in ppt], for drawing.
+    The change is against the median of the cadences shown. Long runs are thinned evenly to at most `most` points."""
+    time, flux, _ = read(path, flux_field)
+    near = np.abs(time - center) < span_days
+    if not near.any():
+        return []
+    hours = (time[near] - center) * 24
+    change = 1000 * (flux[near] / np.median(flux[near]) - 1)
+    step = max(1, math.ceil(len(hours) / most))
+    return [[round(float(h), 4), round(float(c), 3)] for h, c in zip(hours[::step], change[::step])]
