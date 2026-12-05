@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from dighouse import national, server  # noqa: E402
+from astrohunter import national, server  # noqa: E402
 from smoke_test import BOX  # noqa: E402
 
 SIDE_KM = 1.0
@@ -66,7 +66,7 @@ def main():
         rows.append(probe(usgs, box) if usgs else {"dataset": "usgs", "ok": False, "problem": "no USGS survey found"})
         print(json.dumps(rows[-1]), flush=True)
     if "--json" in sys.argv:
-        from dighouse import sources
+        from astrohunter import sources
         out = sources.cache_dir() / "coverage.json"
         out.write_text(json.dumps(rows, indent=1), encoding="utf-8", newline="\n")
         print(f"written to {out}")

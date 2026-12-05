@@ -1,5 +1,5 @@
 """Free the disk space downloaded points take twice. Each project's points become a hard link to the cache's copy
-when the two hold the same points, then the cache keeps at most DIGHOUSE_POINTS_CACHE_GB (10) of points that no
+when the two hold the same points, then the cache keeps at most ASTROHUNTER_POINTS_CACHE_GB (10) of points that no
 project holds. Nothing a project holds is removed. Without --apply it only says what it would do.
 
     uv run python scripts/tidy.py [folder ...] [--apply]
@@ -13,9 +13,9 @@ from pathlib import Path
 
 import numpy as np
 
-from dighouse import sources
-from dighouse.funnel import app_projects
-from dighouse.project import Project
+from astrohunter import sources
+from astrohunter.funnel import app_projects
+from astrohunter.project import Project
 
 apply = "--apply" in sys.argv
 args = [a for a in sys.argv[1:] if a != "--apply"]

@@ -1,5 +1,5 @@
 [project]
-name = "dighouse"
+name = "astrohunter"
 version = "0.1.0"
 description = "Archaeology tools for agent harnesses: open lidar, bare-ground relief, sections, tile screening, prior art and candidate records."
 readme = "README.md"
@@ -20,7 +20,7 @@ dependencies = [
 ]
 
 [project.scripts]
-dighouse-tools = "dighouse.server:main"
+astrohunter-tools = "astrohunter.server:main"
 
 [dependency-groups]
 dev = ["pytest"]

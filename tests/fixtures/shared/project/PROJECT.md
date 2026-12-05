@@ -19,13 +19,13 @@ Which banks in the north field are built?
 ## How this project is kept
 
 This folder is the whole project, with its own git history, so any person or agent can carry it on from here,
-with or without Dighouse.
+with or without AstroHunter.
 
 | Where | What it holds |
 |---|---|
 | PROJECT.md | This page: the question, why this area, and the rules. |
 | METHODOLOGY.md | How searches are done here, and lessons learned. Follow it. |
-| RESEARCH.md | The research record: every tile looked at and what it showed, every find with its checks and decision, every source, and what is still to do. Dighouse rebuilds it, so do not edit it by hand. |
+| RESEARCH.md | The research record: every tile looked at and what it showed, every find with its checks and decision, every source, and what is still to do. AstroHunter rebuilds it, so do not edit it by hand. |
 | candidates/ | One page per find, with its pictures, checks, sources and decision. |
 | notes/ | Run summaries (listed in notes/INDEX.md), the dated log of every step, and how the project started. Write new notes here. |
 | sources/ | read-log.md: every source, as read, could not open, or not relevant, with what it says. |

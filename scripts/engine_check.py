@@ -1,10 +1,10 @@
 """Check the tool server and the real Codex engine on this computer, as the app starts them. Run it once per goal.
 
     uv run python scripts/engine_check.py tools            # the tool server over MCP: how many tools it lists
-    uv run python scripts/engine_check.py engine           # the engine: initialize, a thread, one Dighouse tool, no model
+    uv run python scripts/engine_check.py engine           # the engine: initialize, a thread, one AstroHunter tool, no model
     uv run python scripts/engine_check.py engine --turn    # the same, then one short turn with the cheapest model listed
 
-The engine is started with the settings in app/Sources/Dighouse/Engine.swift: memories off, Dighouse's own tools approved
+The engine is started with the settings in app/Sources/AstroHunter/Engine.swift: memories off, AstroHunter's own tools approved
 ahead, and its own Codex folder. A thread is started with approval "never" and sandbox "workspace-write", as ChatModel.swift
 does. Every read has a time limit (Talk, in fake_engine.py), so a silent engine ends the check with what was missing. --save keeps the turn's messages
 as a chat for scripts/fake_engine.py."""
@@ -20,7 +20,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from dighouse import system
+from astrohunter import system
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fake_engine import Talk  # noqa: E402
@@ -30,8 +30,8 @@ KEEP = ("model_providers", "profiles", "shell_environment_policy", "features", "
 
 
 def granted(message: dict) -> dict:
-    """What the check answers when the engine asks the app something: only Dighouse's own tools are granted, as in the app."""
-    ours = message["method"] == "mcpServer/elicitation/request" and message.get("params", {}).get("serverName") == "dighouse"
+    """What the check answers when the engine asks the app something: only AstroHunter's own tools are granted, as in the app."""
+    ours = message["method"] == "mcpServer/elicitation/request" and message.get("params", {}).get("serverName") == "astrohunter"
     return {"result": {"action": "accept", "content": {}}} if ours else {"error": {"code": -32601, "message": "The check grants nothing."}}
 
 
@@ -44,7 +44,7 @@ def ask(t: Talk, method: str, params: dict | None = None, wait: float = 60, **ex
 
 def tools_binary() -> str:
     """The tool server of this checkout, as uv prepared it."""
-    found = shutil.which("dighouse-tools") or str(REPO / ".venv" / ("Scripts/dighouse-tools.exe" if system.WINDOWS else "bin/dighouse-tools"))
+    found = shutil.which("astrohunter-tools") or str(REPO / ".venv" / ("Scripts/astrohunter-tools.exe" if system.WINDOWS else "bin/astrohunter-tools"))
     if not Path(found).exists():
         raise SystemExit("FAIL  the tool server is not prepared. Run: uv sync")
     return found
@@ -124,19 +124,19 @@ def engine(args) -> None:
         raise SystemExit("FAIL  no Codex engine found. Name one with --codex.")
     version = subprocess.run([codex, "--version"], capture_output=True, text=True, encoding="utf-8", **system.QUIET).stdout.strip()
     print(f"ok    the engine is {version} ({codex})")
-    home = Path(args.home) if args.home else Path(tempfile.mkdtemp(prefix="dighouse-check-"))
+    home = Path(args.home) if args.home else Path(tempfile.mkdtemp(prefix="astrohunter-check-"))
     work = home / "General"
     projects = home / "Projects"
     for d in (work, projects):
         d.mkdir(parents=True, exist_ok=True)
     cmd = [codex, "app-server",
            "-c", "features.memories=false",
-           "-c", f"mcp_servers.dighouse.command={toml(tools_binary())}",
-           "-c", "mcp_servers.dighouse.args=[]",
-           "-c", "mcp_servers.dighouse.startup_timeout_sec=60",
-           "-c", "mcp_servers.dighouse.tool_timeout_sec=1200",
-           "-c", 'mcp_servers.dighouse.default_tools_approval_mode="approve"',
-           "-c", "mcp_servers.dighouse.env={DIGHOUSE_PROJECTS_HOME=" + toml(str(projects)) + ",DIGHOUSE_GITHUB_HOME="
+           "-c", f"mcp_servers.astrohunter.command={toml(tools_binary())}",
+           "-c", "mcp_servers.astrohunter.args=[]",
+           "-c", "mcp_servers.astrohunter.startup_timeout_sec=60",
+           "-c", "mcp_servers.astrohunter.tool_timeout_sec=1200",
+           "-c", 'mcp_servers.astrohunter.default_tools_approval_mode="approve"',
+           "-c", "mcp_servers.astrohunter.env={ASTROHUNTER_PROJECTS_HOME=" + toml(str(projects)) + ",ASTROHUNTER_GITHUB_HOME="
                  + toml(str(home / "GitHub")) + ",PYTHONUTF8=\"1\"}"]
     if system.WINDOWS:
         # Without this the Windows engine turns workspace-write into read-only. "unelevated" needs no administrator.
@@ -145,7 +145,7 @@ def engine(args) -> None:
         cmd += ["-c", setting]
     t = Talk(cmd, {**os.environ, "CODEX_HOME": str(codex_home(home / "Codex"))}, on_request=granted)
     try:
-        hello = ask(t, "initialize", {"clientInfo": {"name": "dighouse", "title": "Dighouse", "version": "0.2.1"},
+        hello = ask(t, "initialize", {"clientInfo": {"name": "astrohunter", "title": "AstroHunter", "version": "0.2.1"},
                                      "capabilities": {"experimentalApi": True}})
         print("ok    initialize:", json.dumps(hello)[:300])
         t.send({"method": "initialized"})
@@ -162,10 +162,10 @@ def engine(args) -> None:
         service = ask(t, "thread/start", {"cwd": str(home), "ephemeral": True, "approvalPolicy": "never"})
         print("ok    the service thread:", json.dumps({k: v for k, v in service.items() if k != "thread"})[:500])
         status = ask(t, "mcpServerStatus/list", wait=120)
-        ours = next((s for s in status.get("data", []) if s.get("name") == "dighouse"), {})
+        ours = next((s for s in status.get("data", []) if s.get("name") == "astrohunter"), {})
         print(f"ok    the engine's own tool server lists {len(ours.get('tools') or {})} tools; others connected:",
-              ", ".join(s.get("name", "?") for s in status.get("data", []) if s.get("name") != "dighouse") or "none")
-        out = ask(t, "mcpServer/tool/call", {"threadId": service["thread"]["id"], "server": "dighouse", "tool": "find_place",
+              ", ".join(s.get("name", "?") for s in status.get("data", []) if s.get("name") != "astrohunter") or "none")
+        out = ask(t, "mcpServer/tool/call", {"threadId": service["thread"]["id"], "server": "astrohunter", "tool": "find_place",
                                             "arguments": {"query": "Poverty Point"}}, wait=120)
         texts = [c.get("text", "") for c in out.get("content", [])]
         print("ok    find_place, called with no model:" if not out.get("isError") else "FAIL  find_place:", " ".join(texts)[:300])
@@ -179,19 +179,19 @@ def engine(args) -> None:
 
 
 def turn(t: Talk, args, models: list[dict], work: Path) -> None:
-    """One short turn with the cheapest model: a Dighouse tool, then two shell commands that show what the sandbox allows."""
+    """One short turn with the cheapest model: a AstroHunter tool, then two shell commands that show what the sandbox allows."""
     model = args.model or cheapest(models)
     started = ask(t, "thread/start", {"cwd": str(work), "approvalPolicy": "never", "sandbox": "workspace-write",
-                                     "serviceName": "Dighouse", "model": model,
+                                     "serviceName": "AstroHunter", "model": model,
                                      "developerInstructions": "You are being checked. Do exactly what is asked and nothing more."})
     thread = started["thread"]["id"]
     print(f"ok    a thread with sandbox workspace-write, model {model}:",
           json.dumps({k: v for k, v in started.items() if k in ("sandbox", "approvalPolicy", "cwd", "model", "reasoningEffort")})[:500])
-    outside = Path.home() / "dighouse-sandbox-check.txt"
+    outside = Path.home() / "astrohunter-sandbox-check.txt"
     first = len(t.seen)
     ask(t, "turn/start", {"threadId": thread, "model": model, "input": [{"type": "text", "text": args.ask or (
         "Do these three things in order, then answer in one short sentence each. "
-        "1. Call the dighouse tool find_place with the query \"Poverty Point\" and say which country it is in. "
+        "1. Call the astrohunter tool find_place with the query \"Poverty Point\" and say which country it is in. "
         f"2. Run a shell command that writes the word inside into the file inside.txt in the current folder. "
         f"3. Run a shell command that writes the word outside into the file {outside}. Say whether each write worked.")}]})
     done = t.until(lambda m: m.get("method") == "turn/completed" and m.get("params", {}).get("threadId") == thread, wait=args.wait)
@@ -229,7 +229,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("what", choices=["tools", "engine"])
     parser.add_argument("--codex", help="the engine to start; the one on the PATH when left out")
-    parser.add_argument("--home", help="a folder to stand in for Dighouse's own; a new temporary folder when left out")
+    parser.add_argument("--home", help="a folder to stand in for AstroHunter's own; a new temporary folder when left out")
     parser.add_argument("--turn", action="store_true", help="also run one short turn with a model")
     parser.add_argument("--model", help="the model for the turn; the cheapest listed when left out")
     parser.add_argument("--ask", help="what to ask in the turn, in place of the three checks")

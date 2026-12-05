@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from dighouse import server
+from astrohunter import server
 
 pytestmark = pytest.mark.live
 
@@ -62,7 +62,7 @@ def test_the_tools_can_say_where_to_look():
     assert server.open_resources("lidar")[0]["kind"] == "lidar"
 
 def test_map_sites_come_from_qlever_without_overpass():
-    from dighouse import discover
+    from astrohunter import discover
     for _ in range(3):
         sites = discover._osm_qlever([-83.6, 39.0, -82.6, 39.6])   # Ross County, Ohio
         assert len(sites) > 10 and any("Mound" in s["name"] for s in sites)
@@ -106,7 +106,7 @@ def test_pleiades_adds_ancient_places():
 def test_noaa_seafloor_survey_shows_a_wreck():
     """A NOAA sonar survey is offered over Thunder Bay, not on land, and a charted wreck stands above the seafloor in it."""
     import numpy as np
-    from dighouse import national
+    from astrohunter import national
     box = [-83.3485, 45.0240, -83.3438, 45.0272]
     assert any(d.get("seafloor") for d in national.find(box))
     assert not any(d.get("seafloor") for d in national.find([-83.0, 39.3, -82.98, 39.32]))

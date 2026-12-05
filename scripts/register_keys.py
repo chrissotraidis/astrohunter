@@ -6,7 +6,7 @@ so its keys score whether a search marked something on each scheduled monument, 
 lists single monuments.
 
     uv run python scripts/register_keys.py
-The keys hold coordinates, so they live with the tools' own data (src/dighouse/keys), never in a project's records.
+The keys hold coordinates, so they live with the tools' own data (src/astrohunter/keys), never in a project's records.
 """
 
 from __future__ import annotations
@@ -21,9 +21,9 @@ from pathlib import Path
 import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
-from dighouse import discover  # noqa: E402
+from astrohunter import discover  # noqa: E402
 
-OUT = Path(__file__).resolve().parent.parent / "src" / "dighouse" / "keys"
+OUT = Path(__file__).resolve().parent.parent / "src" / "astrohunter" / "keys"
 SIDE_KM = 0.8
 NHLE = discover.NHLE_SCHEDULED
 SEEN = re.compile(r"barrow|tumul|mound|cairn|hillfort|camp|enclosure|earthwork|dyke|ditch|bank|rampart|motte|henge|fort|"

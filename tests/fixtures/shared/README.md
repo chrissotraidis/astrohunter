@@ -2,7 +2,7 @@
 
 Data that Dighouse for Mac and Dighouse for Windows must read the same way. The Swift tests (`app/Tests`) and the C# tests
 (`windows/Dighouse.Tests`) both read these files, so a change on one side fails the other side's tests until it matches.
-The plan is in [WINDOWS_LOOP.md](../../../docs/loops/WINDOWS_LOOP.md).
+The plan is in [WINDOWS_LOOP.md](https://github.com/chrissotraidis/dighouse/blob/d299c1b382179caef63f7e4f17b88c2f36a66040/docs/loops/WINDOWS_LOOP.md).
 
 - **No private locations.** A fixture uses a public starting place of the app (Poverty Point, Cahokia) or made-up numbers,
   never anything from a project's `private/` folder.

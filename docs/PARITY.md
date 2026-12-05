@@ -11,7 +11,7 @@ A goal that touches a row updates it in the same pull request. Before a goal is 
 
 | Dighouse feature | AstroHunter | Plan | AstroHunter status | Last checked |
 |---|---|---|---|---|
-| Install, open, and the update check | The same, reading this repository's releases | Same | Not built | |
+| Install, open, and the update check | The same, reading this repository's releases | Same | Opens beside Dighouse with its own settings. The update check is not checked: there are no releases | 2026-12-04 |
 | Welcome guide: the engine and tools set themselves up | The same, with the astronomy tools | Same | Not built | |
 | Sign in with ChatGPT, an OpenAI API key, or Claude through Claude Code | The same | Same | Not built | |
 | The engine's sandbox and approvals | The same settings, or tighter | Same | Not built | |

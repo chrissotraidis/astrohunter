@@ -12,7 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import coverage  # noqa: E402
-from dighouse import national, server  # noqa: E402
+from astrohunter import national, server  # noqa: E402
 
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
 dataset = args[0] if args else "no:nhm-dtm-1m"

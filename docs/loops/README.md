@@ -4,4 +4,4 @@ Each loop is a plan agreed with Chris, then a log of what was built and what was
 
 | Started | Log | What it is for |
 |---|---|---|
-| 2026-12-05 | [BUILD_LOOP.md](BUILD_LOOP.md) | **Under way.** The first AstroHunter for Mac, copied and adapted from Dighouse, in goals G0 to G13, compared with Dighouse feature by feature |
+| 2026-12-04 | [BUILD_LOOP.md](BUILD_LOOP.md) | **Under way.** The first AstroHunter for Mac, copied and adapted from Dighouse, in goals G0 to G13, compared with Dighouse feature by feature |

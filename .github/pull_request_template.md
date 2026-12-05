@@ -1,6 +1,6 @@
 ## What and why
 
-<!-- The problem, and what changes for a person using Dighouse. One or two sentences is often enough. -->
+<!-- The problem, and what changes for a person using AstroHunter. One or two sentences is often enough. -->
 
 ## How it was checked
 
@@ -9,7 +9,7 @@
 ## Before you open this
 
 - [ ] No coordinates of a site or a find anywhere in the change, the description or screenshots.
-- [ ] `uv run pytest -q` passes; `cd app && swift build && swift test` passes if the Mac app changed, and `dotnet test windows/Dighouse.Tests` if the Windows app changed.
+- [ ] `uv run pytest -q` passes; `cd app && swift build && swift test` passes if the Mac app changed, and `dotnet test windows/AstroHunter.Tests` if the Windows app changed.
 - [ ] A change to one app is made in the other too, or a line here starts "One app only:" and says why.
 - [ ] If a prompt, the skill, the feature guide or how finds are made changed: smoke test and blind tests rerun, and no worse.
 - [ ] README, HANDOFF and the loop log updated if a person will notice the change.

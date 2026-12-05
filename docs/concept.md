@@ -1,14 +1,14 @@
-# Dighouse: an autonomous archaeology workbench built on the Codex harness
+# AstroHunter: an autonomous archaeology workbench built on the Codex harness
 
-Dighouse is a free, open-source desktop app for finding archaeological sites in open data. It combines the Codex agent harness, the user's own model router, and a set of archaeology tools in one window. Agents do the searching on their own, check their own work at every stage, write down what they did, and stop for a person at the points where a human decision matters.
+AstroHunter is a free, open-source desktop app for finding archaeological sites in open data. It combines the Codex agent harness, the user's own model router, and a set of archaeology tools in one window. Agents do the searching on their own, check their own work at every stage, write down what they did, and stop for a person at the points where a human decision matters.
 
 A dig house is the building where an excavation team lives, works and keeps its records. The app plays the same role for a search: it holds the projects, the crew and the notebook.
 
-The idea comes from Pietro Miotti's November 2026 experiment, in which agents searched about 1,200 km² of NASA lidar overnight and marked a Maya site. The site turned out to be already published. Finding things was cheap; checking them was the part that failed. Dighouse is designed around that check.
+The idea comes from Pietro Miotti's November 2026 experiment, in which agents searched about 1,200 km² of NASA lidar overnight and marked a Maya site. The site turned out to be already published. Finding things was cheap; checking them was the part that failed. AstroHunter is designed around that check.
 
 ## What using it looks like
 
-1. Build Dighouse and open it (it is not a download yet). It finds the Codex engine and, if OpenCodex (OCX) is running, shows every model in the OCX roster.
+1. Build AstroHunter and open it (it is not a download yet). It finds the Codex engine and, if OpenCodex (OCX) is running, shows every model in the OCX roster.
 2. Start from Home. If you know the place, pick the area on a map and see which open lidar covers it. If you do not, ask the agent to help you choose: it compares open surveys with what is already recorded and suggests areas. Either way you end with a project: a region and a question.
 3. Start a run, a stage at a time or all at once with Find and report back. Agents download the data, take the trees away, look at the bare ground, check what they mark, and search what is published.
 4. Watch or leave. The map, the slices and the records update as the agents work. You can steer the run at any time by typing.
@@ -18,7 +18,7 @@ The idea comes from Pietro Miotti's November 2026 experiment, in which agents se
 
 ```mermaid
 flowchart LR
-  subgraph Window[Dighouse window]
+  subgraph Window[AstroHunter window]
     P[Projects] --- C[Chat] --- V[Workspace: map, records, notes, sources]
   end
   C --> H[Codex engine]
@@ -33,11 +33,11 @@ flowchart LR
 | Layer | What it is | Built or inherited |
 |---|---|---|
 | Models | OCX, or whatever models the user's Codex is set up with | Inherited |
-| Harness | The Codex engine (`codex app-server`), running inside Dighouse | Inherited |
+| Harness | The Codex engine (`codex app-server`), running inside AstroHunter | Inherited |
 | Archaeology tools | A tool server for the data work, plus the panes that show it | Built |
 | Projects and records | A folder per project with Markdown records; a Notion mirror is planned | Built |
 
-The window shows one place at a time, chosen from the sidebar: Home, a chat, New project, Toolbox or Settings. Chats work with or without a project. Opening a project puts its workspace beside the chat, with a divider that drags, and the workspace has five tabs: Map, Records, Notes, Sources and Data. The Toolbox is its own page: how a search works in six stages with the tools behind each, the workflows, the open data services, and other tools. Settings is a page in the window that explains the three parts Dighouse is made of (the AI model, the agent engine and the archaeology tools), the account the engine uses and where data goes. Home opens with a picture that drags between treetops and bare ground, and says plainly what a chat app cannot do. The default colours are the soil brown, tan and green of the icon, with other looks under How it looks. The Sources tab lists every source on the records and has a browser: a person can open a page the agent was refused and hand its text to the agent. A "What should I research?" workflow ranks regions by open lidar against what is on open record and proposes searches.
+The window shows one place at a time, chosen from the sidebar: Home, a chat, New project, Toolbox or Settings. Chats work with or without a project. Opening a project puts its workspace beside the chat, with a divider that drags, and the workspace has five tabs: Map, Records, Notes, Sources and Data. The Toolbox is its own page: how a search works in six stages with the tools behind each, the workflows, the open data services, and other tools. Settings is a page in the window that explains the three parts AstroHunter is made of (the AI model, the agent engine and the archaeology tools), the account the engine uses and where data goes. Home opens with a picture that drags between treetops and bare ground, and says plainly what a chat app cannot do. The default colours are the soil brown, tan and green of the icon, with other looks under How it looks. The Sources tab lists every source on the records and has a browser: a person can open a page the agent was refused and hand its text to the agent. A "What should I research?" workflow ranks regions by open lidar against what is on open record and proposes searches.
 
 The message box follows ChatGPT: one pill for the model and its thinking effort, which opens the searchable model list with the effort slider above it. It takes images, video, audio and other files. The chat shows the agent's plan as a checklist, each step it takes, helper agents, and folds long runs into one line.
 
@@ -47,7 +47,7 @@ The app has its own pictures, drawn in SwiftUI: a trowel, a brush, a sieve, soil
 
 ## Connecting to Codex and OCX
 
-The Codex engine is open source under Apache 2.0, so Dighouse can include it or use a copy already installed. It starts the newest copy on the Mac, since providers refuse newer models to an older engine. As of Codex 0.167 the engine provides, through its app-server:
+The Codex engine is open source under Apache 2.0, so AstroHunter can include it or use a copy already installed. It starts the newest copy on the Mac, since providers refuse newer models to an older engine. As of Codex 0.167 the engine provides, through its app-server:
 
 - chats tied to a project folder, with resume, fork and rollback
 - a model chosen per chat and per message
@@ -55,19 +55,19 @@ The Codex engine is open source under Apache 2.0, so Dighouse can include it or 
 - image and audio input
 - sub-agent activity
 - skills, plugins, and sign-in to outside services such as Notion
-- tools defined by the host app, which is how the Dighouse panes are driven
+- tools defined by the host app, which is how the AstroHunter panes are driven
 
 The app-server is marked experimental, so its interface can change between Codex versions.
 
-OCX works by pointing Codex's model traffic at a local address and adding its model list to Codex's settings. Because Dighouse runs the same engine with the same settings, the full roster appears in its model picker with no extra setup. OCX also exposes local endpoints for direct requests (responses, chat completions, messages and a model list). They are meant for bulk image screening, which is not built yet.
+OCX works by pointing Codex's model traffic at a local address and adding its model list to Codex's settings. Because AstroHunter runs the same engine with the same settings, the full roster appears in its model picker with no extra setup. OCX also exposes local endpoints for direct requests (responses, chat completions, messages and a model list). They are meant for bulk image screening, which is not built yet.
 
 People without OCX use the models their Codex sign-in provides. OCX is optional.
 
-Computer use, the built-in browser and scheduled automations belong to the Codex desktop app, so Dighouse does not get them from the engine.
+Computer use, the built-in browser and scheduled automations belong to the Codex desktop app, so AstroHunter does not get them from the engine.
 
 ## The archaeology tools
 
-42 tools in one Model Context Protocol server (`src/dighouse`). The README lists them by stage.
+42 tools in one Model Context Protocol server (`src/astrohunter`). The README lists them by stage.
 
 | Stage | What the tools do |
 |---|---|
@@ -107,7 +107,7 @@ The harness supplies the persistence: goals keep a run going across many turns, 
 
 ## Testing the method
 
-A search is only as good as its eye, so Dighouse measures it. A **blind test** (start_test, score_test) runs a whole search on a known site. The agent is not told the place, and the literature, records and map names stay closed until its finds are scored against an answer key of published features (src/dighouse/keys/). The score (found, missed, not in the key) goes into the record, the report and a scorecard. The same test, run on the nearest known site with the same kind of lidar, **calibrates** a search for something new: below half found, the search stops. scripts/smoke_test.py checks one tile end to end in a minute, and the six-site benchmark is in [TEST_LOOP.md](loops/TEST_LOOP.md#log). A **quick look** (quick_look, "What is this?") shows one place's ground and what is on record nearby without making a project. A **feature guide** (feature_guide) tells the agent what built features and their look-alikes look like.
+A search is only as good as its eye, so AstroHunter measures it. A **blind test** (start_test, score_test) runs a whole search on a known site. The agent is not told the place, and the literature, records and map names stay closed until its finds are scored against an answer key of published features (src/astrohunter/keys/). The score (found, missed, not in the key) goes into the record, the report and a scorecard. The same test, run on the nearest known site with the same kind of lidar, **calibrates** a search for something new: below half found, the search stops. scripts/smoke_test.py checks one tile end to end in a minute, and the six-site benchmark is in [TEST_LOOP.md](https://github.com/chrissotraidis/dighouse/blob/d299c1b382179caef63f7e4f17b88c2f36a66040/docs/loops/TEST_LOOP.md#log). A **quick look** (quick_look, "What is this?") shows one place's ground and what is on record nearby without making a project. A **feature guide** (feature_guide) tells the agent what built features and their look-alikes look like.
 
 ## Projects and records
 
@@ -148,7 +148,7 @@ Not every model in a roster works, or works at every thinking effort. The app do
 
 1. The archaeology tool server, usable in the ordinary Codex app. Built.
 2. The project format and the Markdown records. Built; the Notion push is not.
-3. The Dighouse window with the Codex engine inside it. Built. Existing open-source clients for the same engine were useful references: [CodexGui](https://github.com/wieslawsoltes/CodexGui), [codex-ui](https://github.com/sseymdoc/codex-ui), [CC Pocket](https://github.com/K9i-0/ccpocket) and [Agmente](https://github.com/rebornix/Agmente).
+3. The AstroHunter window with the Codex engine inside it. Built. Existing open-source clients for the same engine were useful references: [CodexGui](https://github.com/wieslawsoltes/CodexGui), [codex-ui](https://github.com/sseymdoc/codex-ui), [CC Pocket](https://github.com/K9i-0/ccpocket) and [Agmente](https://github.com/rebornix/Agmente).
 4. The crew, looking at tiles in bulk and the unattended loop. A whole search now runs unattended from one button to a report, with the second opinion asked for by the app and the decisions left to the person; looking at tiles in bulk through the router is not built.
 
 ## Open decisions
@@ -158,6 +158,6 @@ Not every model in a roster works, or works at every thinking effort. The app do
 - **Packaging.** The app carries the Python tools and builds their environment with uv on first launch, so a person still needs Codex and uv installed. A notarized download waits on a decision.
 - **Looking at tiles in bulk.** OCX's direct endpoints exist on this setup, but no such request has been sent through them yet.
 - **Controls.** Published site locations are not open for every region, so some projects will run without controls.
-- **Name.** Dighouse passed checks of domains, GitHub, package registries and the App Store. A trademark search has not been done.
+- **Name.** AstroHunter passed checks of domains, GitHub, package registries and the App Store. A trademark search has not been done.
 
-What comes next, including a second field for open astronomy, is in [ROADMAP.md](ROADMAP.md).
+What comes next, including a second field for open astronomy, is in [ROADMAP.md](https://github.com/chrissotraidis/dighouse/blob/d299c1b382179caef63f7e4f17b88c2f36a66040/docs/ROADMAP.md).

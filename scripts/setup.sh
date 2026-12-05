@@ -1,5 +1,5 @@
 #!/bin/sh
-# Set up Dighouse on this Mac: check what it needs, offer to install what is missing, then build and open the app.
+# Set up AstroHunter on this Mac: check what it needs, offer to install what is missing, then build and open the app.
 # Run it from the folder you cloned:  ./scripts/setup.sh
 set -e
 cd "$(dirname "$0")/.."
@@ -11,11 +11,11 @@ stop() { printf '\n  %s\n  Then run ./scripts/setup.sh again.\n\n' "$1"; exit 1;
 
 step "1. This Mac"
 version=$(sw_vers -productVersion); major=${version%%.*}
-if [ "$(uname -m)" != arm64 ]; then no "Dighouse needs a Mac with Apple silicon (M1 or later)."; exit 1; fi
-if [ "$major" -lt 14 ]; then no "macOS $version is too old. Dighouse needs macOS 14 or later."; exit 1; fi
+if [ "$(uname -m)" != arm64 ]; then no "AstroHunter needs a Mac with Apple silicon (M1 or later)."; exit 1; fi
+if [ "$major" -lt 14 ]; then no "macOS $version is too old. AstroHunter needs macOS 14 or later."; exit 1; fi
 ok "Apple silicon, macOS $version"
 
-step "2. Xcode, Apple's free developer app, to build Dighouse"
+step "2. Xcode, Apple's free developer app, to build AstroHunter"
 if [ -d /Applications/Xcode.app ]; then
   ok "Found"
   case "$(xcode-select -p 2>/dev/null)" in *Xcode.app*) ;; *)
@@ -29,7 +29,7 @@ else
   stop "Install Xcode from the App Store (free, a large download), open it once to finish installing"
 fi
 
-step "3. uv, which runs Dighouse's archaeology tools"
+step "3. uv, which runs AstroHunter's archaeology tools"
 uv=$(command -v uv || true)
 [ -z "$uv" ] && [ -x "$HOME/.local/bin/uv" ] && uv="$HOME/.local/bin/uv"
 if [ -n "$uv" ]; then ok "Found"; else
@@ -57,24 +57,24 @@ if "$codex" login status >/dev/null 2>&1; then ok "Signed in"; else
   if ask "Sign in now? A browser window opens for your ChatGPT account."; then "$codex" login; else stop "Run:  codex login"; fi
 fi
 
-step "5. Building Dighouse (a few minutes the first time)"
-./app/scripts/bundle.sh >/tmp/dighouse-build.log 2>&1 || {
-  no "The build failed. The last lines of /tmp/dighouse-build.log:"; tail -8 /tmp/dighouse-build.log
+step "5. Building AstroHunter (a few minutes the first time)"
+./app/scripts/bundle.sh >/tmp/astrohunter-build.log 2>&1 || {
+  no "The build failed. The last lines of /tmp/astrohunter-build.log:"; tail -8 /tmp/astrohunter-build.log
   [ -d /Applications/Xcode.app ] || printf '\n  Installing Xcode from the App Store usually fixes this.\n'
   exit 1
 }
-ok "Built app/build/Dighouse.app"
+ok "Built app/build/AstroHunter.app"
 
 step "6. Installing"
-app="app/build/Dighouse.app"
-if ask "Copy Dighouse to your Applications folder?"; then
-  if pgrep -x Dighouse >/dev/null; then no "Quit Dighouse first, then run this again to copy it."; exit 1; fi
-  if [ -d /Applications/Dighouse.app ]; then mv /Applications/Dighouse.app "$HOME/.Trash/Dighouse-old-$(date +%s).app"; fi
-  ditto "$app" /Applications/Dighouse.app && app=/Applications/Dighouse.app && ok "Copied"
+app="app/build/AstroHunter.app"
+if ask "Copy AstroHunter to your Applications folder?"; then
+  if pgrep -x AstroHunter >/dev/null; then no "Quit AstroHunter first, then run this again to copy it."; exit 1; fi
+  if [ -d /Applications/AstroHunter.app ]; then mv /Applications/AstroHunter.app "$HOME/.Trash/AstroHunter-old-$(date +%s).app"; fi
+  ditto "$app" /Applications/AstroHunter.app && app=/Applications/AstroHunter.app && ok "Copied"
 fi
-if pgrep -x Dighouse >/dev/null; then
-  printf '\n  Dighouse is already open. Quit it and open it again to use this build.\n\n'
+if pgrep -x AstroHunter >/dev/null; then
+  printf '\n  AstroHunter is already open. Quit it and open it again to use this build.\n\n'
   exit 0
 fi
 open "$app"
-printf '\n  Dighouse is opening. The first launch prepares the tools, which takes about a minute.\n  docs/SETUP.md says what to do next.\n\n'
+printf '\n  AstroHunter is opening. The first launch prepares the tools, which takes about a minute.\n  docs/SETUP.md says what to do next.\n\n'

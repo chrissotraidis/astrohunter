@@ -1,4 +1,4 @@
-"""Release Dighouse for Mac and Windows together: one version, one commit, one GitHub release (AGENTS.md).
+"""Release AstroHunter for Mac and Windows together: one version, one commit, one GitHub release (AGENTS.md).
 
     uv run python scripts/release.py check [v0.3.0]           # both apps have the same version (and it is the tag's)
     uv run python scripts/release.py start v0.3.0 [--dry-run] # make the draft release, as you, and push the tag
@@ -25,8 +25,8 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-REPO = "chrissotraidis/dighouse"
-WINDOWS_FILE = "DighouseApp-win-Setup.exe"
+REPO = "chrissotraidis/astrohunter"
+WINDOWS_FILE = "AstroHunterApp-win-Setup.exe"
 NOTES_TO_WRITE = "Write the notes for this release before publishing it."
 
 
@@ -40,7 +40,7 @@ def versions(ref: str | None = None) -> tuple[str, str]:
     """The Mac app's version (app/Info.plist) and the Windows app's (its .csproj), in the checkout or at a commit."""
     plist = read("app/Info.plist", ref)
     mac = re.search(r"<key>CFBundleShortVersionString</key>\s*<string>([^<]+)</string>", plist).group(1).strip()
-    csproj = read("windows/Dighouse.App/Dighouse.App.csproj", ref)
+    csproj = read("windows/AstroHunter.App/AstroHunter.App.csproj", ref)
     windows = re.search(r"<Version>([^<]+)</Version>", csproj).group(1).strip()
     return mac, windows
 
@@ -50,7 +50,7 @@ def check(tag: str | None = None, ref: str | None = None) -> list[str]:
     problems = []
     if mac != windows:
         problems.append(f"The Mac app is {mac} (app/Info.plist) and the Windows app is {windows} "
-                        "(windows/Dighouse.App/Dighouse.App.csproj). Give both the same version.")
+                        "(windows/AstroHunter.App/AstroHunter.App.csproj). Give both the same version.")
     if tag and tag.removeprefix("v") != mac:
         problems.append(f"The tag {tag} is not the apps' version, v{mac}.")
     return problems
@@ -120,7 +120,7 @@ def start(tag: str, dry_run: bool) -> None:
     if dry_run:
         print(f"Ready to start {tag} at {commit[:7]}, the tip of main: a draft release under your name, then the tag.")
         return
-    gh("release", "create", tag, "-R", REPO, "--draft", "--target", commit, "--title", f"Dighouse {tag.removeprefix('v')}",
+    gh("release", "create", tag, "-R", REPO, "--draft", "--target", commit, "--title", f"AstroHunter {tag.removeprefix('v')}",
        "--notes", NOTES_TO_WRITE)
     git("tag", tag, commit)
     git("push", "-q", "origin", f"refs/tags/{tag}")
@@ -137,7 +137,7 @@ def sha256(tag: str, asset: dict) -> str:
 
 def publish(tag: str, dry_run: bool, known_gaps: bool) -> None:
     version = tag.removeprefix("v")
-    mac_file = f"Dighouse-{version}.dmg"
+    mac_file = f"AstroHunter-{version}.dmg"
     problems = check(tag)
     found = release(tag)
     assets = {a["name"]: a for a in (found or {}).get("assets", [])}

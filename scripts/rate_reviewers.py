@@ -22,8 +22,8 @@ import httpx
 import numpy as np
 import pyproj
 
-from dighouse import answers, mounds, terrain as T
-from dighouse.project import Project
+from astrohunter import answers, mounds, terrain as T
+from astrohunter.project import Project
 
 ROUTER = "http://127.0.0.1:10100/v1/responses"
 RING = "--ring" in sys.argv   # the whole tile with the spot ringed, and the model asked to say what is in the ring first
@@ -133,7 +133,7 @@ def ask(model: str, item: dict) -> dict:
 
 
 def main():
-    homes = [Path.home() / "Dighouse"]
+    homes = [Path.home() / "AstroHunter"]
     tests = [d for h in homes for d in h.rglob("private/state/score.json")]
     folders, seen = [], set()
     for s in tests:
@@ -164,7 +164,7 @@ def main():
         errs = {r.get('error') for r in rows if r['answer'] is None}
         if errs:
             print("    errors:", list(errs)[:2])
-    from dighouse import sources
+    from astrohunter import sources
     name = "reviewer-ratings-ring.json" if RING else "reviewer-ratings-tile.json" if TILE else "reviewer-ratings.json"
     (sources.cache_dir() / name).write_text(json.dumps(results, indent=1), encoding="utf-8", newline="\n")
 

@@ -3,12 +3,12 @@
 It speaks the protocol of codex app-server over standard input and output, one JSON message per line, and takes the same
 arguments, so an app starts it in place of the engine:
 
-    python scripts/fake_engine.py app-server -c mcp_servers.dighouse.command="..." ...
+    python scripts/fake_engine.py app-server -c mcp_servers.astrohunter.command="..." ...
 
-A turn replays a saved chat from tests/fixtures/shared/engine (or the folder in DIGHOUSE_FAKE_CHATS): the one whose
+A turn replays a saved chat from tests/fixtures/shared/engine (or the folder in ASTROHUNTER_FAKE_CHATS): the one whose
 "when" words are in the message, else find-place. Tool calls the app makes itself (mcpServer/tool/call) go to the real
 tool server named in the arguments, so everything but the model is real. Chats are kept in CODEX_HOME/fake-threads.json.
-DIGHOUSE_FAKE_ACCOUNT=none starts signed out. It needs nothing but Python."""
+ASTROHUNTER_FAKE_ACCOUNT=none starts signed out. It needs nothing but Python."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ import time
 import uuid
 from pathlib import Path
 
-CHATS = Path(os.environ.get("DIGHOUSE_FAKE_CHATS") or Path(__file__).resolve().parent.parent / "tests" / "fixtures" / "shared" / "engine")
+CHATS = Path(os.environ.get("ASTROHUNTER_FAKE_CHATS") or Path(__file__).resolve().parent.parent / "tests" / "fixtures" / "shared" / "engine")
 QUIET = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}   # no console window on Windows
 MODELS = [
     {"id": "primary/gpt-6.1-terra", "displayName": "GPT-6.1 Terra", "isDefault": True, "hidden": False,
@@ -138,7 +138,7 @@ class Engine:
         self.home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
         self.store = self.home / "fake-threads.json"
         self.threads: dict = json.loads(self.store.read_text(encoding="utf-8")) if self.store.exists() else {}
-        self.signed_in = os.environ.get("DIGHOUSE_FAKE_ACCOUNT") != "none"
+        self.signed_in = os.environ.get("ASTROHUNTER_FAKE_ACCOUNT") != "none"
         self.tools: Talk | None = None
         self.stopped: set[str] = set()
         self.writing = threading.Lock()
@@ -187,7 +187,7 @@ class Engine:
 
     def account_login_start(self, p):
         self.signed_in = True
-        return {} if p.get("type") == "apiKey" else {"loginId": "fake", "authUrl": "https://example.org/dighouse-fake-sign-in"}
+        return {} if p.get("type") == "apiKey" else {"loginId": "fake", "authUrl": "https://example.org/astrohunter-fake-sign-in"}
 
     def account_rateLimits_read(self, p):
         return {"rateLimits": RATE_LIMITS}
@@ -198,15 +198,15 @@ class Engine:
     def plugin_installed(self, p):
         return {"marketplaces": []}
 
-    # -- Dighouse's tools, which are real
+    # -- AstroHunter's tools, which are real
 
     def tool_server(self) -> Talk:
         if self.tools is None:
-            command = self.settings.get("mcp_servers.dighouse.command")
+            command = self.settings.get("mcp_servers.astrohunter.command")
             if not command:
-                raise RuntimeError("No tool server was named (mcp_servers.dighouse.command).")
-            env = {**os.environ, **{k: str(v) for k, v in (self.settings.get("mcp_servers.dighouse.env") or {}).items()}}
-            self.tools = Talk([command, *(self.settings.get("mcp_servers.dighouse.args") or [])], env)
+                raise RuntimeError("No tool server was named (mcp_servers.astrohunter.command).")
+            env = {**os.environ, **{k: str(v) for k, v in (self.settings.get("mcp_servers.astrohunter.env") or {}).items()}}
+            self.tools = Talk([command, *(self.settings.get("mcp_servers.astrohunter.args") or [])], env)
             self.tools.ask("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
                                           "clientInfo": {"name": "fake-engine", "version": "1"}}, jsonrpc="2.0")
             self.tools.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
@@ -215,12 +215,12 @@ class Engine:
     def mcpServerStatus_list(self, p):
         with self.writing_tools:
             listed = self.tool_server().ask("tools/list", jsonrpc="2.0")["tools"]
-        return {"data": [{"name": "dighouse", "tools": {t["name"]: t for t in listed}, "authStatus": "unsupported"}], "nextCursor": None}
+        return {"data": [{"name": "astrohunter", "tools": {t["name"]: t for t in listed}, "authStatus": "unsupported"}], "nextCursor": None}
 
     writing_tools = threading.Lock()   # one request to the tool server at a time: Talk reads answers in order
 
     def mcpServer_tool_call(self, p):
-        if p.get("server") != "dighouse":
+        if p.get("server") != "astrohunter":
             raise RuntimeError(f"The stand-in engine has no tool server named {p.get('server')}.")
         with self.writing_tools:
             return self.tool_server().ask("tools/call", {"name": p["tool"], "arguments": p.get("arguments") or {}}, wait=1200, jsonrpc="2.0")
@@ -331,7 +331,7 @@ class Engine:
         self.stopped.add(p.get("turnId", ""))
 
     def replay(self, t: dict, turn: dict, text: str, chat: dict) -> None:
-        pause = float(os.environ.get("DIGHOUSE_FAKE_PAUSE", "0.01"))
+        pause = float(os.environ.get("ASTROHUNTER_FAKE_PAUSE", "0.01"))
         fill = lambda value: json.loads(json.dumps(value).replace("{thread}", t["id"]).replace("{turn}", turn["id"])
                                         .replace("{text}", json.dumps(text)[1:-1]).replace("{cwd}", json.dumps(t["cwd"])[1:-1]))
         items = {}

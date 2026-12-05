@@ -7,7 +7,7 @@ import json
 import sys
 from pathlib import Path
 
-from dighouse.funnel import app_projects, funnel, totals
+from astrohunter.funnel import app_projects, funnel, totals
 
 
 args = [a for a in sys.argv[1:] if a != "--json"]

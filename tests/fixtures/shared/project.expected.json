@@ -1,5 +1,5 @@
 {
-  "about": "What each app must make of tests/fixtures/shared/project: its ground, tiles and finds, how the finds are sorted for a person, and the counts the pages show. Written from the Windows app's reading (DIGHOUSE_WRITE_EXPECTED=1 dotnet test) and checked by eye; the Swift tests must give the same.",
+  "about": "What each app must make of tests/fixtures/shared/project: its ground, tiles and finds, how the finds are sorted for a person, and the counts the pages show. Written from the Windows app's reading (ASTROHUNTER_WRITE_EXPECTED=1 dotnet test) and checked by eye; the Swift tests must give the same.",
   "terrains": [
     {
       "id": "t1",

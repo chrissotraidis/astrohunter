@@ -10,8 +10,8 @@ from pathlib import Path
 
 import httpx, pyproj
 
-from dighouse import ledger, server, terrain as T
-from dighouse.project import Project
+from astrohunter import ledger, server, terrain as T
+from astrohunter.project import Project
 
 ROUTER = "http://127.0.0.1:10100/v1/responses"
 ORDER = [("anthropic/claude-sonnet-5-5", "Cl · Sonnet 5.5"), ("opencode-go-secondary/glm-5.3", "G2 · GLM 5.3"), ("opencode-go/kimi-k3", "G1 · Kimi K3")]

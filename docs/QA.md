@@ -1,6 +1,6 @@
 # QA: keeping both builds working
 
-Dighouse for Mac and Dighouse for Windows are one app. This page says what checks itself on every change, what someone runs before a release, and what only a person can check. The rules behind it are in AGENTS.md, "Mac and Windows".
+AstroHunter for Mac and AstroHunter for Windows are one app. This page says what checks itself on every change, what someone runs before a release, and what only a person can check. The rules behind it are in AGENTS.md, "Mac and Windows".
 
 ## You changed something. What now?
 
@@ -20,7 +20,7 @@ A release holds both apps, from one commit, under one version. Before it, someon
 
 1. **On the PC:** `windows\scripts\qa.ps1`. It runs every Windows check in one go, about 25 minutes, with windows opening and the mouse moving: the offline tests, the parity checks, the Windows app's logic tests, its interface tests and the mouse sweep. Then `windows\scripts\package.ps1` and `windows\scripts\check-update.ps1`, about five minutes more: a new version must install over the old one while the old one is open, as a person updating would have it.
 2. **On the Mac:** `app/scripts/qa.sh`. It runs the offline tests, the parity checks and the Mac app's build and tests. The Mac has no interface tests yet, so someone then presses through the main screens by hand: Home, a project and its five tabs, Decide, the Toolbox, New project and Settings.
-3. **On both:** the rest of [READY_LOOP.md](loops/READY_LOOP.md): a first run on an empty home, the words a newcomer reads, every outside link. Write what was found in its Log.
+3. **On both:** the rest of [READY_LOOP.md](https://github.com/chrissotraidis/dighouse/blob/d299c1b382179caef63f7e4f17b88c2f36a66040/docs/loops/READY_LOOP.md): a first run on an empty home, the words a newcomer reads, every outside link. Write what was found in its Log.
 4. **PARITY.md:** every row checked on both systems in the running app, with the date. `uv run python scripts/release.py publish vX --dry-run` lists the rows that are not Works.
 5. **Release:** the steps in PARITY.md, "Before a release": `release.py start`, the Mac's disk image from a Mac, `release.py publish`. Publish refuses until both files are on the draft, the notes are written and every row is Works.
 6. **After:** download the Windows file from the release page and compare its SHA-256 (READY_LOOP R4).
@@ -41,11 +41,11 @@ Signing in with ChatGPT in the browser, a real API key, Claude Code, Publish pri
 |---|---|---|
 | Offline tests of the tools | `tests/` | Every pull request, on macOS, Linux, Windows and Windows on ARM |
 | The Mac app builds, and its tests | `app/Tests` | Every pull request, on a Mac |
-| The Windows app's logic | `windows/Dighouse.Tests` | Every pull request, on Windows |
-| The Windows app's interface | `windows/Dighouse.UITests` | Every pull request, on Windows: the screens through UI Automation, the window with the mouse (`WindowTests`), and every screen kept whole as the window is resized from 560 to 1500 points wide (`ResizeTests`) |
-| Every button answers the mouse | `windows/Dighouse.UITests/SweepTests.cs` | Every pull request, on Windows, as its own job |
+| The Windows app's logic | `windows/AstroHunter.Tests` | Every pull request, on Windows |
+| The Windows app's interface | `windows/AstroHunter.UITests` | Every pull request, on Windows: the screens through UI Automation, the window with the mouse (`WindowTests`), and every screen kept whole as the window is resized from 560 to 1500 points wide (`ResizeTests`) |
+| Every button answers the mouse | `windows/AstroHunter.UITests/SweepTests.cs` | Every pull request, on Windows, as its own job |
 | Both apps the same | `tests/test_windows_parity.py`: the version, the words (`words_parity.py`), the lists (`port_swift_data.py`), the colours, the icons, a twin for every file of logic | Every pull request |
 | Both apps change together | `scripts/check_both_apps.sh` | Every pull request |
 | Only people are credited | `scripts/check_human_authors.sh` | Every pull request |
 | A new version installs over an open one | `windows/scripts/check-update.ps1` | Before a release, on the PC |
-| A newcomer can download and use it | [READY_LOOP.md](loops/READY_LOOP.md) | Before a release, and after changes people notice |
+| A newcomer can download and use it | [READY_LOOP.md](https://github.com/chrissotraidis/dighouse/blob/d299c1b382179caef63f7e4f17b88c2f36a66040/docs/loops/READY_LOOP.md) | Before a release, and after changes people notice |

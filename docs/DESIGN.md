@@ -1,6 +1,6 @@
 # Design
 
-Dighouse should feel like one calm, plain tool that a first-time user can follow. Check every change against these rules in the running app, at 1440 × 900 and at 1280 × 800.
+AstroHunter should feel like one calm, plain tool that a first-time user can follow. Check every change against these rules in the running app, at 1440 × 900 and at 1280 × 800.
 
 ## Words
 
@@ -34,7 +34,7 @@ Dighouse should feel like one calm, plain tool that a first-time user can follow
 ## Pictures of the ground
 
 - Show them at a fixed, stated scale, with the find ringed and a wider view for context.
-- Make them from open data with Dighouse's own tools, and name the source in the caption.
+- Make them from open data with AstroHunter's own tools, and name the source in the caption.
 - Never show a coordinate outside `private/`.
 
 ## Accessibility
@@ -46,5 +46,5 @@ Dighouse should feel like one calm, plain tool that a first-time user can follow
 ## Checking a change
 
 - **Screenshots** of the test copy (`app/scripts/test-copy.sh`) in the Earth look, at both window sizes.
-- **Words counted** on the pages you touched, with the method in [HANDOFF.md](HANDOFF.md). Counts must not grow without a reason.
+- **Words counted** on the pages you touched, with the method in [HANDOFF.md](https://github.com/chrissotraidis/dighouse/blob/d299c1b382179caef63f7e4f17b88c2f36a66040/docs/HANDOFF.md). Counts must not grow without a reason.
 - **Speed:** `-measure YES` writes `perf.log`. A change adds no new stall over 250 ms.

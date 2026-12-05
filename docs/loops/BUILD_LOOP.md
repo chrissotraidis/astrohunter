@@ -1,6 +1,6 @@
 # AstroHunter build loop
 
-Last updated: 2026-12-05. **Status: agreed on 2026-12-05. Under way.**
+Last updated: 2026-12-04. **Status: agreed on 2026-12-04. Under way.**
 
 This is the standing work loop for building the first AstroHunter, for Mac, from Dighouse's code. It follows Dighouse's own loops: a plan agreed with Chris, goals that are done only when their check passes in the running app, and a log of what was built and seen.
 
@@ -25,7 +25,7 @@ Chris decided:
 - Keep Dighouse's layout, design, setup and tool server, themed for astronomy, and compare the two apps feature by feature ([PARITY.md](../PARITY.md)).
 - Visuals come from astronomy, with no lidar look carried over.
 
-Taken as recommended on 2026-12-05, when Chris said to proceed without changing them. He can change any of them:
+Taken as recommended on 2026-12-04, when Chris said to proceed without changing them. He can change any of them:
 
 | | Decision |
 |---|---|
@@ -101,7 +101,7 @@ Each goal is done when its check passes in the running app and is recorded in th
 
 | Goal | What | Check | Parity rows |
 |---|---|---|---|
-| G0 | **Copy and rename.** Copy Dighouse at the pinned commit (D4). Leave out `windows/`, the loop logs, archaeology images, answer keys and promo. Rename Dighouse to AstroHunter: package, module, bundle ID, projects folder, keychain service, update repository, window and menu names. | `uv run pytest -q`, `swift build` and `swift test` pass. The app opens as AstroHunter beside a running Dighouse, with its own projects folder and settings. `rg -i dighouse` shows only credits and links. | Install and open, Projects kept out of synced folders |
+| G0 | **Copy and rename.** Copy Dighouse at the pinned commit (D4). Leave out `windows/`, the loop logs, docs images and promo. Rename Dighouse to AstroHunter: package, module, bundle ID, projects folder, keychain service, update repository, window and menu names. The archaeology tools, answer keys and starting places stay until the goal that replaces each, so the app keeps working at every step. | `uv run pytest -q`, `swift build` and `swift test` pass. The app opens as AstroHunter beside a running Dighouse, with its own projects folder and settings. `rg -i dighouse` shows only credits and links. | Install and open |
 | G1 | **Night look.** Theme colours and looks, the icon (D2), the wordmark, and DESIGN.md adapted. | Home, a chat, Settings and the Toolbox at both window sizes and all five text sizes, beside Dighouse. Text meets contrast at every size. Nothing truncates. | Three looks and five text sizes |
 | G2 | **The case record.** Project folders and records for astronomy: target, coordinates with frame and epoch, observations with checksums, predictions, reveals, decisions, opinions. | An offline test builds the TIC 1504460 case from its manifest, closes it, reopens it and gets the same record. Changing a prediction after its reveal is refused. | A project's history in git |
 | G3 | **Data tools.** Find a target by name, ID or position. List TESS light curves (SPOC and QLP) and pixels from MAST, and WISE and unWISE images from IRSA. Fetch into a cache with checksums. | Live tests fetch TIC 1504460 and WISE 0855−0714. A target off a survey's coverage, a failing service and an empty result return three different answers. Offline tests run on recorded responses. | New project takes typed coordinates |
@@ -134,4 +134,21 @@ Each goal is done when its check passes in the running app and is recorded in th
 
 ## Log
 
-No goals started.
+### 2026-12-04 · G0, copy and rename
+
+Copied from Dighouse `main` at `d299c1b382179caef63f7e4f17b88c2f36a66040` (the commit is unchanged copy first, then the rename, so the diff shows only the rename).
+
+| Check | Result | What was seen |
+|---|---|---|
+| Offline tests | Passed | `uv run pytest -q`: 77 passed, 1 skipped, 10 live tests deselected |
+| The app builds and its tests pass | Passed | `swift build` and `swift test` (Swift 6.4.2, Xcode 27.2): 32 tests, no failures |
+| Opens as AstroHunter beside Dighouse | Passed | `app/build/AstroHunter.app` and a Dighouse.app built from the same commit opened side by side, each on its own first-run guide, with separate folders in Application Support. [AstroHunter](build/g0-welcome-astrohunter.png) · [Dighouse](build/g0-welcome-dighouse.png) |
+| `rg -i dighouse` | Passed | Left only in links to Dighouse's docs at the copied commit |
+
+Parity: the welcome guides match in layout and words, because nothing has been adapted yet. AstroHunter still shows Dighouse's icon, Serpent Mound and archaeology words. G1 and later goals replace them.
+
+Left out of the copy: `windows/`, the Windows-only checks (`test_windows_parity.py`, `check_both_apps.sh`, `port_swift_data.py`, `words_parity.py`) and the release workflow, which built the Windows installer. CI runs the people-only check, the offline tests on Ubuntu and macOS, and the Mac app.
+
+Found on the way: this Mac's Documents folder syncs to iCloud, and macOS marked uv's `.pth` files hidden, so `import astrohunter` failed. AGENTS.md says how to avoid it. The checkout is `~/Documents/GitHub/astrohunter`.
+
+Not checked: the update check (there are no AstroHunter releases), and where projects go (no project made yet).

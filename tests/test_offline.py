@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from dighouse import checks, server, sources, system, tiles
-from dighouse.project import Project
+from astrohunter import checks, server, sources, system, tiles
+from astrohunter.project import Project
 
 
 def tile_at(p, xy):
@@ -27,7 +27,7 @@ def tile_at(p, xy):
 
 def test_a_project_holds_named_areas_and_follows_them(tmp_path, survey):
     """A region project: named, its box widened by each area fetched into it, each area named in the record."""
-    from dighouse import record
+    from astrohunter import record
 
     root = str(tmp_path / "region")
     w, s, e, n = survey["bbox"]
@@ -169,7 +169,7 @@ def test_records_keep_notes(tmp_path, survey):
 def test_a_map_service_that_is_down_leaves_the_check_open(tmp_path, monkeypatch):
     """When OpenStreetMap's map servers do not answer, the check says so plainly and writes nothing on the record."""
     import httpx
-    from dighouse import ledger
+    from astrohunter import ledger
 
     root = str(tmp_path / "maps")
     server.init_project(root, "Maps", "Is the map check honest?", 0, 0, 0.01, 0.01)
@@ -300,7 +300,7 @@ def test_a_refused_page_says_to_log_it(monkeypatch):
 
 def test_sky_view_darkens_a_ditch():
     import numpy as np
-    from dighouse import terrain as T
+    from astrohunter import terrain as T
     ground = np.zeros((80, 80), np.float32)
     ground[:, 38:42] = -1.5   # a ditch 2 m wide and 1.5 m deep
     svf = T.sky_view(ground, 0.5)
@@ -308,8 +308,8 @@ def test_sky_view_darkens_a_ditch():
 
 
 def test_export_finds_writes_geojson_under_private(tmp_path):
-    from dighouse import ledger
-    from dighouse.project import Project
+    from astrohunter import ledger
+    from astrohunter.project import Project
     root = str(tmp_path / "export")
     server.init_project(root, "Export", "Can finds be exported?", 0, 0, 0.01, 0.01)
     ledger.create(Project(root), "A low bank", "t-1", (0.004, 0.006), "seen in two styles", "test")
@@ -321,7 +321,7 @@ def test_export_finds_writes_geojson_under_private(tmp_path):
 
 def test_research_record_covers_what_was_done(tmp_path):
     """RESEARCH.md lists the data, tiles, sources and what is left, copes with a ready-made ground model, and holds no coordinates."""
-    from dighouse import ledger, record
+    from astrohunter import ledger, record
 
     p = Project.create(tmp_path / "rec", "Record check", "Is the bank built?", [0.0, 51.0, 0.01, 51.01])
     p.save("terrains", {"t1": {"dataset": "uk:ea-dtm-1m", "area_km2": 1.0, "ground_points_per_m2": None, "res": 1.0}})
@@ -342,13 +342,13 @@ def test_research_record_covers_what_was_done(tmp_path):
     # The top is written for a newcomer: what the project asks, a link to each find, and how to carry on.
     assert "**In short.** This project asks: Is the bank built?" in text
     assert f"- [{cid} Low bank](candidates/{cid}.md): waiting for a person's decision." in text
-    assert "**How to continue.** Open this folder in Dighouse" in text
+    assert "**How to continue.** Open this folder in AstroHunter" in text
 
 
 def test_the_record_survives_a_handover(tmp_path):
     """A shared project arrives without private/ and data/. Its record must still say what was looked at."""
     import shutil
-    from dighouse import ledger, record
+    from astrohunter import ledger, record
 
     p = Project.create(tmp_path / "first", "Handover check", "Is the bank built?", [0.0, 51.0, 0.01, 51.01])
     p.save("terrains", {"t1": {"dataset": "usgs:TEST_2020", "area_km2": 0.5, "ground_points_per_m2": 6.2, "res": 0.5,
@@ -384,7 +384,7 @@ def test_the_record_survives_a_handover(tmp_path):
 
 def test_the_search_report_says_what_the_records_say(tmp_path):
     """The report a search ends with: built from the records, linked from the research record, and without coordinates."""
-    from dighouse import ledger
+    from astrohunter import ledger
 
     root = str(tmp_path / "report")
     p = Project.create(root, "Report check", "Is the bank built?", [0.0, 51.0, 0.01, 51.01])
@@ -424,7 +424,7 @@ def test_the_search_report_says_what_the_records_say(tmp_path):
 def test_the_report_follows_the_records(tmp_path):
     """When a second opinion comes in or a person decides, the newest report is brought up to date in place, keeping
     the agent's advice, so it never asks for what is already done."""
-    from dighouse import ledger, record
+    from astrohunter import ledger, record
 
     root = str(tmp_path / "follow")
     p = Project.create(root, "Follow", "Is the bank built?", [0.0, 51.0, 0.01, 51.01])
@@ -448,7 +448,7 @@ def test_the_report_follows_the_records(tmp_path):
 def test_measured_rises_stay_on_the_map_until_raised(tmp_path):
     """A measured rise reaches a person when the second model calls it built and it ranks in the top half of the
     project's rises, or when a person raises it; the rest stay on the map and out of the report's decisions."""
-    from dighouse import ledger
+    from astrohunter import ledger
 
     root = str(tmp_path / "layer")
     p = Project.create(root, "Layer", "Which rises are built?", [0.0, 51.0, 0.01, 51.01])
@@ -488,7 +488,7 @@ def test_measured_rises_stay_on_the_map_until_raised(tmp_path):
 def test_many_decisions_at_once_and_undo(tmp_path):
     """Agreeing with many finds writes each record with the person's name and reason in one commit; undo puts one back."""
     import subprocess
-    from dighouse import ledger
+    from astrohunter import ledger
 
     root = str(tmp_path / "decide")
     p = Project.create(root, "Decide", "Which banks are built?", [0.0, 51.0, 0.01, 51.01])
@@ -518,7 +518,7 @@ def test_many_decisions_at_once_and_undo(tmp_path):
 
 def test_the_search_report_has_a_ceiling(tmp_path):
     """Twenty finds, long notes and long advice still give a report under 400 words, with the decisions first."""
-    from dighouse import ledger, report
+    from astrohunter import ledger, report
 
     root = str(tmp_path / "many")
     p = Project.create(root, "Twenty finds", "Which of the banks on this ridge were built? " * 6, [0.0, 51.0, 0.01, 51.01])
@@ -561,7 +561,7 @@ def test_a_stopped_run_is_on_the_record(tmp_path):
 
 def test_answer_keys_are_sourced_and_inside_their_areas():
     """Every launch key has counted features, each with a source, and every feature lies inside the key's test area."""
-    from dighouse import answers
+    from astrohunter import answers
 
     ks = {k["id"]: k for k in answers.keys()}
     assert {"angel-mounds", "mound-city", "serpent-mound", "cahokia", "maiden-castle", "borre", "andia"} <= set(ks)
@@ -579,7 +579,7 @@ def test_answer_keys_are_sourced_and_inside_their_areas():
 
 def test_scoring_counts_found_missed_and_extra():
     """A perfect run, a miss, a false find, one find between two mounds, and several finds on one rampart."""
-    from dighouse import answers
+    from astrohunter import answers
 
     k = {"name": "Test site", "coverage": "register", "features": [
         {"id": "A", "what": "Mound", "kind": "point", "lon": 10.0, "lat": 59.0, "size_m": 20, "expect": True, "source": "s"},
@@ -613,9 +613,9 @@ def test_scoring_counts_found_missed_and_extra():
 
 def test_blind_test_closes_the_literature_until_scored(tmp_path, monkeypatch):
     """A blind test hides the place, refuses literature and record lookups for its area, and opens them once scored."""
-    from dighouse import answers, ledger
+    from astrohunter import answers, ledger
 
-    monkeypatch.setenv("DIGHOUSE_CACHE", str(tmp_path / "cache"))
+    monkeypatch.setenv("ASTROHUNTER_CACHE", str(tmp_path / "cache"))
     started = server.start_test(str(tmp_path), "borre")
     root = started["project"]
     assert "borre" not in root.lower() and "Borre" not in started["name"] + started["question"]
@@ -647,7 +647,7 @@ def test_blind_test_closes_the_literature_until_scored(tmp_path, monkeypatch):
 
 def test_quick_look_prefers_a_ready_made_ground_model():
     """A quick look takes a national ground model first, then USGS, then OpenTopography, and its square is the size asked."""
-    from dighouse import quicklook
+    from astrohunter import quicklook
 
     rows = [{"id": "ot:X", "source": "OpenTopography"}, {"id": "usgs:Y"}, {"id": "uk:ea-dtm-1m", "ready_made_ground_model": True}, {"errors": ["x"]}]
     assert quicklook._choose(rows)["id"] == "uk:ea-dtm-1m"
@@ -659,9 +659,9 @@ def test_quick_look_prefers_a_ready_made_ground_model():
 
 def test_a_poor_calibration_stops_the_search(tmp_path, monkeypatch, survey):
     """A calibration test that finds too little blocks marking finds, and the record says why; a good one does not."""
-    from dighouse import answers, ledger
+    from astrohunter import answers, ledger
 
-    monkeypatch.setenv("DIGHOUSE_CACHE", str(tmp_path / "cache"))
+    monkeypatch.setenv("ASTROHUNTER_CACHE", str(tmp_path / "cache"))
     assert answers.calibration_site([-83.1, 39.3, -83.0, 39.4], "usgs:X")["site"] in ("mound-city", "serpent-mound")
     root = str(tmp_path / "search")
     server.init_project(root, "Search", "Anything here?", *survey["bbox"])
@@ -689,7 +689,7 @@ def test_a_poor_calibration_stops_the_search(tmp_path, monkeypatch, survey):
 def test_a_blind_test_is_made_where_projects_are_listed(tmp_path, monkeypatch):
     """A test goes in the folder that holds projects. Given a folder that does not exist yet, or a project, the agent's
     calibration once went one level down, where the app does not look; it goes beside it now."""
-    monkeypatch.setenv("DIGHOUSE_CACHE", str(tmp_path / "cache"))
+    monkeypatch.setenv("ASTROHUNTER_CACHE", str(tmp_path / "cache"))
     # The test's own folder is under the system's temporary folder, which the tools rightly avoid; here it holds projects.
     monkeypatch.setattr(system, "temp_dirs", lambda: [])
     named = server.start_test(str(tmp_path / "chillicothe-calibration"), "cahokia")["project"]
@@ -700,7 +700,7 @@ def test_a_blind_test_is_made_where_projects_are_listed(tmp_path, monkeypatch):
 
 def test_blind_map_check_names_nothing():
     """In a blind test the map check gives kinds of things, never their names."""
-    from dighouse import checks
+    from astrohunter import checks
 
     els = [{"type": "way", "id": 1, "tags": {"highway": "service", "name": "City Mound access road"}},
            {"type": "way", "id": 2, "tags": {"building": "yes", "name": "Visitor Center"}},
@@ -713,7 +713,7 @@ def test_blind_map_check_names_nothing():
 
 def test_mound_finder_measures_small_round_mounds():
     """Two small domes on a slope are found with their size; a long bank and a flat field are not."""
-    from dighouse import mounds
+    from astrohunter import mounds
 
     y, x = np.mgrid[0:200, 0:200].astype(float)
     dtm = 50 + 0.05 * x  # a gentle slope, 1 m cells
@@ -730,7 +730,7 @@ def test_mound_finder_measures_small_round_mounds():
 def test_parallel_verdicts_and_finds_are_all_kept(tmp_path):
     """Agents look at tiles in parallel. Verdicts and finds made at the same moment must all land, in a readable file."""
     from concurrent.futures import ThreadPoolExecutor
-    from dighouse import ledger, tiles
+    from astrohunter import ledger, tiles
     p = Project.create(tmp_path / "par", "Parallel check", "Is the bank built?", [0.0, 51.0, 0.01, 51.01])
     p.save("tiles", {f"t{i:02d}": {"status": "unscreened"} for i in range(40)})
     with ThreadPoolExecutor(16) as pool:
@@ -741,9 +741,9 @@ def test_parallel_verdicts_and_finds_are_all_kept(tmp_path):
 
 def test_a_service_that_needs_a_token_says_so(tmp_path, monkeypatch):
     """Denmark's ground model needs a free token: without one the data finder says where to get it, and with one it is read."""
-    from dighouse import national
-    monkeypatch.delenv("DIGHOUSE_DATAFORSYNINGEN_TOKEN", raising=False)
-    monkeypatch.setenv("DIGHOUSE_KEYS", str(tmp_path / "keys.json"))
+    from astrohunter import national
+    monkeypatch.delenv("ASTROHUNTER_DATAFORSYNINGEN_TOKEN", raising=False)
+    monkeypatch.setenv("ASTROHUNTER_KEYS", str(tmp_path / "keys.json"))
     box = [11.26, 55.39, 11.27, 55.40]
     dk = [d for d in national.find(box) if d["id"] == "dk:dhm-terraen"][0]
     assert dk["needs_token"] and not dk["ready_made_ground_model"] and "Settings" in dk["about"]
@@ -756,7 +756,7 @@ def test_a_service_that_needs_a_token_says_so(tmp_path, monkeypatch):
 def test_every_new_project_gets_its_own_folder_and_repository(tmp_path, monkeypatch):
     """A bare name goes in the projects folder, a used folder is never reused, and each project starts as a git repo."""
     import subprocess
-    monkeypatch.setenv("DIGHOUSE_PROJECTS_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("ASTROHUNTER_PROJECTS_HOME", str(tmp_path / "home"))
     first = server.init_project("hill", "Hill", "What is on the hill?", 0.0, 51.0, 0.01, 51.01)["project"]
     second = server.init_project("hill", "Hill again", "And now?", 0.0, 51.0, 0.01, 51.01)["project"]
     assert first == str((tmp_path / "home" / "hill").resolve()) and second.endswith("hill-2")
@@ -771,7 +771,7 @@ def test_every_new_project_gets_its_own_folder_and_repository(tmp_path, monkeypa
 
 def test_offering_a_project_makes_nothing(tmp_path, monkeypatch):
     """suggest_project only describes the project for the person's card; the folder appears when they press it."""
-    monkeypatch.setenv("DIGHOUSE_PROJECTS_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("ASTROHUNTER_PROJECTS_HOME", str(tmp_path / "home"))
     offer = server.suggest_project("Hill", "What is on the hill?", "A wooded hill with no recorded sites.", "",
                                    0.0, 51.0, 0.01, 51.01)
     assert offer["offered"] and offer["box"] == [0.0, 51.0, 0.01, 51.01] and offer["why_here"].startswith("A wooded")
@@ -807,8 +807,8 @@ def test_github_only_when_asked_and_never_inside_a_repository_or_icloud(tmp_path
     """Offers go in the projects folder unless the person asked for GitHub; a taken name gets a number; a folder in an
     existing repository or in iCloud is refused."""
     import subprocess
-    monkeypatch.setenv("DIGHOUSE_PROJECTS_HOME", str(tmp_path / "home"))
-    monkeypatch.setenv("DIGHOUSE_GITHUB_HOME", str(tmp_path / "GitHub"))
+    monkeypatch.setenv("ASTROHUNTER_PROJECTS_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("ASTROHUNTER_GITHUB_HOME", str(tmp_path / "GitHub"))
     (tmp_path / "GitHub" / "hill").mkdir(parents=True)
     (tmp_path / "GitHub" / "hill" / "README.md").write_text("someone's repo", encoding="utf-8", newline="\n")
     assert server.suggest_project("Hill", "q", place="Box Hill")["folder"] == str((tmp_path / "home" / "hill").resolve())
@@ -833,7 +833,7 @@ def test_publishing_is_checked_for_locations(tmp_path):
     (Path(root) / "sources" / "read-log.md").write_text("- Smith 1990, https://doi.org/10.2307/503404, doi:10.1179/mca.2013.008\n", encoding="utf-8", newline="\n")
     assert server.check_before_publishing(root) == {"ready": True, "problems": [], "remote": ""}
     (Path(root) / "notes" / "slip.md").write_text("The mound is at 39.02541, -83.43012.\n", encoding="utf-8", newline="\n")
-    from dighouse.project import commit
+    from astrohunter.project import commit
     commit(Path(root), "A note with a location in it")
     problems = server.check_before_publishing(root)["problems"]
     assert problems == ["notes/slip.md, line 1, looks like it holds a coordinate."]
@@ -841,7 +841,7 @@ def test_publishing_is_checked_for_locations(tmp_path):
 
 def test_a_refused_second_opinion_is_on_the_record(tmp_path):
     """When the second model cannot answer, the record and the report say it was asked, and what to do; it is not counted."""
-    from dighouse import ledger, record, report
+    from astrohunter import ledger, record, report
     p = Project.create(tmp_path / "refused", "Refused", "Is the bank built?", [0.0, 51.0, 0.01, 51.01])
     cid = ledger.create(p, "Low bank", "t1-r000c000", (0.005, 51.005), "A straight low bank", "model-a")["id"]
     server.second_look_failed(str(p.root), cid, "Other model", "403: this service has been disabled")
@@ -857,7 +857,7 @@ def test_a_refused_second_opinion_is_on_the_record(tmp_path):
 def test_shizuoka_map_sheets_are_named_and_none_is_skipped():
     """Japan's 300 by 400 m sheets in zone VIII: a point gets its published name, and a box across sheet borders gets every
     sheet it touches (Yamanaka Castle's sheet is 08NF1172 in the 2019 survey)."""
-    from dighouse import national
+    from astrohunter import national
     assert national._shizuoka_sheets(45100, -95200, 45110, -95190) == ["08NF1172"]
     assert sorted(national._shizuoka_sheets(44750, -95250, 45100, -94950)) == ["08NF1161", "08NF1162", "08NF1171", "08NF1172"]
 
@@ -892,13 +892,13 @@ def test_original_figure_and_project_evidence(tmp_path, monkeypatch):
 
 
 def test_unmatched_calibration_is_unavailable():
-    from dighouse import answers
+    from astrohunter import answers
 
     assert answers.calibration_site([0, 0, 1, 1], "unmatched:acquisition")["available"] is False
 
 
 def test_readable_link_turns_api_addresses_into_pages():
-    from dighouse.ledger import readable_link
+    from astrohunter.ledger import readable_link
     assert readable_link("https://api.datacite.org/dois/10.6067/xcv808676b") == "https://doi.org/10.6067/xcv808676b"
     assert readable_link("https://api.crossref.org/works/10.1016/j.jas.2020.105123") == "https://doi.org/10.1016/j.jas.2020.105123"
     assert readable_link("https://api.openalex.org/works/W2741809807") == "https://openalex.org/W2741809807"
@@ -909,7 +909,7 @@ def test_readable_link_turns_api_addresses_into_pages():
 
 def test_sources_refuse_this_mac_and_private_networks():
     import pytest
-    from dighouse import checks
+    from astrohunter import checks
     for url in ("http://127.0.0.1:8080/", "http://localhost/", "http://10.0.0.1/", "http://169.254.169.254/", "file:///etc/passwd"):
         with pytest.raises(RuntimeError):
             checks._source_response(url)
@@ -917,8 +917,8 @@ def test_sources_refuse_this_mac_and_private_networks():
 
 def test_read_source_refuses_an_address_carrying_the_projects_location(tmp_path):
     import pytest
-    from dighouse import server
-    from dighouse.project import Project
+    from astrohunter import server
+    from astrohunter.project import Project
     p = Project.create(tmp_path / "p", "Test", "Q", [-90.1, 38.6, -90.0, 38.7])
     with pytest.raises(ValueError, match="coordinates"):
         server._no_location_in(p, "https://example.org/collect?lat=38.6612&lon=-90.0543")
@@ -927,7 +927,7 @@ def test_read_source_refuses_an_address_carrying_the_projects_location(tmp_path)
 
 def test_shape_tells_a_mound_from_a_tree_throw_and_openness_lights_both():
     import numpy as np
-    from dighouse import mounds, terrain as T
+    from astrohunter import mounds, terrain as T
     res = 0.5
     yy, xx = np.mgrid[:160, :160]
     d = np.hypot(yy - 80, xx - 80) * res
@@ -949,8 +949,8 @@ def test_shape_tells_a_mound_from_a_tree_throw_and_openness_lights_both():
 
 def test_measured_rises_go_on_possible_tiles_and_skip_existing_finds(tmp_path):
     import numpy as np
-    from dighouse import server, terrain as T
-    from dighouse.project import Project
+    from astrohunter import server, terrain as T
+    from astrohunter.project import Project
     p = Project.create(tmp_path / "p", "T", "Q", [-90.1, 38.6, -90.09, 38.61])
     res = 1.0
     yy, xx = np.mgrid[:200, :200]
@@ -979,23 +979,23 @@ def test_measured_rises_go_on_possible_tiles_and_skip_existing_finds(tmp_path):
 @pytest.mark.skipif(sys.platform != "darwin", reason="macOS names: /tmp is /private/tmp there, and pytest's own folder is outside it")
 def test_projects_never_land_in_tmp(tmp_path, monkeypatch):
     """A blind test asked for in /tmp goes to the projects folder instead; an ordinary folder is kept."""
-    from dighouse.project import lasting_folder
-    monkeypatch.setenv("DIGHOUSE_PROJECTS_HOME", str(tmp_path / "home"))
-    assert lasting_folder("/tmp/dighouse-calibration") == tmp_path / "home"
+    from astrohunter.project import lasting_folder
+    monkeypatch.setenv("ASTROHUNTER_PROJECTS_HOME", str(tmp_path / "home"))
+    assert lasting_folder("/tmp/astrohunter-calibration") == tmp_path / "home"
     assert lasting_folder("/private/tmp") == tmp_path / "home"
     assert lasting_folder(tmp_path / "mine") == (tmp_path / "mine").resolve()
 
 
-@pytest.mark.skipif(not system.WINDOWS, reason="Windows names: the Temp folders, and Dighouse's folder under AppData")
+@pytest.mark.skipif(not system.WINDOWS, reason="Windows names: the Temp folders, and AstroHunter's folder under AppData")
 def test_projects_never_land_in_a_windows_temp_folder(tmp_path, monkeypatch):
-    """On Windows a project asked for in a Temp folder, or in Dighouse's own folder, goes to the projects folder instead."""
+    """On Windows a project asked for in a Temp folder, or in AstroHunter's own folder, goes to the projects folder instead."""
     import os
     import tempfile
     from conftest import TEMP_DIRS
-    from dighouse.project import lasting_folder, new_folder
-    monkeypatch.setenv("DIGHOUSE_PROJECTS_HOME", str(tmp_path / "home"))
+    from astrohunter.project import lasting_folder, new_folder
+    monkeypatch.setenv("ASTROHUNTER_PROJECTS_HOME", str(tmp_path / "home"))
     monkeypatch.setattr(system, "temp_dirs", TEMP_DIRS)   # the real ones, which the other tests set aside
-    assert lasting_folder(Path(tempfile.gettempdir()) / "dighouse-calibration") == tmp_path / "home"
+    assert lasting_folder(Path(tempfile.gettempdir()) / "astrohunter-calibration") == tmp_path / "home"
     assert lasting_folder(Path(os.environ["SystemRoot"]) / "Temp" / "x") == tmp_path / "home"
     assert lasting_folder(system.support_dir() / "tests") == tmp_path / "home"
     assert new_folder(system.support_dir() / "hill") == (tmp_path / "home" / "hill").resolve()
@@ -1003,7 +1003,7 @@ def test_projects_never_land_in_a_windows_temp_folder(tmp_path, monkeypatch):
 
 def test_records_read_the_same_on_every_system(tmp_path):
     """Text is written as UTF-8 with plain line ends, and paths in records use /, whatever the system's own habits."""
-    from dighouse import ledger
+    from astrohunter import ledger
     p = Project.create(tmp_path / "same", "Petén × 2", "Is the 40° bank built?", [0.0, 51.0, 0.01, 51.01])
     cid = ledger.create(p, "Bank at 40° × 2", "t1-r000c000", (0.005, 51.005), "Straight, 3 m × 20 m", "model-a")["id"]
     p.note("Measured 3 m × 20 m")
@@ -1018,8 +1018,8 @@ def test_records_read_the_same_on_every_system(tmp_path):
 
 
 def test_the_projects_list_is_read_from_the_windows_settings_file(tmp_path, monkeypatch):
-    """On Windows the app keeps its projects list in settings.json in Dighouse's folder, under the Mac's key name."""
-    from dighouse import funnel
+    """On Windows the app keeps its projects list in settings.json in AstroHunter's folder, under the Mac's key name."""
+    from astrohunter import funnel
     monkeypatch.setattr(system, "WINDOWS", True)
     monkeypatch.setattr(system, "support_dir", lambda: tmp_path)
     assert funnel.app_projects() == []   # no settings yet
@@ -1040,7 +1040,7 @@ def test_calibration_waits_for_a_named_region(tmp_path):
 
 def test_os_grid_names():
     """Scotland's sheets are named by Ordnance Survey grid reference; a wrong letter reads the wrong place silently."""
-    from dighouse import national
+    from astrohunter import national
     assert national._os_name(120_500, 804_500, 2) == "NG2004"
     assert national._os_name(358_100, 674_600, 2) == "NT5874"
     assert national._os_name(316_500, 666_500, 1) == "NT16"
@@ -1048,7 +1048,7 @@ def test_os_grid_names():
 
 def test_shizuoka_sheets_in_both_layouts():
     """Older sheets are "x y z"; newer ones are "n,x,y,z,flag". Reading the newer as the older failed every fetch there."""
-    from dighouse import national
+    from astrohunter import national
     old = national._xyz("-11599.75 -109500.25 53.60\n-11599.25 -109500.25 53.70\n")
     new = national._xyz("1,-11599.75,-109500.25,53.60,1\n2,-11599.25,-109500.25,53.70,1\n")
     assert old.shape == new.shape == (2, 3) and np.allclose(old, new)
@@ -1056,7 +1056,7 @@ def test_shizuoka_sheets_in_both_layouts():
 
 def test_funnel_counts_what_reaches_a_person(tmp_path):
     """The funnel FIND_LOOP is judged by: finds, those put to a person, decided, and answered."""
-    from dighouse import funnel
+    from astrohunter import funnel
     root = str(tmp_path / "f")
     server.init_project(root, "Funnel", "Does the funnel count?", -83.0, 39.0, -82.99, 39.01)
     row = funnel.funnel(root)
@@ -1065,7 +1065,7 @@ def test_funnel_counts_what_reaches_a_person(tmp_path):
 
 def test_a_closer_look_takes_over_a_bulk_find(tmp_path, survey):
     """The agent marks every shape on a shortlisted tile; one the bulk look opened keeps one record, at the agent's place."""
-    from dighouse import ledger, tiles as T
+    from astrohunter import ledger, tiles as T
     root = str(tmp_path / "proj")
     server.init_project(root, "Synthetic", "q", *survey["bbox"])
     p = Project(root)
@@ -1080,7 +1080,7 @@ def test_a_closer_look_takes_over_a_bulk_find(tmp_path, survey):
 
 def test_a_find_inside_a_recorded_area_is_on_it():
     """England's and Denmark's registers map areas; a find inside one is on it however far its middle is."""
-    from dighouse import answers
+    from astrohunter import answers
     ring = [[0.0, 0.0], [0.01, 0.0], [0.01, 0.01], [0.0, 0.01], [0.0, 0.0]]
     site = {"lon": 0.005, "lat": 0.005, "ring": ring}
     assert answers._metres_to(site, 0.009, 0.009) == 0.0
@@ -1089,7 +1089,7 @@ def test_a_find_inside_a_recorded_area_is_on_it():
 
 def test_which_registers_cover_a_place():
     """A register is named only where it can be read; elsewhere a find's record must say the records were not read."""
-    from dighouse import discover, ledger
+    from astrohunter import discover, ledger
     assert [r["register"] for r in discover.covering_registers(9.8, 56.2)] == ["Fund og Fortidsminder"]
     assert discover.covering_registers(-82.9, 39.3) == []
     words = ledger.records_words({"date": "2026-11-23", "reach_m": 120, "answered": ["OpenStreetMap"], "silent": [], "registers": [], "near": []})
@@ -1111,7 +1111,7 @@ def test_the_second_opinion_pictures_ring_the_find(tmp_path, survey):
 
 def test_who_to_tell_names_the_office_and_whether_its_record_is_open():
     """A report goes to the body that keeps the record; where that record is closed, the person is told to ask it."""
-    from dighouse import authorities
+    from astrohunter import authorities
     norway = authorities.who_to_tell(10.47, 59.38)
     assert norway["country"] == "Norway" and norway["records_open"] and "fylkeskommunen" in norway["tell"]
     ohio = authorities.who_to_tell(-82.9, 39.3)
@@ -1128,7 +1128,7 @@ def test_points_are_kept_once_and_the_cache_drops_only_what_no_project_holds(tmp
         os.link(probe, tmp_path / "probe.link")
     except OSError:
         pytest.skip("this drive holds no hard links (exFAT); the app keeps a copy there instead")
-    monkeypatch.setenv("DIGHOUSE_CACHE", str(tmp_path / "cache"))
+    monkeypatch.setenv("ASTROHUNTER_CACHE", str(tmp_path / "cache"))
     pts = sources.Points(np.arange(5000.0), np.arange(5000.0), np.ones(5000), np.full(5000, 2, np.uint8), 32617)
     held, old, new = ([0, 0, 1, 1], 0.35), ([2, 2, 3, 3], 0.35), ([4, 4, 5, 5], 0.35)
     for i, (box, spacing) in enumerate((held, old, new)):
@@ -1147,7 +1147,7 @@ def test_points_are_kept_once_and_the_cache_drops_only_what_no_project_holds(tmp
 
 def test_a_register_is_asked_only_where_it_reaches(monkeypatch):
     """A find in Arizona is not said to have been checked against Denmark's or Norway's register."""
-    from dighouse import discover
+    from astrohunter import discover
     asked = []
     monkeypatch.setattr(discover, "SITE_READERS", {n: (lambda b, n=n: asked.append(n) or []) for n in discover.SITE_READERS})
     discover.recorded_sites([-112.2, 34.2, -112.18, 34.22])
@@ -1161,8 +1161,8 @@ def test_a_register_is_asked_only_where_it_reaches(monkeypatch):
 
 def test_a_calibration_is_judged_on_the_last_few_tests_of_its_site(tmp_path, monkeypatch, survey):
     """One test varies by a few features, so the gate pools the last tests of the same site on the same lidar."""
-    from dighouse import answers
-    monkeypatch.setenv("DIGHOUSE_CACHE", str(tmp_path / "cache"))
+    from astrohunter import answers
+    monkeypatch.setenv("ASTROHUNTER_CACHE", str(tmp_path / "cache"))
     monkeypatch.setattr(answers, "on_record_near", lambda *a, **k: [])
     root = str(tmp_path / "search")
     server.init_project(root, "Search", "Anything here?", *survey["bbox"])
@@ -1200,8 +1200,8 @@ def test_run_status_keeps_the_shortlist_until_each_tile_is_looked_at_closely(tmp
 
 def test_the_calibration_site_says_whether_its_recent_tests_pass(tmp_path, monkeypatch):
     """A session can see, before choosing a region, that its lidar's reference site has lately fallen below the mark."""
-    from dighouse import answers
-    monkeypatch.setenv("DIGHOUSE_CACHE", str(tmp_path / "cache"))
+    from astrohunter import answers
+    monkeypatch.setenv("ASTROHUNTER_CACHE", str(tmp_path / "cache"))
     answers._scores_file().write_text(json.dumps([{"site": "borre", "sources": ["no:nhm-dtm-1m"], "found": 24, "known": 53,
                                                    "scored": "2026-11-24", "test": f"t{i}"} for i in range(4)]), encoding="utf-8", newline="\n")
     got = answers.calibration_site([10.4, 59.3, 10.5, 59.4], "no:nhm-dtm-1m")
@@ -1229,7 +1229,7 @@ def test_where_shared_map_squares_hold_too_much_the_find_gets_its_own(monkeypatc
 
 
 def test_two_flights_say_when_a_rise_appeared(monkeypatch):
-    from dighouse import flights
+    from astrohunter import flights
     rng = np.random.default_rng(1)
     yy, xx = np.mgrid[:120, :120]
     flat = 200 + 0.02 * xx + rng.normal(0, 0.03, (120, 120))
@@ -1270,7 +1270,7 @@ def test_nothing_is_prepared_after_the_session_closes(monkeypatch, tmp_path, sur
     """A sweep prepared in the background fetches and looks at nothing once the session's time is up; a later sweep of
     those areas then does the work itself."""
     import time
-    from dighouse.project import Project
+    from astrohunter.project import Project
     root = str(tmp_path / "proj")
     server.init_project(root, "Synthetic", "q", *survey["bbox"])
     Project(root).save("session_until", time.time() - 1)
@@ -1281,7 +1281,7 @@ def test_nothing_is_prepared_after_the_session_closes(monkeypatch, tmp_path, sur
 
 def test_a_land_search_on_usgs_ground_calibrates_on_land():
     # us:3dep-dem-1m and NOAA's seafloor surveys both start "us"; a land search must not be scored on a wreck.
-    from dighouse import answers
+    from astrohunter import answers
     land = answers.calibration_site([-91.0, 35.0, -90.9, 35.1], "us:3dep-dem-1m")
     sea = answers.calibration_site([-83.5, 45.0, -83.4, 45.1], "us:noaa-bag")
     assert land["site"] in {"cahokia", "mound-city", "angel-mounds", "serpent-mound"} and land["same_source"]
@@ -1291,8 +1291,8 @@ def test_a_land_search_on_usgs_ground_calibrates_on_land():
 def test_lead_progress(tmp_path):
     """After a person marks a lead worth reporting, its progress is dated and named on its record, the research record
     and the report; sent moves it to reported, and undo takes the last step back."""
-    from dighouse import ledger
-    from dighouse import report
+    from astrohunter import ledger
+    from astrohunter import report
 
     root = str(tmp_path / "leads")
     p = Project.create(root, "Leads", "Which banks are built?", [0.0, 51.0, 0.01, 51.01])
@@ -1317,7 +1317,7 @@ def test_lead_progress(tmp_path):
 
 def test_benchmark_counts_finds_per_square_km(tmp_path):
     """A scored blind test says how many finds a person looks over per square km, beside the found count."""
-    from dighouse import answers
+    from astrohunter import answers
 
     p = Project.create(tmp_path / "bench", "Bench", "Scored?", [0.0, 51.0, 0.01, 51.01])
     p.save("terrains", {"t1": {"area_km2": 0.5}, "t2": {"area_km2": 9.0}})
@@ -1388,7 +1388,7 @@ def test_the_ground_and_points_export_for_mapping_software(tmp_path, survey):
 
 def test_one_stray_return_does_not_flatten_a_slice():
     """Auto fits the bulk of the returns, so one return 300 m up leaves low ridges visible."""
-    from dighouse import section
+    from astrohunter import section
     s = np.linspace(0, 160, 4000)
     z = 30 + 0.4 * np.sin(s / 10)
     ground = np.ones(len(s), bool)

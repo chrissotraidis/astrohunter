@@ -15,8 +15,8 @@ import tempfile
 import time
 from pathlib import Path
 
-from dighouse import answers, ledger, server
-from dighouse.project import Project
+from astrohunter import answers, ledger, server
+from astrohunter.project import Project
 
 BOX = [-90.0638, 38.6592, -90.0604, 38.6620]  # Monks Mound and a little around it
 
@@ -34,9 +34,9 @@ def step(name, fn):
 
 def main() -> None:
     start = time.time()
-    folder = Path(tempfile.mkdtemp(prefix="dighouse-smoke-"))
+    folder = Path(tempfile.mkdtemp(prefix="astrohunter-smoke-"))
     # Windows keeps projects out of its Temp folder and would put this one with the person's own. It stays here.
-    os.environ["DIGHOUSE_PROJECTS_HOME"] = str(folder)
+    os.environ["ASTROHUNTER_PROJECTS_HOME"] = str(folder)
     root = step("start a blind test", lambda: answers.start(folder, "cahokia")["project"])
     p = Project(root)
     p.save("project", {**p.load("project"), "bbox": BOX})
@@ -54,7 +54,7 @@ def main() -> None:
     try:
         server.check_modern(root, "C-001")
         print("ok    check open maps")
-    except Exception as exc:  # the public map services are often busy; that is not a failure of Dighouse
+    except Exception as exc:  # the public map services are often busy; that is not a failure of AstroHunter
         print(f"skip  check open maps: {str(exc)[:100]}")
     score = step("score the blind test", lambda: server.score_test(root))
     if score["found"] != 1:

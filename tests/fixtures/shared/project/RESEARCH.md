@@ -12,7 +12,7 @@
 - [C-007 Field boundary](candidates/C-007.md): modern feature, decided by Chris.
 - [C-004 Measured rise 1](candidates/C-004.md): kept on the map.
 
-**How to continue.** Open this folder in Dighouse (File, then Open Project Folder) and ask the agent to carry on. It reads this record first, so nothing listed here is done twice. Next: look at 1 tile nobody has looked at yet.
+**How to continue.** Open this folder in AstroHunter (File, then Open Project Folder) and ask the agent to carry on. It reads this record first, so nothing listed here is done twice. Next: look at 1 tile nobody has looked at yet.
 
 Updated 2026-12-01 06:57. Started 2026-12-01.
 
@@ -90,7 +90,7 @@ The full history is in [notes/INDEX.md](notes/INDEX.md), the dated notes, and th
 
 ## How this project keeps its record
 
-Dighouse rebuilds this file from the records, notes and logs whenever a run ends, a decision is recorded or the project is opened, so do not edit it by hand: write in notes/ or in a find's Notes instead. It holds no coordinates; those stay in private/ on the PC that made them.
+AstroHunter rebuilds this file from the records, notes and logs whenever a run ends, a decision is recorded or the project is opened, so do not edit it by hand: write in notes/ or in a find's Notes instead. It holds no coordinates; those stay in private/ on the PC that made them.
 
 - [PROJECT.md](PROJECT.md): the question and the rules.
 - [METHODOLOGY.md](METHODOLOGY.md): how the search is done here, and lessons learned.

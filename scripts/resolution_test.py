@@ -4,7 +4,7 @@ mean from the finest), count the known mounds that show as a measured rise, and 
 at 40 per km^2 of the area. No model is asked anything."""
 import json, math, os, sys
 import numpy as np
-from dighouse import mounds, terrain as T, answers
+from astrohunter import mounds, terrain as T, answers
 
 def coarsen(a, k, how="mean"):
     h, w = (a.shape[0] // k) * k, (a.shape[1] // k) * k
@@ -36,7 +36,7 @@ def run(dtm, gap, res, box, epsg, feats, label):
 if __name__ == "__main__":
     which = sys.argv[1]
     if which == "borre":
-        proj = os.path.expanduser("~/Dighouse/blind-test-2026-11-21-5")
+        proj = os.path.expanduser("~/AstroHunter/blind-test-2026-11-21-5")
         meta = list(json.load(open(proj + "/private/state/terrains.json")).values())[0]
         dtm, gap, out = T.load_terrain(proj + "/" + meta["file"])
         feats = [f for f in answers.key("borre")["features"] if f["expect"] and f["kind"] == "point"]
@@ -44,7 +44,7 @@ if __name__ == "__main__":
         for k in (1, 2):
             run(coarsen(dtm, k), coarsen(gap, k, "max"), meta["res"] * k, meta["box"], meta["epsg"], feats, "Borre (Kartverket 1 m)")
     else:
-        from dighouse import national
+        from astrohunter import national
         w, s, e, n = [float(v) for v in sys.argv[2:6]]
         dtm, gap, x0, y1, res, epsg, info = national.fetch_dtm("fr:lidarhd-mnt", [w, s, e, n], 0.5)
         pts = json.load(open(sys.argv[6]))

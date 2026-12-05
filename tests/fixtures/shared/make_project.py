@@ -15,15 +15,15 @@ import tempfile
 import time
 from pathlib import Path
 
-from dighouse import ledger
-from dighouse.project import Project
+from astrohunter import ledger
+from astrohunter.project import Project
 
 HERE = Path(__file__).resolve().parent
 BOX = [0.0, 51.0, 0.01, 51.01]
 
 
 def main() -> None:
-    root = Path(tempfile.mkdtemp(prefix="dighouse-fixture-")) / "shared-fixture"
+    root = Path(tempfile.mkdtemp(prefix="astrohunter-fixture-")) / "shared-fixture"
     p = Project.create(root, "Shared fixture", "Which banks in the north field are built?", BOX)
     p.save("terrains", {"t1": {"dataset": "usgs:TEST_2020", "area_km2": 0.5, "ground_points_per_m2": 6.2, "res": 0.5,
                                "box": [500000.0, 5650000.0, 500700.0, 5650700.0], "epsg": 32631, "source": "USGS 3DEP",

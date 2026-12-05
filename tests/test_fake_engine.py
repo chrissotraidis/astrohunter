@@ -18,11 +18,11 @@ def engine(tmp_path):
     quoted = '"' + sys.executable.replace("\\", "\\\\") + '"'
     t = Talk([sys.executable, str(ROOT / "scripts" / "fake_engine.py"), "app-server",
               "-c", "features.memories=false",
-              "-c", f"mcp_servers.dighouse.command={quoted}",
-              "-c", 'mcp_servers.dighouse.args=["-m","dighouse.server"]',
-              "-c", 'mcp_servers.dighouse.env={DIGHOUSE_PROJECTS_HOME="' + str(tmp_path / "projects").replace("\\", "\\\\") + '",PYTHONUTF8="1"}'],
-             {**os.environ, "CODEX_HOME": str(tmp_path / "codex"), "DIGHOUSE_FAKE_PAUSE": "0"})
-    t.ask("initialize", {"clientInfo": {"name": "dighouse", "title": "Dighouse", "version": "test"}, "capabilities": {"experimentalApi": True}})
+              "-c", f"mcp_servers.astrohunter.command={quoted}",
+              "-c", 'mcp_servers.astrohunter.args=["-m","astrohunter.server"]',
+              "-c", 'mcp_servers.astrohunter.env={ASTROHUNTER_PROJECTS_HOME="' + str(tmp_path / "projects").replace("\\", "\\\\") + '",PYTHONUTF8="1"}'],
+             {**os.environ, "CODEX_HOME": str(tmp_path / "codex"), "ASTROHUNTER_FAKE_PAUSE": "0"})
+    t.ask("initialize", {"clientInfo": {"name": "astrohunter", "title": "AstroHunter", "version": "test"}, "capabilities": {"experimentalApi": True}})
     t.send({"method": "initialized"})
     yield t
     t.close()
@@ -47,7 +47,7 @@ def test_a_saved_chat_is_replayed_with_its_tool_call(engine, tmp_path):
     assert [i["type"] for i in items] == ["userMessage", "agentMessage", "mcpToolCall", "reasoning", "agentMessage"]
     assert items[0]["content"][0]["text"] == "Where is “Poverty Point”?"   # the message comes back as it was sent
     call = items[2]
-    assert (call["server"], call["tool"], call["status"]) == ("dighouse", "find_place", "completed")
+    assert (call["server"], call["tool"], call["status"]) == ("astrohunter", "find_place", "completed")
     assert "Louisiana" in call["result"]["content"][0]["text"]
     for message in (items[1], items[4]):   # the pieces of each answer add up to the whole
         pieces = [m["params"]["delta"] for m in said if m["method"] == "item/agentMessage/delta" and m["params"]["itemId"] == message["id"]]
@@ -62,10 +62,10 @@ def test_a_saved_chat_is_replayed_with_its_tool_call(engine, tmp_path):
 def test_the_apps_own_tool_calls_reach_the_real_tools(engine):
     """Listing the tools and calling one go to the tool server itself, started as the engine starts it."""
     servers = engine.ask("mcpServerStatus/list", wait=120)["data"]
-    assert [s["name"] for s in servers] == ["dighouse"]
+    assert [s["name"] for s in servers] == ["astrohunter"]
     assert len(servers[0]["tools"]) == 68 and "find_place" in servers[0]["tools"]   # the README and HANDOFF.md say 68
     thread = engine.ask("thread/start", {"ephemeral": True, "approvalPolicy": "never"})["thread"]["id"]
-    out = engine.ask("mcpServer/tool/call", {"threadId": thread, "server": "dighouse", "tool": "feature_guide", "arguments": {}}, wait=120)
+    out = engine.ask("mcpServer/tool/call", {"threadId": thread, "server": "astrohunter", "tool": "feature_guide", "arguments": {}}, wait=120)
     assert not out.get("isError") and "Charcoal hearth" in out["content"][0]["text"]
     with pytest.raises(RuntimeError, match="does not know"):
         engine.ask("not/a/method")
@@ -73,9 +73,9 @@ def test_the_apps_own_tool_calls_reach_the_real_tools(engine):
 
 def test_the_engines_settings_are_read_as_the_apps_write_them():
     """Paths with spaces and backslashes, a list, and the table of folders for the tool server."""
-    got = settings(["-c", r'mcp_servers.dighouse.command="C:\\Users\\A Person\\tools-env\\Scripts\\dighouse-tools.exe"',
-                    "-c", "mcp_servers.dighouse.args=[]", "-c", "features.memories=false",
-                    "-c", r'mcp_servers.dighouse.env={DIGHOUSE_PROJECTS_HOME="C:\\Users\\A Person\\Dighouse",DIGHOUSE_CLAUDE="C:\\a,b\\claude.cmd"}'])
-    assert got["mcp_servers.dighouse.command"] == r"C:\Users\A Person\tools-env\Scripts\dighouse-tools.exe"
-    assert got["mcp_servers.dighouse.args"] == [] and got["features.memories"] is False
-    assert got["mcp_servers.dighouse.env"] == {"DIGHOUSE_PROJECTS_HOME": r"C:\Users\A Person\Dighouse", "DIGHOUSE_CLAUDE": r"C:\a,b\claude.cmd"}
+    got = settings(["-c", r'mcp_servers.astrohunter.command="C:\\Users\\A Person\\tools-env\\Scripts\\astrohunter-tools.exe"',
+                    "-c", "mcp_servers.astrohunter.args=[]", "-c", "features.memories=false",
+                    "-c", r'mcp_servers.astrohunter.env={ASTROHUNTER_PROJECTS_HOME="C:\\Users\\A Person\\AstroHunter",ASTROHUNTER_CLAUDE="C:\\a,b\\claude.cmd"}'])
+    assert got["mcp_servers.astrohunter.command"] == r"C:\Users\A Person\tools-env\Scripts\astrohunter-tools.exe"
+    assert got["mcp_servers.astrohunter.args"] == [] and got["features.memories"] is False
+    assert got["mcp_servers.astrohunter.env"] == {"ASTROHUNTER_PROJECTS_HOME": r"C:\Users\A Person\AstroHunter", "ASTROHUNTER_CLAUDE": r"C:\a,b\claude.cmd"}

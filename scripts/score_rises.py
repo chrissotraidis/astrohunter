@@ -1,12 +1,12 @@
 
 import os, json, math, sys
-from dighouse import answers, ledger, server
-from dighouse.project import Project
+from astrohunter import answers, ledger, server
+from astrohunter.project import Project
 runs = {"borre":"blind-test-2026-11-21-5","mound-city":"blind-test-2026-11-21-6","maiden-castle":"blind-test-2026-11-21-7","cahokia":"blind-test-2026-11-21-8","andia":"blind-test-2026-11-21-9"}
 cap = float(sys.argv[1]) if len(sys.argv) > 1 else 50
 min_h = float(sys.argv[2]) if len(sys.argv) > 2 else 0.25
 for key, run in runs.items():
-    p = Project(os.path.expanduser("~/Dighouse/" + run))
+    p = Project(os.path.expanduser("~/AstroHunter/" + run))
     k = answers.key(key)
     places = p.load("locations", {})
     agent = {m["id"]: {"lon": places[m["id"]]["lon"], "lat": places[m["id"]]["lat"]} for m in ledger.everything(p)

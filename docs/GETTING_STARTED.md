@@ -1,6 +1,6 @@
-# Your first hour with Dighouse
+# Your first hour with AstroHunter
 
-Dighouse helps you look for earthworks and other remains that may not be on record yet, in open lidar: laser scans that see the ground through the trees. An AI agent does the slow work and writes down every step. You decide what each find is, and you decide whether to tell anyone. Nothing is ever called new: a find that matches nothing in the sources read is "no match in the sources read", and the people who keep the official record are the ones who can say more.
+AstroHunter helps you look for earthworks and other remains that may not be on record yet, in open lidar: laser scans that see the ground through the trees. An AI agent does the slow work and writes down every step. You decide what each find is, and you decide whether to tell anyone. Nothing is ever called new: a find that matches nothing in the sources read is "no match in the sources read", and the people who keep the official record are the ones who can say more.
 
 ## What you need
 
@@ -17,26 +17,26 @@ Dighouse helps you look for earthworks and other remains that may not be on reco
 | A Claude plan | From Claude Code: choose **A Claude account** in the welcome guide, then ask Claude Code to search. The chat inside the app runs through Codex, so it needs one of the two rows above | Yes, with Claude Code signed in (Settings, Account and models, Claude) | Uses your Claude plan's usage. |
 | Claude Code or Codex, without the app | The tools run in either, on any computer with Python ([SETUP.md](SETUP.md#if-you-use-claude)) | Ask the agent | Your plan's usage. |
 
-Dighouse watches the account it searches with: second opinions wait while less than 20% of its usage is left, and a search closes, saving its record, below 10%. The [OpenCodex](https://github.com/lidge-jun/opencodex) router is optional; it adds other makers' models and lets every tile be looked at in bulk, which is a few times faster.
+AstroHunter watches the account it searches with: second opinions wait while less than 20% of its usage is left, and a search closes, saving its record, below 10%. The [OpenCodex](https://github.com/lidge-jun/opencodex) router is optional; it adds other makers' models and lets every tile be looked at in bulk, which is a few times faster.
 
 ## Install it
 
-**On a Mac.** Download `Dighouse-<version>.dmg` from the [latest release](https://github.com/chrissotraidis/dighouse/releases/latest), open it and drag Dighouse to Applications. It is signed and notarized by Apple, so it opens like any app you download.
+**On a Mac.** Download `AstroHunter-<version>.dmg` from the [latest release](https://github.com/chrissotraidis/astrohunter/releases/latest), open it and drag AstroHunter to Applications. It is signed and notarized by Apple, so it opens like any app you download.
 
-**On Windows.** Download `DighouseApp-win-Setup.exe` from the [latest release](https://github.com/chrissotraidis/dighouse/releases/latest) and open it.
+**On Windows.** Download `AstroHunterApp-win-Setup.exe` from the [latest release](https://github.com/chrissotraidis/astrohunter/releases/latest) and open it.
 
 1. The file is not signed yet, so Windows may say "Windows protected your PC". Click **More info**, then **Run anyway**.
-2. Dighouse installs for you alone and opens. It is in the Start menu as **Dighouse** from then on.
-3. To remove it, open Settings, Apps, Installed apps, and uninstall **Dighouse**. Your projects and settings stay.
+2. AstroHunter installs for you alone and opens. It is in the Start menu as **AstroHunter** from then on.
+3. To remove it, open Settings, Apps, Installed apps, and uninstall **AstroHunter**. Your projects and settings stay.
 
 To build it yourself instead, see [SETUP.md](SETUP.md).
 
 ## The first launch
 
-Dighouse opens on a guide of three steps:
+AstroHunter opens on a guide of three steps:
 
-1. **Welcome.** What Dighouse does. While you read, it fetches what it runs on: OpenAI's Codex engine from its GitHub releases, into Dighouse's own folder, if your computer has none, and its archaeology tools. The first time takes a few minutes: on a Windows PC with nothing installed it downloaded about 330 MB and took about five minutes. Get started can be pressed while it works. A downloaded Dighouse carries everything the tools need.
-2. **Set up.** Give it a model to think with. Press **Sign in with ChatGPT** and sign in in your browser (Dighouse never sees your password), or paste an OpenAI API key. Then pick the model that runs the search. It must be able to read images. With a Claude plan and Claude Code, press **Use Claude Code** instead: Claude Code gets Dighouse's tools and runs the search, and you decide the finds in the app.
+1. **Welcome.** What AstroHunter does. While you read, it fetches what it runs on: OpenAI's Codex engine from its GitHub releases, into AstroHunter's own folder, if your computer has none, and its archaeology tools. The first time takes a few minutes: on a Windows PC with nothing installed it downloaded about 330 MB and took about five minutes. Get started can be pressed while it works. A downloaded AstroHunter carries everything the tools need.
+2. **Set up.** Give it a model to think with. Press **Sign in with ChatGPT** and sign in in your browser (AstroHunter never sees your password), or paste an OpenAI API key. Then pick the model that runs the search. It must be able to read images. With a Claude plan and Claude Code, press **Use Claude Code** instead: Claude Code gets AstroHunter's tools and runs the search, and you decide the finds in the app.
 3. **First search.** **Start the guided search** takes you through one real search at Serpent Mound, a step at a time.
 
 ## Your first search
@@ -48,9 +48,9 @@ There are two good first steps.
 
 At the top of every project, a line says what a search there can do:
 
-- **Can find and check**: open lidar, and an official site register Dighouse reads in full (Norway; Denmark once its free token is set). Each find is checked against it.
+- **Can find and check**: open lidar, and an official site register AstroHunter reads in full (Norway; Denmark once its free token is set). Each find is checked against it.
 - **Can find, not fully check**: open lidar, but the official record is closed or partial (the United States; England and Navarre, whose open lists hold protected sites only; most other places). A find there can only be checked against open lists, so the office that keeps the record is the one to ask.
-- **No open lidar yet**: Dighouse cannot search there.
+- **No open lidar yet**: AstroHunter cannot search there.
 
 ## Deciding
 
@@ -68,20 +68,20 @@ On the Map, the pin-and-circle button marks what you see yourself: click a spot 
 
 - **Do not post the location anywhere public, and do not dig or remove anything.** In most countries that needs a permit, and a published location invites looting.
 - Mark it **Worth reporting** in Decide.
-- In the project's Data tab, **A question for the records office** drafts a short letter asking whether it is already recorded, where the official record is closed. It holds the location, so it is kept under `private/`. **A report for the heritage authority** drafts a report to the body Dighouse names for that country. You read both and send them yourself.
+- In the project's Data tab, **A question for the records office** drafts a short letter asking whether it is already recorded, where the official record is closed. It holds the location, so it is kept under `private/`. **A report for the heritage authority** drafts a report to the body AstroHunter names for that country. You read both and send them yourself.
 
 ## What stays on your computer
 
-- Every project is a folder of Markdown records with its own history, in the `Dighouse` folder in your home folder (`~/Dighouse` on a Mac, `%USERPROFILE%\Dighouse` on Windows). Locations live only under its `private/` folder, which never leaves your computer or goes into its history.
+- Every project is a folder of Markdown records with its own history, in the `AstroHunter` folder in your home folder (`~/AstroHunter` on a Mac, `%USERPROFILE%\AstroHunter` on Windows). Locations live only under its `private/` folder, which never leaves your computer or goes into its history.
 - The models see pictures of the ground and the project's records, through your ChatGPT account (and through Claude Code or the OpenCodex router, if you use them).
-- Downloads are kept in `~/.cache/dighouse` on a Mac and `%LOCALAPPDATA%\Dighouse\cache` on Windows, so a second look at the same ground is quick. Laser points no project uses are kept up to 10 GB, oldest dropped first; a project's own points are never dropped.
+- Downloads are kept in `~/.cache/astrohunter` on a Mac and `%LOCALAPPDATA%\AstroHunter\cache` on Windows, so a second look at the same ground is quick. Laser points no project uses are kept up to 10 GB, oldest dropped first; a project's own points are never dropped.
 - **Publish to GitHub** checks that no location would leave your computer before it makes a private repository.
-- **New versions.** Once a day Dighouse asks GitHub for the number of its latest release and says on Home when a newer one is out. Nothing is downloaded. Turn it off in Settings, About.
+- **New versions.** Once a day AstroHunter asks GitHub for the number of its latest release and says on Home when a newer one is out. Nothing is downloaded. Turn it off in Settings, About.
 - **Space.** Settings, Data and keys, shows what takes the space, part by part and project by project, and clears the downloads that can be fetched again.
 
 ## When something goes wrong
 
-- **Sleep.** While a search or second opinions run, Dighouse keeps the computer from going to sleep on its own; the screen can still turn off. On a Mac, closing the lid on battery still puts it to sleep. Dighouse sends a notification when a search reports back, a session ends or second opinions are in, if you let it.
+- **Sleep.** While a search or second opinions run, AstroHunter keeps the computer from going to sleep on its own; the screen can still turn off. On a Mac, closing the lid on battery still puts it to sleep. AstroHunter sends a notification when a search reports back, a session ends or second opinions are in, if you let it.
 - **A search is slow.** Looking at tiles in bulk needs a direct line to a model, through the [OpenCodex](https://github.com/lidge-jun/opencodex) router. Without it the agent looks at every tile itself, which takes a few times longer.
 - **Second opinions from the same maker.** By default the second opinion is GPT-6 Luna on your ChatGPT account, the lowest-cost choice, and the record says when it comes from the same maker as the agent. With Claude Code or OpenCodex you can choose Claude Sonnet in Settings, Account and models, which finds more of the known features and uses your Claude account instead.
 - **Second opinions wait.** They pause while less than 20% of your account's usage is left and carry on when it resets; a search closes, saving its record, below 10%.
@@ -89,4 +89,4 @@ On the Map, the pin-and-circle button marks what you see yourself: click a spot 
 - **A data service does not answer.** National services go down for a while now and then. The search says which, carries on with the rest, and the check can be run again later.
 - **Something else.** [SETUP.md](SETUP.md) covers where projects and chats are kept and more fixes.
 - **Report a problem.** Settings, About, **Report…** opens a new issue on GitHub with the versions filled in and locations taken out. Read it, say what happened, and send it.
-- **Still stuck.** Ask in **dighouse-help** on [Discord](https://discord.gg/xwHfUD2bxW): when you join, pick **Dighouse (lidar archaeology)**. Leave out anything that shows where a find is.
+- **Still stuck.** Ask in **astrohunter-help** on [Discord](https://discord.gg/xwHfUD2bxW): when you join, pick **AstroHunter (lidar archaeology)**. Leave out anything that shows where a find is.

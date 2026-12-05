@@ -1,7 +1,7 @@
 """Build the answer keys for the blind tests from open, citable data.
 
 Run with: uv run python scripts/build_answer_keys.py
-It writes one JSON file per launch site to src/dighouse/keys/. Each feature names where its position comes from
+It writes one JSON file per launch site to src/astrohunter/keys/. Each feature names where its position comes from
 (an OpenStreetMap element or a record in Norway's heritage register) and the publication that describes it.
 The keys hold coordinates, so they live with the tools' own data, never in a project's records or the README.
 """
@@ -16,8 +16,8 @@ from pathlib import Path
 
 import httpx
 
-OUT = Path(__file__).resolve().parent.parent / "src" / "dighouse" / "keys"
-UA = {"User-Agent": "dighouse-answer-keys/0.1 (https://github.com/chrissotraidis/dighouse)"}
+OUT = Path(__file__).resolve().parent.parent / "src" / "astrohunter" / "keys"
+UA = {"User-Agent": "astrohunter-answer-keys/0.1 (https://github.com/chrissotraidis/astrohunter)"}
 OSM = {"cite": "OpenStreetMap contributors, available under the Open Database Licence", "link": "https://www.openstreetmap.org/copyright"}
 
 
@@ -368,7 +368,7 @@ WRECK_REACH_M = 100  # NOAA warns that charted wreck positions can be off; at Th
 def wreck_key(kid, prefix, name, place, box, why):
     """Charted wrecks inside a box, from NOAA's electronic charts at every scale, merged where two charts mark one wreck."""
     import numpy as np
-    from dighouse import national
+    from astrohunter import national
     found = []
     import time
     for svc, layer, scale in ENC_WRECKS:

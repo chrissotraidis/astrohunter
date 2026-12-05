@@ -10,7 +10,7 @@ PATTERN = re.compile(r"(?:padding\((?:\.[a-zA-Z]+, )?|spacing: )(\d+)(?![\d.])")
 
 def test_spacing_is_on_the_scale():
     off = []
-    for f in sorted((Path(__file__).parent.parent / "app" / "Sources" / "Dighouse").glob("*.swift")):
+    for f in sorted((Path(__file__).parent.parent / "app" / "Sources" / "AstroHunter").glob("*.swift")):
         for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
             if "// aligns" in line:
                 continue

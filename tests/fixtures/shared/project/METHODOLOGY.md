@@ -32,7 +32,7 @@ and that someone else can pick the project up and add to it.
 
 - **RESEARCH.md** is the project's memory: the data used, every tile looked at and what it showed,
   every find with its checks and decision, every source and literature search, and what is still to do.
-  Dighouse rebuilds it from the files below; nobody edits it by hand.
+  AstroHunter rebuilds it from the files below; nobody edits it by hand.
 - **Every look leaves a trace.** Each tile gets a verdict, nothing and natural included. Each source is logged
   as read, could not open, or not relevant, with what it says about this place. A search that finds nothing
   is still a result.
@@ -41,7 +41,7 @@ and that someone else can pick the project up and add to it.
 - **Each run ends with a summary** in notes/, listed in notes/INDEX.md. The dated notes log every step.
 - **Lessons** below are for what this place teaches: surveys that build badly, shapes that often fool the eye.
 - **Sharing:** File, then Export Project, gives everything except private/ and data/, so the project can be
-  handed to another person, who opens the folder in Dighouse and carries on from RESEARCH.md. The downloads and
+  handed to another person, who opens the folder in AstroHunter and carries on from RESEARCH.md. The downloads and
   the locations do not travel. The record of what was looked at and read does, so that ground is not looked at twice.
 
 ## Lessons

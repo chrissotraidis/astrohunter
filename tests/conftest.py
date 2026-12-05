@@ -6,14 +6,14 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from dighouse import national, sources, system
+from astrohunter import national, sources, system
 
 TEMP_DIRS = system.temp_dirs
 
 
 @pytest.fixture(autouse=True)
 def folders_of_the_tests_are_not_temp(monkeypatch):
-    """Dighouse keeps projects out of the system's temp folders, and on Windows pytest's own folders are inside one.
+    """AstroHunter keeps projects out of the system's temp folders, and on Windows pytest's own folders are inside one.
     So there the tests count only the Windows folder's Temp as temporary; one test puts the real rule back."""
     if system.WINDOWS:
         monkeypatch.setattr(system, "temp_dirs", lambda: [(Path(os.environ["SystemRoot"]) / "Temp").resolve()])
@@ -23,8 +23,8 @@ def folders_of_the_tests_are_not_temp(monkeypatch):
 def downloads_stay_out_of_the_persons_cache(monkeypatch, tmp_path_factory):
     """Downloads and the lists of blind tests go to a cache of the test run's own, never the person's (on 2 December 2026
     the tests left a catalog in a Windows user's own folder). A test that needs an empty cache sets its own."""
-    if not os.environ.get("DIGHOUSE_CACHE"):
-        monkeypatch.setenv("DIGHOUSE_CACHE", str(tmp_path_factory.getbasetemp() / "cache"))
+    if not os.environ.get("ASTROHUNTER_CACHE"):
+        monkeypatch.setenv("ASTROHUNTER_CACHE", str(tmp_path_factory.getbasetemp() / "cache"))
 
 BBOX = [-89.5020, 18.4990, -89.4990, 18.5020]  # about 320 m square
 MOUND_HEIGHT = 10.0

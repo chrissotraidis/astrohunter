@@ -1,6 +1,6 @@
 {
  "name": "find-place",
- "about": "A short chat in which the agent calls one Dighouse tool, find_place, and answers. The messages have the shape codex app-server 0.171 sent for such a turn on 2026-12-01 (scripts/engine_check.py engine --turn --save), cut down to what the apps read. {thread}, {turn}, {text} and {cwd} are filled in by scripts/fake_engine.py. The place is a public starting place of the app (HomeView.swift), with its box from there.",
+ "about": "A short chat in which the agent calls one AstroHunter tool, find_place, and answers. The messages have the shape codex app-server 0.171 sent for such a turn on 2026-12-01 (scripts/engine_check.py engine --turn --save), cut down to what the apps read. {thread}, {turn}, {text} and {cwd} are filled in by scripts/fake_engine.py. The place is a public starting place of the app (HomeView.swift), with its box from there.",
  "when": [
   "Poverty Point"
  ],
@@ -202,7 +202,7 @@
     "item": {
      "type": "mcpToolCall",
      "id": "call-1",
-     "server": "dighouse",
+     "server": "astrohunter",
      "environmentId": null,
      "tool": "find_place",
      "status": "inProgress",
@@ -227,7 +227,7 @@
     "item": {
      "type": "mcpToolCall",
      "id": "call-1",
-     "server": "dighouse",
+     "server": "astrohunter",
      "environmentId": null,
      "tool": "find_place",
      "status": "completed",

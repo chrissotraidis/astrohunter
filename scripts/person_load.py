@@ -9,8 +9,8 @@ import json
 import sys
 from pathlib import Path
 
-from dighouse import ledger
-from dighouse.project import Project
+from astrohunter import ledger
+from astrohunter.project import Project
 
 
 def old_layer(records):

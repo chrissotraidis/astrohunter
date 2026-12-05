@@ -10,9 +10,6 @@ step() {
 }
 step "the tools' packages" uv sync --locked
 step "offline tests" uv run pytest -q
-step "the same words on both" uv run python scripts/words_parity.py --check
-step "the same lists on both" uv run python scripts/port_swift_data.py --check
-step "the same version on both" uv run python scripts/release.py check
 step "the Mac app builds" swift build --package-path app
 step "the Mac app's tests" swift test --package-path app
 echo

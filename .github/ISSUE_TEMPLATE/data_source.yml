@@ -1,5 +1,5 @@
 name: A source of open lidar or sonar
-description: Suggest a ground model, point cloud or seafloor survey Dighouse could read.
+description: Suggest a ground model, point cloud or seafloor survey AstroHunter could read.
 body:
   - type: input
     id: name

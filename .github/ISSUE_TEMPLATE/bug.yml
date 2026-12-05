@@ -18,7 +18,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: Your computer (Mac or Windows PC, and its system version) and the Dighouse version (Settings, About), or the commit you built
+      label: Your computer (Mac or Windows PC, and its system version) and the AstroHunter version (Settings, About), or the commit you built
   - type: textarea
     id: logs
     attributes:

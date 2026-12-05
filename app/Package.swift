@@ -2,10 +2,10 @@
 import PackageDescription
 
 let package = Package(
-    name: "Dighouse",
+    name: "AstroHunter",
     platforms: [.macOS(.v14)],
     targets: [
-        .executableTarget(name: "Dighouse", path: "Sources/Dighouse"),
-        .testTarget(name: "DighouseTests", dependencies: ["Dighouse"])
+        .executableTarget(name: "AstroHunter", path: "Sources/AstroHunter"),
+        .testTarget(name: "AstroHunterTests", dependencies: ["AstroHunter"])
     ]
 )

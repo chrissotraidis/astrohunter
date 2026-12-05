@@ -5,10 +5,10 @@ import json, math, os, sys
 import numpy as np
 import pyproj
 from scipy import ndimage
-from dighouse import mounds, terrain as T, answers
+from astrohunter import mounds, terrain as T, answers
 RUNS = {"borre": "blind-test-2026-11-21-5", "andia": "blind-test-2026-11-21-9", "mound-city": "blind-test-2026-11-21-6"}
-HOME = os.path.expanduser("~/Dighouse/")
-KEYS = os.path.expanduser("~/GitHub/dighouse/src/dighouse/keys/")
+HOME = os.path.expanduser("~/AstroHunter/")
+KEYS = os.path.expanduser("~/GitHub/astrohunter/src/astrohunter/keys/")
 
 def profile_rise(z, r, c, half, axis):
     line = z[r, max(c-half,0):c+half+1] if axis == 0 else z[max(r-half,0):r+half+1, c]

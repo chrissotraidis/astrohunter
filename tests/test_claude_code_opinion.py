@@ -7,14 +7,14 @@ import sys
 
 import pytest
 
-from dighouse import review, system
+from astrohunter import review, system
 
 
 def fake_claude(tmp_path, result: dict) -> str:
     """A claude that saves its arguments and what it was sent, and answers with one result line."""
     if system.WINDOWS:
         # npm installs Claude Code as claude.cmd, a launcher that Windows runs through its command shell. A stand-in of
-        # the same kind shows that Dighouse starts one as it starts a program, empty argument and all.
+        # the same kind shows that AstroHunter starts one as it starts a program, empty argument and all.
         (tmp_path / "result.json").write_text(json.dumps(result), encoding="utf-8")
         (tmp_path / "claude.py").write_text(
             "import pathlib, sys\n"
@@ -37,7 +37,7 @@ def fake_claude(tmp_path, result: dict) -> str:
 def test_claude_code_answer_is_read(tmp_path, monkeypatch):
     reply = {"type": "result", "is_error": False,
              "result": '{"inside_ring": "a low round rise", "agrees": true, "note": "A small mound."}'}
-    monkeypatch.setenv("DIGHOUSE_CLAUDE", fake_claude(tmp_path, reply))
+    monkeypatch.setenv("ASTROHUNTER_CLAUDE", fake_claude(tmp_path, reply))
     agrees, note = review.ask("claude-code/claude-sonnet", ["data:image/png;base64,AAAA"], "Is it built?")
     assert agrees is True and note == "A small mound."
     args = (tmp_path / "args").read_text(encoding="utf-8")
@@ -51,6 +51,6 @@ def test_claude_code_answer_is_read(tmp_path, monkeypatch):
 
 def test_claude_code_not_signed_in_says_what_to_do(tmp_path, monkeypatch):
     reply = {"type": "result", "is_error": True, "result": "Failed to authenticate: OAuth session expired"}
-    monkeypatch.setenv("DIGHOUSE_CLAUDE", fake_claude(tmp_path, reply))
+    monkeypatch.setenv("ASTROHUNTER_CLAUDE", fake_claude(tmp_path, reply))
     with pytest.raises(RuntimeError, match="not signed in"):
         review.ask("claude-code/claude-haiku", ["data:image/png;base64,AAAA"], "Is it built?")

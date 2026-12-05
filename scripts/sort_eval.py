@@ -13,8 +13,8 @@ from pathlib import Path
 
 import pyproj
 
-from dighouse import answers, ledger, triage
-from dighouse.project import Project
+from astrohunter import answers, ledger, triage
+from astrohunter.project import Project
 
 SHORT = ("possible", "built")
 
@@ -83,7 +83,7 @@ def run(saved: str, model: str) -> dict:
 def pipeline(saved: str, model: str) -> dict:
     """The whole search without the agent on a copy of a saved blind test: the bulk look, a find for each shape it pointed
     at, the measured rises, scored against the key; beside the saved run's own score."""
-    from dighouse import server
+    from astrohunter import server
     src = Path(saved)
     copy = Path(tempfile.mkdtemp(prefix="dh-pipeline-")) / src.name
     shutil.copytree(src, copy, ignore=shutil.ignore_patterns(".git"))
