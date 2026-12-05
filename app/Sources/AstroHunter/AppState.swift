@@ -796,6 +796,7 @@ final class AppState: ObservableObject {
         guard store.current != nil, chat.live.isEmpty, secondLookBusy == nil else { return nil }
         // A blind test that has been scored is finished: its finds are scored, not decided.
         if store.isBlindTest, let root = store.current?.path, FileManager.default.fileExists(atPath: root + "/private/state/score.json") { return nil }
+        if let root = store.current?.path, SkyCase.exists(root) { return nil }   // the Sky page shows a star's next step
         let order = store.status.tiles == 0 ? ["terrain"] : ["screen", "check", "second", "prior", "decide"]
         // Once every find has been decided, the search is done; nothing is next.
         if !store.candidates.isEmpty, store.tally.open == 0 { return nil }
@@ -945,6 +946,8 @@ final class AppState: ObservableObject {
         guard flow.scope == .project else { return (true, "") }
         guard store.current != nil else { return (false, "Needs a project") }
         if flow.id == "full", runningSearch != nil { return (false, "Running now") }
+        // A star's project keeps its own record in case/; its steps are always open, and the Sky page shows where it stands.
+        if let root = store.current?.path, SkyCase.exists(root) { return (flow.id != "second", flow.id == "second" ? "From the Sky page" : "") }
         let s = store.status, all = store.candidates, t = store.tally
         func count(_ n: Int, _ noun: String) -> String { n == 0 ? "Done" : "\(n) \(noun)" }
         switch flow.id {
@@ -1023,16 +1026,27 @@ final class AppState: ObservableObject {
         if layout == .workspace { layout = .split }
         let end = Date().addingTimeInterval(TimeInterval(minutes) * 60)
         Task {
-            let name = "Find something, " + Date().formatted(.dateTime.day().month(.abbreviated))
-            let path = Self.folder(for: name, inGitHub: false)
+            // The session starts on the first published two-dip star that has no project here yet; the agent moves on from it.
+            let path: String
             do {
-                _ = try await engine.callTool("init_project", [
-                    "project": path, "name": name, "question": "Chosen once the agent picks a region.",
-                    "west": 0, "south": 0, "east": 0, "north": 0,
-                ])
+                let listed = Engine.rows(try await engine.callTool("suggest_two_dip_targets", ["count": 20]))
+                let known = Set(store.projects.map { URL(fileURLWithPath: $0.path).lastPathComponent })
+                let stars = ((listed.first?["targets"] as? [JSON]) ?? []).compactMap { $0["tic"] as? String }
+                guard let tic = stars.first(where: { !known.contains("tic-" + $0) }) ?? stars.first else {
+                    chat.note("No star to start from: the published list came back empty.")
+                    return
+                }
+                let made = Engine.rows(try await engine.callTool("start_target", [
+                    "query": "TIC " + tic, "question": "Does a later TESS sector show a dip one of its orbits predicts?",
+                ]))
+                guard let folder = made.first?["project"] as? String else {
+                    chat.note("The session's project could not be made: \(made.first?["detail"] as? String ?? "the star was not found")")
+                    return
+                }
+                path = folder
             } catch {
                 let tools = error.localizedDescription.lowercased().contains("mcp")
-                chat.note(tools ? "The archaeology tools did not start, so the session could not begin. Restart AstroHunter; if it happens again, Settings shows what went wrong."
+                chat.note(tools ? "The astronomy tools did not start, so the session could not begin. Restart AstroHunter; if it happens again, Settings shows what went wrong."
                                 : "The session's project could not be made: \(error.localizedDescription)")
                 return
             }

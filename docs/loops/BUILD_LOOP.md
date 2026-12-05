@@ -294,4 +294,14 @@ Found on the way: the first press in the test copy stopped with "TESS-S0088-SPOC
 
 ## Where the session stopped (2026-12-05)
 
+### 2026-12-05 · G9 continued: the agent works on the sky
+
+The agent's skill (`skills/astrohunter/SKILL.md`) and every workflow it is sent are now astronomy: What should I look at?, Find something, Pick a star, Show the surveys, What is this star?, Find and report back, Get the observations, Save a prediction, Run the checks, Get a second opinion, Search what is published, Suggest a decision and Draft a report. Ask the records office has no counterpart and is gone. The slash commands, the chat's opening questions, the stage names a run shows, Carry on and the app cards' suggestions follow. A star's project counts its steps as ready by its own case and leaves the next step to the Sky page.
+
+Two tools give the agent somewhere to start: `suggest_two_dip_targets`, from Hawthorn et al. 2024's 85 TESS duotransit candidates (bundled in `src/astrohunter/catalogues`, with their dips, depths, durations and the later sectors MAST held on 2026-12-04), and `start_target`, which makes a project for a star with its case record. Find something now starts its session in the project of the first listed star that has none here, and the agent moves on from there. 83 tools.
+
+Not yet checked in the running app: a Find something session or a What should I look at? chat run by the real engine (G11 runs one), and Test it blind, which still opens Dighouse's sites until G12.
+
+Tests: `uv run pytest -q` 111 passed; `swift test` 32 passed, after the shared fixtures were given the new workflow words and slash commands.
+
 G0 to G8 are done, and G9 is in part. Next, in order: finish G9 by pointing Find something, Suggest a target and Test it blind at astronomy workflows; G10, New project on a sky map; G11, the Toolbox, Settings, first run, the agent skill and Find and report back; G12, blind tests and the scorecard; G13, handing a case to a second Mac and the full parity pass. Two things need Chris: signing Claude Code in on this Mac (for G8's Claude path), and a working GitHub Actions billing setting if CI should run on this private repository.

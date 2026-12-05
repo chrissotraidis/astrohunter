@@ -26,7 +26,7 @@
    "Fetch 2.5 km² of OH_Statewide_Phase2_4_2020"
   ],
   [
-    "-45.6789",
+   "-45.6789",
    "Chat"
   ]
  ],
@@ -331,15 +331,15 @@
  ],
  "workflow_names": [
   [
-   "Run the whole search for this project, as it was asked before.",
+   "Do the whole investigation for this project's target, as it was asked before.",
    "Find and report back"
   ],
   [
-   "I want to contribute but do not know what to research. Anything.",
-   "What should I research?"
+   "I want to contribute but do not know what to look at. Anything.",
+   "What should I look at?"
   ],
   [
-   "Where is Poverty Point?",
+   "Where is TIC 1504460?",
    null
   ]
  ],
@@ -432,11 +432,12 @@
    "/se",
    [
     "second-opinion",
-    "research"
+    "research",
+    "observations"
    ]
   ],
   [
-   "/sli",
+   "/pix",
    [
     "check"
    ]
