@@ -131,7 +131,7 @@ What you look at is the sky: light curves with each predicted window marked, dat
 
 ## Where the work stands
 
-Goals G0 to G13 of the build plan are done and logged, each checked in the running app beside Dighouse. What is not done yet, and what waits on Chris, is at the end of the log and in [docs/PARITY.md](docs/PARITY.md): among them, Find something across several stars run for a full session, the agent's own blind search of a hidden star, a picture for the mover in Test it blind, a sky map that zooms, and a first run on a separate macOS account.
+Goals G0 to G13 of the build plan are done and logged, each checked in the running app beside Dighouse. What is not done yet, and what waits on Chris, is at the end of the log and in [docs/PARITY.md](docs/PARITY.md): among them, Find something across several stars run for a full session, the agent's own blind search of a hidden star, a sky map that zooms, and a first run on a separate macOS account.
 
 - **The build plan** is [docs/loops/BUILD_LOOP.md](docs/loops/BUILD_LOOP.md), with goals checked in the running app and a log of what was seen.
 - **The comparison with Dighouse** is [docs/PARITY.md](docs/PARITY.md).

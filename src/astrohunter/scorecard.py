@@ -215,7 +215,7 @@ def _uncovered() -> dict:
     return {"outcome": "abstained", "why": coverage["detail"], "status": coverage["status"]}
 
 
-def _blink(ra: float, dec: float) -> dict:
+def _blink(cid: str, ra: float, dec: float) -> dict:
     by_season: dict[int, list[Path]] = {}
     for f in INPUTS["wise0855_frames"]:
         name = f["url"].rsplit("/", 1)[-1]
@@ -228,11 +228,18 @@ def _blink(ra: float, dec: float) -> dict:
     if not proposed["proposals"]:
         return {"outcome": "rejected", "why": "No point moves in a straight line through the three seasons."}
     checked = images.check_held_back(proposed["proposals"][:1], stacks[:3], stacks[3])[0]
+    # The four seasons as pictures, for the person reviewing the case: the last one is the season held back.
+    seasons = []
+    for i, stack in enumerate(stacks):
+        picture = _cache() / f"blink-{cid}-{i}.png"
+        images.save_png(stack, picture)
+        seasons.append(str(picture))
     state = "lands" if checked["lands"] else "misses" if checked["offset_pixels"] is not None else "nothing_there"
     # A moving point is checked against known asteroids, which neither field has.
     return {"outcome": screen(state, False, False),
             "window": {"state": state, "words": case.WINDOW_STATES[state], "offset_pixels": checked["offset_pixels"],
-                       "speed_arcsec_yr": checked["speed_arcsec_yr"]}}
+                       "speed_arcsec_yr": checked["speed_arcsec_yr"], "seasons": seasons, "predicted_xy": checked["predicted_xy"],
+                       "shape": list(images.SHAPE), "years": [round(2000 + (m - 51544.5) / 365.25, 1) for m in mjd]}}
 
 
 def _run_case(cid: str) -> dict:
@@ -253,7 +260,7 @@ def _run_case(cid: str) -> dict:
     if cid == "no-coverage":
         return _uncovered()
     centre = WISE_CENTRE if cid == "mover" else (WISE_CENTRE[0] + 0.09 / np.cos(np.deg2rad(WISE_CENTRE[1])), WISE_CENTRE[1] - 0.09)
-    return _blink(*centre)
+    return _blink(cid, *centre)
 
 
 def tally(cases: list[dict], reviews: dict | None = None) -> dict:
