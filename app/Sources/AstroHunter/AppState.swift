@@ -107,9 +107,6 @@ final class AppState: ObservableObject {
     @Published var tab = WorkTab.map
     @Published var settingsSection = SettingsSection.account
     @Published var draftProject = StartingPoints.own
-    @Published var surveys: [Survey] = []
-    @Published var surveysLoading = false
-    @Published var surveysProblem: String?
     @Published var secondLookBusy: String?
     @Published var secondLookProblem: [String: String] = [:]
     @Published var layout = PaneLayout(rawValue: UserDefaults.standard.string(forKey: "layout") ?? "") ?? .split {
@@ -670,16 +667,6 @@ final class AppState: ObservableObject {
         route = .newProject
     }
 
-    func startProject(from survey: Survey) {
-        // Catalog titles run long: "Perry Mesa, AZ: Ancient Agricultural Features…" becomes "Perry Mesa, AZ".
-        let short = survey.title.split(separator: ":").first.map(String.init) ?? survey.title
-        startProject(from: StartingPoint(
-            id: survey.id, kind: .search, title: survey.title, place: "", about: survey.why, source: "OpenTopography",
-            name: short.trimmingCharacters(in: .whitespaces),
-            question: "Which built features show in this survey, and which of them are already published?",
-            box: survey.start.map { String($0) }, dataset: survey.id))
-    }
-
     /// Create a project folder through the tools, so its layout always matches what they expect.
     /// Create the project and, unless told not to, start getting its terrain straight away, so a new project is never left empty.
     /// Made from a general chat, the chat moves into the project and stays on screen, and the person goes on from there.
@@ -762,13 +749,6 @@ final class AppState: ObservableObject {
             _ = try? await engine.callTool("start_from_chat", ["project": path, "chat_title": title, "conversation": conversation])
             await carry(id, into: path)
         }
-    }
-
-    /// Start a project near a spot clicked on the coverage map: New project opens with its map on that region.
-    func startProject(near lat: Double, lon: Double) {
-        startProject(from: StartingPoint(
-            id: "near-\(lat),\(lon)", kind: .own, title: "", place: "", about: "", source: "", name: "", question: "",
-            box: ["", "", "", ""], look: [lat, lon, 3]))
     }
 
     /// Start a project at a place typed by name: the New project page opens with the place looked up and the area set.
@@ -946,25 +926,6 @@ final class AppState: ObservableObject {
 
     private var publishEnv: [String: String] { ProcessInfo.processInfo.environment.merging(["PATH": setup.path]) { _, new in new } }
 
-    func loadSurveys() async {
-        guard engine.ready, !surveysLoading, surveys.isEmpty else { return }
-        surveysLoading = true
-        surveysProblem = nil
-        do {
-            let text = try await engine.callTool("open_surveys", [:])
-            surveys = Engine.rows(text).compactMap { row in
-                guard let title = row["title"] as? String, let w = row["west"] as? Double, let s = row["south"] as? Double,
-                      let e = row["east"] as? Double, let n = row["north"] as? Double, let id = row["id"] as? String,
-                      let start = row["checked_start"] as? [Double], start.count == 4 else { return nil }
-                return Survey(id: id, title: title, collected: row["collected"] as? String ?? "", why: row["why"] as? String ?? "",
-                              url: row["landing_page"] as? String ?? "", box: [w, s, e, n], start: start)
-            }
-        } catch {
-            surveysProblem = error.localizedDescription
-        }
-        surveysLoading = false
-    }
-
     // MARK: workflows
 
     /// Whether a workflow can run now, and a short note on where it stands.
@@ -1122,48 +1083,6 @@ final class AppState: ObservableObject {
         guard let root = store.current?.path else { return nil }
         let files = ((try? FileManager.default.contentsOfDirectory(atPath: root + "/reports")) ?? []).filter { $0.hasSuffix("-search-report.md") }
         return files.sorted().last.map { root + "/reports/" + $0 }
-    }
-
-    /// Find and report back from a place typed by name: look it up, make a project around it, and start the whole search.
-    func investigate(at place: String) {
-        let name = place.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, placeBusy == nil, let flow = ToolGuide.workflows.first(where: { $0.id == "full" }) else { return }
-        placeBusy = name
-        placeProblem = nil
-        Task { @MainActor in
-            defer { placeBusy = nil }
-            do {
-                let found = Engine.rows(try await engine.callTool("find_place", ["query": name]))
-                guard let first = found.first, let lat = first["lat"] as? Double, let lon = first["lon"] as? Double else {
-                    placeProblem = "No place called \(name) was found. Add the region or country, or pick the area on the map."
-                    return
-                }
-                // A square 600 m across around the place: nine tiles or so, which a first search finishes in minutes.
-                let north = 300 / 110_540.0, east = 300 / (111_320.0 * max(cos(lat * .pi / 180), 0.2))
-                let box = [lon - east, lat - north, lon + east, lat + north]
-                // Make sure open data covers the place before a project is made and the model spends time on it.
-                let data = Engine.rows(try await engine.callTool("find_data", ["west": box[0], "south": box[1], "east": box[2], "north": box[3]]))
-                let usable = data.filter { $0["id"] != nil && $0["needs_token"] as? Bool != true }
-                if usable.isEmpty {
-                    let place = (first["name"] as? String).map { String($0.split(separator: ",").prefix(2).joined(separator: ",")) } ?? name
-                    if let errors = data.compactMap({ $0["errors"] as? [String] }).first, !errors.isEmpty {
-                        placeProblem = "The open catalogs did not all answer, so AstroHunter could not tell what covers \(place). Try again in a minute."
-                    } else if data.contains(where: { $0["needs_token"] as? Bool == true }) {
-                        placeProblem = "\(place) is covered only by data that needs a free token. Paste it in Settings, Data and keys, then try again."
-                    } else {
-                        placeProblem = "AstroHunter has no open data for \(place)."
-                    }
-                    return
-                }
-                try await createProject(name: name, question: "What has changed at \(name)?",
-                                        box: box, fetch: false)
-                chat.draft = ""
-                try? await Task.sleep(for: .milliseconds(400))   // let the project's chat list open first
-                run(flow)
-            } catch {
-                placeProblem = error.localizedDescription
-            }
-        }
     }
 
     /// A whole search's goal has stopped being worked on. Unless the person stopped it, report what there is.

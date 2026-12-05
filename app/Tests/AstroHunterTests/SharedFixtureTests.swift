@@ -95,7 +95,6 @@ final class SharedFixtureTests: XCTestCase {
             "glance": ["tiles": g.tiles, "unscreened": g.unscreened, "finds": g.finds, "undecided": g.undecided, "needs_you": g.needsYou,
                        "to_agree": g.toAgree,
                        "leads": g.leads.map { ["id": $0.id, "name": $0.name, "agreement": $0.agreement, "rank": $0.rank, "x": orNull($0.x), "y": orNull($0.y)] as JSON }] as JSON,
-            "searched_boxes": ProjectStore.searchedBoxes([root]).count,
         ]
     }
 

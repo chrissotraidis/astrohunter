@@ -1,91 +1,12 @@
 import AppKit
 import SwiftUI
 
-/// Places to begin. Every box here was fetched from the live data service before it was listed.
+/// Where a new project begins when nothing is chosen yet.
 enum StartingPoints {
     static let own = StartingPoint(
-        id: "own", kind: .own, title: "Your own area", place: "Anywhere with open lidar",
-        about: "Pick an area on the map and see which open surveys cover it.",
+        id: "own", kind: .own, title: "Your own target", place: "Anywhere on the sky",
+        about: "Name a star or a position, or click one on the sky, and see which surveys observed it.",
         source: "", name: "", question: "", box: ["", "", "", ""])
-
-    static let all: [StartingPoint] = [
-        StartingPoint(
-            id: "cahokia", kind: .learn, title: "Cahokia", place: "Illinois, United States",
-            about: "Monks Mound, the largest earthwork north of Mexico, with modern paths and stairs on it. A good first run.",
-            source: "USGS 3DEP", name: "Cahokia",
-            question: "What built features show in the ground around Monks Mound, and are they already published?",
-            box: ["-90.0652", "38.6585", "-90.0592", "38.6628"]),
-        StartingPoint(
-            id: "newark", kind: .learn, title: "Newark Great Circle", place: "Ohio, United States",
-            about: "A Hopewell enclosure about 365 m across, inside a modern town. Tests telling an ancient bank from roads and house lots.",
-            source: "USGS 3DEP", name: "Newark Great Circle",
-            question: "Which features around the Great Circle are ancient earthworks and which are modern?",
-            box: ["-82.4334", "40.0384", "-82.4266", "40.0440"]),
-        StartingPoint(
-            id: "serpent-mound", kind: .learn, title: "Serpent Mound", place: "Ohio, United States",
-            about: "An effigy mound about 411 m long on a wooded ridge above a creek. Shows how a low, winding bank reads in relief.",
-            source: "USGS 3DEP", name: "Serpent Mound",
-            question: "How clearly does the effigy show in the ground returns, and what else is on the ridge?",
-            box: ["-83.4334", "39.0226", "-83.4270", "39.0278"]),
-        StartingPoint(
-            id: "mound-city", kind: .learn, title: "Mound City Group", place: "Ohio, United States",
-            about: "About two dozen Hopewell mounds inside a low earthen wall. Many small features in one tile.",
-            source: "USGS 3DEP", name: "Mound City Group",
-            question: "How many mounds can be counted inside the enclosure, and does the count match the published plan?",
-            box: ["-83.0096", "39.3730", "-83.0032", "39.3782"]),
-        StartingPoint(
-            id: "moundville", kind: .learn, title: "Moundville", place: "Alabama, United States",
-            about: "Mississippian platform mounds set around a plaza, beside steep natural ravines. Built and natural shapes side by side.",
-            source: "USGS 3DEP", name: "Moundville",
-            question: "Which raised features around the plaza are platform mounds, and which are natural?",
-            box: ["-87.6350", "33.0040", "-87.6270", "33.0110"]),
-        StartingPoint(
-            id: "etowah", kind: .learn, title: "Etowah Mounds", place: "Georgia, United States",
-            about: "Three platform mounds beside a river. The lidar here is sparser, so it shows what thin ground data looks like.",
-            source: "USGS 3DEP", name: "Etowah Mounds",
-            question: "What can be read from sparse ground returns at Etowah, and what cannot?",
-            box: ["-84.8114", "34.1222", "-84.8046", "34.1278"]),
-        StartingPoint(
-            id: "poverty-point", kind: .learn, title: "Poverty Point", place: "Louisiana, United States",
-            about: "Concentric earthen ridges and mounds more than 3,000 years old, crossed by a modern road and field lines.",
-            source: "USGS 3DEP", name: "Poverty Point",
-            question: "How much of the ridge system shows in the ground, and what has ploughing and the road removed?",
-            box: ["-91.4115", "32.6320", "-91.4035", "32.6390"]),
-        StartingPoint(
-            id: "lauske", kind: .learn, title: "Lauske ring fort", place: "Saxony, Germany",
-            about: "A ring fort on a wooded spur in Upper Lusatia, with two more nearby. Shows a rampart closing on itself in a 1 m ground model.",
-            source: "GeoSN", name: "Lauske ring fort",
-            question: "Which ramparts and ditches show around the Lauske ring fort, and what else on the spur is built?",
-            box: ["14.6140", "51.1670", "14.6240", "51.1730"]),
-        StartingPoint(
-            id: "thunder-bay", kind: .learn, title: "Thunder Bay wreck", place: "Lake Huron, United States",
-            about: "A wreck on the lake bed in a marine sanctuary, from NOAA's sonar surveys. Shows a hull and the seafloor around it.",
-            source: "NOAA", name: "Thunder Bay wreck",
-            question: "Which shapes on the lake bed here are wrecks or debris, and which are already charted?",
-            box: ["-83.1850", "45.0627", "-83.1773", "45.0672"]),
-        StartingPoint(
-            id: "yucatan", kind: .search, title: "Yucatán lowlands", place: "Quintana Roo, Mexico",
-            about: "A NASA G-LiHT strip over forest and limestone. A 2026 catalog lists structures detected in this data, so the work is checking each feature against it.",
-            source: "OpenTopography", name: "Yucatan strip",
-            question: "Which built features show in this G-LiHT strip, and which are already in the published catalog?",
-            box: ["-88.9132", "19.6082", "-88.9085", "19.6128"]),
-    ]
-
-    /// One short line for each place, for the cards on Home.
-    static let teaser: [String: String] = [
-        "cahokia": "Monks Mound, the largest earthwork north of Mexico.",
-        "newark": "A Hopewell circle 365 m across, inside a modern town.",
-        "serpent-mound": "A 411 m effigy mound winding along a wooded ridge.",
-        "mound-city": "Two dozen Hopewell mounds inside a low earthen wall.",
-        "moundville": "Platform mounds around a plaza, beside natural ravines.",
-        "etowah": "Three platform mounds by a river, in sparse lidar.",
-        "poverty-point": "Earthen ridges over 3,000 years old, crossed by a road.",
-        "lauske": "A ring fort on a wooded spur, its rampart closing on itself.",
-        "thunder-bay": "A wreck on the bed of Lake Huron, from NOAA sonar.",
-        "yucatan": "Forest over limestone, with a 2026 catalog to check against.",
-    ]
-
-    static func image(_ point: StartingPoint) -> NSImage? { image(named: point.id) }
 
     static func image(named id: String) -> NSImage? {
         guard let folder = Bundle.main.resourceURL?.appendingPathComponent("starts/\(id).jpg") else { return nil }
@@ -104,9 +25,6 @@ struct HomeView: View {
     /// Three ways to start, always in one row that spans the column, like the chat box above them.
     /// Four ways to start, two by two.
     private let paths = Array(repeating: GridItem(.flexible(minimum: 160), spacing: 12, alignment: .top), count: 2)
-    /// 0 shows the known sites, 1 the open surveys, 2 the map of where open data reaches.
-    @AppStorage("startTab") private var startKind = 0
-    @State private var allSites = false
 
     var body: some View {
         ScrollView {
@@ -137,7 +55,6 @@ struct HomeView: View {
             .frame(maxWidth: 940, alignment: .leading).frame(maxWidth: .infinity)
         }
         .background(Theme.bg)
-        .task(id: engine.ready) { await app.loadSurveys() }
     }
 
     /// For a person with Claude alone: where the search is asked for, and what stays off here until an account is added.
@@ -245,53 +162,6 @@ struct HomeView: View {
         }
     }
 
-    @ViewBuilder private var surveys: some View {
-        if app.surveysLoading {
-            HStack(spacing: 8) {
-                TransitIndicator()
-                Text("Reading the catalog").font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.dim)
-            }
-        } else if let problem = app.surveysProblem {
-            HStack(spacing: 10) {
-                Text("The catalog did not answer. \(problem)").font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.amber)
-                    .fixedSize(horizontal: false, vertical: true)
-                Button("Try again") { Task { await app.loadSurveys() } }.buttonStyle(SecondaryButton())
-            }
-        } else {
-            VStack(spacing: 0) {
-                ForEach(app.surveys) { survey in
-                    HStack(alignment: .center, spacing: 12) {
-                        IconTile(name: "square.grid.3x3", size: 30)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(survey.title).font(.system(size: 13.5 * Theme.scale, weight: .medium)).fixedSize(horizontal: false, vertical: true)
-                            Text((survey.collected.isEmpty ? "" : "Flown \(survey.collected) · ") + "OpenTopography")
-                                .font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.faint)
-                        }
-                        Spacer(minLength: 8)
-                        Button("Ask about it") {
-                            app.askGeneral("Tell me about the open lidar survey \"\(survey.title)\" (\(survey.id)): where it is, what it was flown for, what has been published from it, and what a search there could add.")
-                        }
-                        .buttonStyle(SecondaryButton())
-                        Button("Start a project") { app.startProject(from: survey) }.buttonStyle(SecondaryButton())
-                    }
-                    .padding(12)
-                    Hairline()
-                }
-                Button {
-                    if let flow = ToolGuide.workflows.first(where: { $0.id == "surveys" }) { app.preview(flow) }
-                } label: {
-                    HStack {
-                        Text("See every open survey").font(.system(size: 13 * Theme.scale))
-                        Spacer()
-                        Image(systemName: "arrow.right").font(.system(size: 10 * Theme.scale, weight: .semibold)).foregroundStyle(Theme.faint)
-                    }
-                    .padding(.vertical, 4)
-                }
-                .buttonStyle(RowButton()).padding(4).help("Starts a chat in which the agent lists every survey in the catalog.")
-            }
-            .panel()
-        }
-    }
 }
 
 extension AppState {
@@ -345,62 +215,6 @@ private struct HowStrip: View {
                 }
             }
         }
-    }
-}
-
-/// Where a search can go, on a map that starts a project wherever it is clicked.
-private struct WhereItReaches: View {
-    @EnvironmentObject var app: AppState
-    /// Where the person's own projects have searched, so a new search can go elsewhere.
-    @State private var searched: [[Double]] = []
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            CoverageMap(surveys: app.surveys.map(\.box), searched: searched)
-            // What each colour is, in a row; pointing at one says more.
-            Flow(spacing: 6) {
-                if !searched.isEmpty {
-                    legend(.ring, "You have searched", "\(searched.count) area\(searched.count == 1 ? "" : "s") in your projects. Only this Mac shows them.")
-                }
-                legend(.dot(Theme.tan), "The United States", "Raw laser points from USGS 3DEP.")
-                legend(.dot(Theme.green), "\(Reach.national.count) national ground models",
-                       Reach.national.map { $0.name.replacingOccurrences(of: ", Spain", with: " (Spain)") }.joined(separator: ", ") + ", and Denmark with a free token.")
-                legend(.dot(Theme.amber), "Surveys for archaeology", "Flown for archaeology and published on OpenTopography.")
-                legend(.dot(Theme.water), "Sonar, the seafloor", "NOAA's surveys of US waters and the Great Lakes, and INFOMAR's of Irish waters, for wrecks.")
-                legend(.icon("plus.circle"), "Your own data", "Anywhere else, give the agent your own ground model or point cloud, and it searches that.")
-            }
-            Button("Data sources and their status") {
-                UserDefaults.standard.set(ToolboxView.Tab.data.rawValue, forKey: "toolboxPart")
-                app.show(.toolbox)
-            }
-            .buttonStyle(SecondaryButton())
-        }
-        .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-        .panel()
-        .task(id: app.store.projects.count) {
-            let roots = app.store.projects.map(\.path)
-            searched = await Task.detached { ProjectStore.searchedBoxes(roots) }.value
-        }
-    }
-
-    private enum Mark { case dot(Color), icon(String), ring }
-
-    /// One entry of the legend: a dot in the map's colour for a layer drawn on it, an icon for one that is not.
-    private func legend(_ mark: Mark, _ title: String, _ text: String) -> some View {
-        HStack(spacing: 6) {
-            Group {
-                switch mark {
-                case .dot(let color): Circle().fill(color).frame(width: 9, height: 9)
-                case .icon(let name): Image(systemName: name).font(.system(size: 10.5 * Theme.scale, weight: .semibold)).foregroundStyle(Theme.dim)
-                case .ring: Circle().strokeBorder(.white.opacity(0.9), lineWidth: 1.6).frame(width: 9, height: 9)
-                }
-            }
-            Text(title).font(.system(size: 12 * Theme.scale, weight: .medium)).foregroundStyle(Theme.dim)
-        }
-        .padding(.horizontal, 10).frame(height: 26)
-        .background(Capsule().fill(Theme.ink.opacity(0.05)))
-        .help(text)
-        .accessibilityElement().accessibilityLabel("\(title). \(text)")
     }
 }
 
@@ -766,51 +580,6 @@ private struct StartChoice: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { hover = $0 }
-        .animation(.easeOut(duration: 0.12), value: hover)
-    }
-}
-
-struct StartCard: View {
-    let point: StartingPoint
-    /// Four to a row on Home: a shorter picture and the description in three lines.
-    var compact = false
-    let action: () -> Void
-    @State private var hover = false
-
-    var body: some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 0) {
-                ZStack(alignment: .topTrailing) {
-                    Theme.ink.opacity(0.04).aspectRatio(compact ? 3 / 2 : 16 / 9, contentMode: .fit)
-                        .overlay {
-                            if let image = StartingPoints.image(point) {
-                                Image(nsImage: image).resizable().aspectRatio(contentMode: .fill).scaleEffect(hover ? 1.04 : 1)
-                            }
-                        }
-                        .clipped()
-                    if !point.source.isEmpty {
-                        Text(point.source).font(.system(size: 11 * Theme.scale, weight: .medium)).foregroundStyle(.white)
-                            .padding(.horizontal, 8).frame(height: 20)
-                            .background(Capsule().fill(.black.opacity(0.62))).padding(8)
-                    }
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(point.title).font(.system(size: 14.5 * Theme.scale, weight: .semibold))
-                    Text(point.place).font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.faint)
-                    Text(compact ? StartingPoints.teaser[point.id] ?? point.about : point.about).font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.dim).lineSpacing(2)
-                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).padding(.top, 2)
-                }
-                .padding(compact ? 12 : 14)
-                Spacer(minLength: 0)
-            }
-            .frame(maxWidth: .infinity, minHeight: compact ? 0 : 270, alignment: .topLeading)
-            .clipShape(RoundedRectangle(cornerRadius: 14))
-            .surface(hover: hover)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .help(compact ? point.about : "")
         .onHover { hover = $0 }
         .animation(.easeOut(duration: 0.12), value: hover)
     }

@@ -6,6 +6,8 @@ What changed in each version of AstroHunter, newest first. Versions follow [Sema
 
 - An Apache 2.0 licence, a notice, a citation file, a code of conduct, and contributor and security guides for an open repository.
 - Issue and pull request templates for astronomy.
+- The agent is offered 48 tools in place of 105. The 57 tools left from Dighouse's search of the ground are no longer sent with every turn.
+- About 1,100 lines of unused screens and 44 unused pictures from Dighouse are gone, so the app is 4 MB smaller.
 
 ## 0.3.0, 5 December 2026
 

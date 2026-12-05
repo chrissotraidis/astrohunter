@@ -675,12 +675,6 @@ struct FileMarkdown: View {
 // MARK: - Floating panels and pickers
 
 extension View {
-    /// The raised dark card used for menus that float over the chat.
-    func floatingPanel(radius: CGFloat = 22) -> some View {
-        self.background(RoundedRectangle(cornerRadius: radius).fill(Theme.pop))
-            .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(Theme.ink.opacity(0.12)))
-            .shadow(color: .black.opacity(0.5), radius: 28, y: 10)
-    }
 
     /// Gives a popover the app's dark surface, arrow included.
     func popoverSurface() -> some View {
@@ -907,66 +901,6 @@ enum Tour {
     static func image(_ name: String) -> NSImage? {
         guard let url = Bundle.main.resourceURL?.appendingPathComponent("tour/\(name).jpg") else { return nil }
         return Images.load(url.path)
-    }
-}
-
-/// Two pictures of the same place with a handle between them. Drag it to see one give way to the other.
-struct RevealSlider: View {
-    let left: NSImage, right: NSImage
-    let leftLabel: String, rightLabel: String
-    var animateIn = true
-    @State private var split = 0.5
-
-    var body: some View {
-        GeometryReader { geo in
-            let w = geo.size.width, h = geo.size.height
-            ZStack(alignment: .topLeading) {
-                Image(nsImage: right).resizable().aspectRatio(contentMode: .fill).frame(width: w, height: h).clipped()
-                Image(nsImage: left).resizable().aspectRatio(contentMode: .fill).frame(width: w, height: h).clipped()
-                    .mask(alignment: .leading) { Rectangle().frame(width: w * split) }
-                tag(leftLabel).padding(10).opacity(split > 0.16 ? 1 : 0)
-                tag(rightLabel).padding(10).frame(width: w, alignment: .trailing).opacity(split < 0.84 ? 1 : 0)
-                Rectangle().fill(.white).frame(width: 2, height: h).offset(x: w * split - 1)
-                Circle().fill(.white).frame(width: 34, height: 34)
-                    .overlay(Image(systemName: "arrow.left.and.right").font(.system(size: 13 * Theme.scale, weight: .bold)).foregroundStyle(.black))
-                    .shadow(color: .black.opacity(0.5), radius: 5, y: 1)
-                    .offset(x: w * split - 17, y: h / 2 - 17)
-            }
-            .overlay(DragCatcher(cursor: .resizeLeftRight) { at, _, _ in split = min(max(at / w, 0.02), 0.98) })
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.line))
-        .onAppear {
-            guard animateIn else { return }
-            split = 0.92
-            withAnimation(.easeInOut(duration: 1.8).delay(0.5)) { split = 0.42 }
-        }
-        .accessibilityElement()
-        .accessibilityLabel("\(leftLabel) and \(rightLabel) of the same place")
-        .accessibilityValue("\(Int(split * 100)) percent \(leftLabel.lowercased())")
-        .accessibilityAdjustableAction { direction in
-            split = min(max(split + (direction == .increment ? 0.2 : -0.2), 0.02), 0.98)
-        }
-    }
-
-    private func tag(_ text: String) -> some View {
-        Text(text).font(.system(size: 11.5 * Theme.scale, weight: .semibold)).foregroundStyle(.white)
-            .padding(.horizontal, 10).frame(height: 24)
-            .background(Capsule().fill(.black.opacity(0.68)))
-    }
-}
-
-/// The forest and the bare ground at Serpent Mound, from the same open lidar points.
-struct ForestReveal: View {
-    var animateIn = true
-    /// A fixed height, where the whole picture would push the page past the window: the pictures fill it and are cut at the sides.
-    var height: CGFloat? = nil
-
-    var body: some View {
-        if let top = Tour.image("serpent-canopy"), let ground = Tour.image("serpent-ground") {
-            let slider = RevealSlider(left: top, right: ground, leftLabel: "Treetops", rightLabel: "Bare ground", animateIn: animateIn)
-            if let height { slider.frame(height: height) } else { slider.aspectRatio(938.0 / 586.0, contentMode: .fit) }
-        }
     }
 }
 

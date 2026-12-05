@@ -91,21 +91,6 @@ extension AppState {
         !tutorialDone && (store.projects.count < 2 || tutorialProject != nil)
     }
 
-    /// Begin the tutorial, or carry on from where it was left.
-    func startTutorial() {
-        showWelcome = false
-        if tutorialDone { tutorialProject = nil; tutorialReached = 0; tutorialDone = false }
-        tutorialOn = true
-        if let path = tutorialProject, FileManager.default.fileExists(atPath: path + "/PROJECT.md") {
-            store.register(path: path)
-            if let project = store.projects.first(where: { $0.path == path }) { open(project) }
-        } else {
-            tutorialProject = nil
-            tutorialReached = 0
-            startProject(from: Tutorial.point)
-        }
-    }
-
     /// Move the tutorial on when the person has done what the step asked. Called whenever the project or the page changes.
     func advanceTutorial() {
         guard tutorialOn, let path = tutorialProject, store.current?.path == path else { return }
