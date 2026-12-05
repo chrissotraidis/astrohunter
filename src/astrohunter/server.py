@@ -213,7 +213,24 @@ def reveal_prediction(project: str, prediction_id: str, by: str) -> dict:
             for row in lightcurves.measure(_archive_file(p, o), o["flux_field"], [w["center"]], duration):
                 rows.append({"observation_id": oid, "sector": o.get("sector"), "reduction": o.get("reduction"), **row})
     case.record_results(p, prediction_id, rows, method="lightcurves.measure (the research replay's window check)")
-    return {"prediction": prediction_id, "revealed": done["revealed"], "results": rows}
+    # The points around each window, for the app to draw beside the measurements.
+    for w in saved["windows"]:
+        for oid in w["observation_ids"]:
+            o = known[oid]
+            drawn = {"observation_id": oid, "sector": o.get("sector"), "reduction": o.get("reduction"), "center": w["center"],
+                     "duration_hours": duration, "time_system": "BTJD",
+                     "points": lightcurves.points(_archive_file(p, o), o["flux_field"], w["center"])}
+            case._write(p.path("case", "windows", prediction_id, f"{oid}.json"), drawn)
+    states = case.save_window_states(p, prediction_id)
+    commit(p.root, f"Light curves around the windows of {prediction_id}")
+    return {"prediction": prediction_id, "revealed": done["revealed"], "results": rows, "windows": states}
+
+
+@tool
+def decide_target(project: str, decision: str, reason: str, by: str) -> dict:
+    """Record a person's decision on the target's find: artefact, known_object, other_star or closer_look (Worth a
+    closer look), with their reason. Only a person decides; the agent may suggest, never call this on its own."""
+    return case.decide(Project(project).check(), decision, reason, by)
 
 
 @tool

@@ -1,0 +1,338 @@
+import SwiftUI
+import Charts
+
+/// What a project's case record holds, read straight from its case/ folder, so the page works offline.
+struct SkyCase {
+    var target: JSON = [:]
+    var predictions: [JSON] = []
+    var reveals: [String: JSON] = [:]
+    var drawn: [String: [JSON]] = [:]
+    var decisions: [JSON] = []
+
+    static func exists(_ root: String) -> Bool { FileManager.default.fileExists(atPath: root + "/case/target.json") }
+
+    static func read(_ root: String) -> SkyCase? {
+        func json(_ path: String) -> Any? { FileManager.default.contents(atPath: path).flatMap { try? JSONSerialization.jsonObject(with: $0) } }
+        func files(_ folder: String) -> [String] {
+            ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).filter { $0.hasSuffix(".json") && !$0.hasPrefix(".") }.sorted()
+        }
+        guard let target = json(root + "/case/target.json") as? JSON else { return nil }
+        var found = SkyCase(target: target)
+        found.predictions = files(root + "/case/predictions").compactMap { json(root + "/case/predictions/" + $0) as? JSON }
+        for name in files(root + "/case/reveals") {
+            if let r = json(root + "/case/reveals/" + name) as? JSON, let pid = r["prediction"] as? String { found.reveals[pid] = r }
+        }
+        for p in found.predictions {
+            guard let pid = p["id"] as? String else { continue }
+            found.drawn[pid] = files(root + "/case/windows/" + pid).compactMap { json(root + "/case/windows/" + pid + "/" + $0) as? JSON }
+        }
+        found.decisions = json(root + "/case/decisions.json") as? [JSON] ?? []
+        return found
+    }
+}
+
+/// A star's project: its target, each saved prediction with the windows it names, what the reveal showed, the light
+/// curve around a window, and the person's decision.
+struct StarView: View {
+    @EnvironmentObject var app: AppState
+    @EnvironmentObject var store: ProjectStore
+    @State private var sky: SkyCase?
+    @State private var chosen: Double?
+    @State private var decision = ""
+    @State private var reason = ""
+    @State private var busy = false
+    @State private var problem = ""
+    private let tick = Timer.publish(every: 3, on: .main, in: .common).autoconnect()
+
+    private static let keys: [(id: String, words: String, key: String)] = [
+        ("artefact", "Artefact", "1"), ("known_object", "Known object", "2"), ("other_star", "Other star", "3"), ("closer_look", "Worth a closer look", "4"),
+    ]
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                if let sky {
+                    header(sky.target)
+                    if let prediction = sky.predictions.last {
+                        predictionSection(prediction, sky)
+                    } else {
+                        nothingYet
+                    }
+                }
+                if !problem.isEmpty {
+                    Label(problem, systemImage: "exclamationmark.triangle").font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.amber)
+                }
+            }
+            .padding(24).frame(maxWidth: 860, alignment: .leading).frame(maxWidth: .infinity)
+        }
+        .onAppear(perform: reload)
+        .onChange(of: store.current?.path) { reload() }
+        .onReceive(tick) { _ in reload() }
+    }
+
+    private func reload() {
+        guard let root = store.current?.path else { sky = nil; return }
+        sky = SkyCase.read(root)
+    }
+
+    // MARK: the target
+
+    private func header(_ t: JSON) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(t["name"] as? String ?? "Target").font(.system(size: 22 * Theme.scale, weight: .bold))
+            Text(position(t)).font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.dim).textSelection(.enabled)
+            let ids = (t["ids"] as? [String: String] ?? [:]).sorted { $0.key < $1.key }
+            if !ids.isEmpty {
+                HStack(spacing: 8) {
+                    ForEach(ids, id: \.key) { id in
+                        Badge(text: "\(id.key) \(id.value)", color: Theme.dim)
+                            .padding(.horizontal, 8).padding(.vertical, 4).background(Capsule().fill(Theme.ink.opacity(0.07)))
+                    }
+                }
+            }
+        }
+    }
+
+    private func position(_ t: JSON) -> String {
+        let ra = (t["ra_deg"] as? Double).map { String(format: "%.5f°", $0) } ?? "?"
+        let dec = (t["dec_deg"] as? Double).map { String(format: "%+.5f°", $0).replacingOccurrences(of: "-", with: "−") } ?? "?"
+        let epoch = (t["epoch"] as? Double).map { "J" + String(format: "%.0f", $0) } ?? ""
+        return "RA \(ra) · Dec \(dec) · \(t["frame"] as? String ?? "ICRS"), \(epoch)"
+    }
+
+    private var nothingYet: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("No prediction yet").font(.system(size: 16 * Theme.scale, weight: .semibold))
+            Text("Ask the agent to fetch later observations, held back, and save a prediction about them. Then reveal them here.")
+                .font(.system(size: 13.5 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(16).frame(maxWidth: .infinity, alignment: .leading).panel()
+    }
+
+    // MARK: the prediction and its windows
+
+    private func predictionSection(_ p: JSON, _ sky: SkyCase) -> some View {
+        let pid = p["id"] as? String ?? ""
+        let reveal = sky.reveals[pid]
+        return PageSection(title: "Prediction \(pid)", caption: basis(p)) {
+            VStack(alignment: .leading, spacing: 14) {
+                if let reveal {
+                    windowsRevealed(reveal)
+                    if let center = chosen ?? (reveal["windows"] as? [JSON])?.first?["center"] as? Double {
+                        chart(sky.drawn[pid] ?? [], center: center, duration: (p["basis"] as? JSON)?["duration_hours"] as? Double ?? 0)
+                    }
+                    Text("Two reductions of one sector are one observation of the sky. Only the sign is read: no false-alarm probability is estimated.")
+                        .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint).fixedSize(horizontal: false, vertical: true)
+                    decide(sky)
+                } else {
+                    windowsWaiting(p)
+                    HStack(spacing: 12) {
+                        Button { Task { await revealNow(pid) } } label: {
+                            Label(busy ? "Opening and measuring…" : "Reveal later data", systemImage: "eye")
+                        }
+                        .buttonStyle(PrimaryButton()).disabled(busy)
+                        Text("Opens the held-back observations and measures every window. The prediction cannot change after this.")
+                            .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+        }
+    }
+
+    private func basis(_ p: JSON) -> String {
+        let b = p["basis"] as? JSON ?? [:]
+        var words: [String] = []
+        if let dips = b["dips_btjd"] as? [Double], dips.count == 2, let cycles = b["cycles"] as? Int, let period = b["period_days"] as? Double {
+            words.append(String(format: "Two dips %.2f days apart, %d cycles: an orbit of %.5f days.", dips[1] - dips[0], cycles, period))
+        }
+        let when = Self.day(p["saved"] as? String)
+        words.append("Saved by \(p["saved_by"] as? String ?? "someone") on \(when), before its observations were opened.")
+        return words.joined(separator: " ")
+    }
+
+    /// A saved time (UTC, ISO 8601) as a date on this Mac's calendar, such as "4 Dec 2026".
+    private static func day(_ iso: String?) -> String {
+        guard let iso, let date = ISO8601DateFormatter().date(from: iso) else { return "" }
+        return date.formatted(.dateTime.day().month(.abbreviated).year())
+    }
+
+    private func windowsWaiting(_ p: JSON) -> some View {
+        // Each reduction of a sector has its own window; the person sees one row per predicted dip.
+        let windows = p["windows"] as? [JSON] ?? []
+        var seen = Set<Double>()
+        let dips = windows.filter { seen.insert(($0["center"] as? Double) ?? 0).inserted }
+        return VStack(spacing: 0) {
+            ForEach(Array(dips.enumerated()), id: \.offset) { i, w in
+                if i > 0 { Hairline() }
+                HStack(spacing: 10) {
+                    Text(windowTitle(w)).font(.system(size: 13.5 * Theme.scale, weight: .medium))
+                    Text(reductions(windows, center: w["center"] as? Double ?? 0)).font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint)
+                    Spacer()
+                    Label("Not opened yet", systemImage: "lock").font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.dim)
+                }
+                .padding(.horizontal, 14).padding(.vertical, 12)
+            }
+        }
+        .panel()
+    }
+
+    private func windowTitle(_ w: JSON) -> String {
+        let ids = (w["observation_ids"] as? [String]) ?? []
+        let sector = ids.first.flatMap { $0.split(separator: "-").dropFirst().first }.map { "Sector \(Int($0.dropFirst()) ?? 0)" } ?? "Window"
+        return sector + String(format: " · BTJD %.3f", w["center"] as? Double ?? 0)
+    }
+
+    private func reductions(_ windows: [JSON], center: Double) -> String {
+        let names = windows.filter { abs(($0["center"] as? Double ?? 0) - center) < 1e-6 }
+            .flatMap { ($0["observation_ids"] as? [String]) ?? [] }.compactMap { $0.split(separator: "-").last.map(String.init) }
+        return names.sorted { $0 == "SPOC" ? true : $1 == "SPOC" ? false : $0 < $1 }.joined(separator: " and ")
+    }
+
+    private func windowsRevealed(_ reveal: JSON) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array((reveal["windows"] as? [JSON] ?? []).enumerated()), id: \.offset) { i, w in
+                if i > 0 { Hairline() }
+                let center = w["center"] as? Double ?? 0
+                Button { chosen = center } label: {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 10) {
+                            Text("Sector \(w["sector"] as? String ?? "?")").font(.system(size: 13.5 * Theme.scale, weight: .semibold))
+                            Text(String(format: "BTJD %.3f", center)).font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint)
+                            Spacer()
+                            state(w["state"] as? String ?? "", w["words"] as? String ?? "")
+                        }
+                        ForEach(rows(reveal, center: center), id: \.self) { line in
+                            Text(line).font(.system(size: 12.5 * Theme.scale).monospacedDigit()).foregroundStyle(Theme.dim)
+                        }
+                    }
+                    .padding(.horizontal, 14).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                }
+                .buttonStyle(RowButton(selected: (chosen ?? (reveal["windows"] as? [JSON])?.first?["center"] as? Double) == center))
+                .accessibilityLabel("Sector \(w["sector"] as? String ?? ""), \(w["words"] as? String ?? "")")
+            }
+        }
+        .panel()
+    }
+
+    /// One line per reduction: the light lost at the centre and an hour either side, or that there was too little data.
+    private func rows(_ reveal: JSON, center: Double) -> [String] {
+        let results = (reveal["results"] as? [JSON] ?? []).filter { abs(($0["center"] as? Double ?? 0) - center) < 1e-6 }
+        var byReduction: [String: [Int: Double?]] = [:]
+        for r in results {
+            let reduction = r["reduction"] as? String ?? "?"
+            byReduction[reduction, default: [:]][r["offset_hours"] as? Int ?? 0] = r["depth_ppt"] as? Double
+        }
+        return byReduction.keys.sorted { $0 == "SPOC" ? true : $1 == "SPOC" ? false : $0 < $1 }.map { reduction in
+            let at = byReduction[reduction] ?? [:]
+            func ppt(_ h: Int) -> String { (at[h] ?? nil).map { String(format: "%+.2f", $0).replacingOccurrences(of: "-", with: "−") } ?? "—" }
+            if (at[0] ?? nil) == nil { return "\(reduction.padding(toLength: 5, withPad: " ", startingAt: 0)) too little data in the window" }
+            return "\(reduction.padding(toLength: 5, withPad: " ", startingAt: 0)) \(ppt(0)) ppt at the centre, \(ppt(-1)) and \(ppt(1)) an hour either side"
+        }
+    }
+
+    private func state(_ id: String, _ words: String) -> some View {
+        let icon = ["both_dim": "arrow.down.circle.fill", "dims": "arrow.down.circle", "disagree": "arrow.up.arrow.down.circle",
+                    "no_dip": "minus.circle", "too_little_data": "circle.dashed"][id] ?? "questionmark.circle"
+        let color = ["both_dim": Theme.green, "dims": Theme.green, "disagree": Theme.amber, "no_dip": Theme.dim, "too_little_data": Theme.faint][id] ?? Theme.dim
+        return Label(words, systemImage: icon).font(.system(size: 12.5 * Theme.scale, weight: .semibold)).foregroundStyle(color)
+    }
+
+    // MARK: the light curve around a window
+
+    private struct Point: Identifiable {
+        let id: Int
+        let hours: Double, ppt: Double, reduction: String
+    }
+
+    private func chart(_ drawn: [JSON], center: Double, duration: Double) -> some View {
+        let here = drawn.filter { abs(($0["center"] as? Double ?? 0) - center) < 1e-6 }
+        var points: [Point] = []
+        for series in here {
+            let reduction = series["reduction"] as? String ?? "?"
+            for p in (series["points"] as? [[Double]]) ?? [] where p.count == 2 {
+                points.append(Point(id: points.count, hours: p[0], ppt: p[1], reduction: reduction))
+            }
+        }
+        let sector = here.first?["sector"] as? String ?? "?"
+        return VStack(alignment: .leading, spacing: 8) {
+            if points.isEmpty {
+                Text("No observations in this window to draw.").font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.dim)
+                    .frame(maxWidth: .infinity, minHeight: 120)
+            } else {
+                Chart {
+                    RectangleMark(xStart: .value("Start", -duration / 2), xEnd: .value("End", duration / 2))
+                        .foregroundStyle(Theme.amber.opacity(0.14))
+                    RuleMark(y: .value("No change", 0)).foregroundStyle(Theme.line)
+                    ForEach(points) { p in
+                        PointMark(x: .value("Hours from the predicted centre", p.hours), y: .value("Brightness change (ppt)", p.ppt))
+                            .symbolSize(10)
+                            .foregroundStyle(by: .value("Reduction", p.reduction))
+                    }
+                }
+                .chartForegroundStyleScale(["SPOC": Theme.accent, "QLP": Theme.primary])
+                .chartXScale(domain: -15...15)
+                .chartXAxisLabel("Hours from the predicted centre")
+                .chartYAxisLabel("Brightness change (ppt)")
+                .frame(height: 260)
+            }
+            Text(String(format: "TESS sector %@, each reduction against its own median. Times in BTJD (TDB). Shaded: the predicted %.2f-hour window.", sector, duration))
+                .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(14).panel()
+    }
+
+    // MARK: deciding
+
+    private func decide(_ sky: SkyCase) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Decide").font(.system(size: 16 * Theme.scale, weight: .semibold))
+            if let latest = sky.decisions.last {
+                Text("\(latest["words"] as? String ?? ""), by \(latest["by"] as? String ?? "") on \(Self.day(latest["decided"] as? String)): \(latest["reason"] as? String ?? "")")
+                    .font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(spacing: 8) {
+                ForEach(Self.keys, id: \.id) { k in
+                    Button { decision = k.id } label: {
+                        Text(k.words).font(.system(size: 13 * Theme.scale, weight: .medium))
+                            .padding(.horizontal, 12).frame(height: 30)
+                            .background(Capsule().fill(decision == k.id ? Theme.accent.opacity(0.22) : Theme.ink.opacity(0.07)))
+                            .overlay(Capsule().strokeBorder(decision == k.id ? Theme.accent : Theme.line))
+                    }
+                    .buttonStyle(.plain)
+                    .keyboardShortcut(KeyEquivalent(Character(k.key)), modifiers: [])
+                    .help("\(k.words) (\(k.key))")
+                    .accessibilityAddTraits(decision == k.id ? .isSelected : [])
+                }
+            }
+            TextField("Your reason", text: $reason, axis: .vertical).textFieldStyle(.roundedBorder).lineLimit(1...3)
+            Button { Task { await decideNow() } } label: { Text(busy ? "Saving…" : "Save decision") }
+                .buttonStyle(PrimaryButton())
+                .disabled(busy || decision.isEmpty || reason.trimmingCharacters(in: .whitespaces).isEmpty)
+                .help(decision.isEmpty ? "Choose a decision first" : reason.isEmpty ? "Give a reason" : "Saved with your name, \(app.userName)")
+        }
+        .padding(16).panel()
+    }
+
+    // MARK: actions, through the tools
+
+    private func revealNow(_ pid: String) async {
+        guard let root = store.current?.path else { return }
+        busy = true; problem = ""
+        defer { busy = false }
+        do {
+            _ = try await app.engine.callTool("reveal_prediction", ["project": root, "prediction_id": pid, "by": app.userName])
+        } catch { problem = "The reveal did not finish: \(error.localizedDescription)" }
+        reload()
+    }
+
+    private func decideNow() async {
+        guard let root = store.current?.path else { return }
+        busy = true; problem = ""
+        defer { busy = false }
+        do {
+            _ = try await app.engine.callTool("decide_target", ["project": root, "decision": decision, "reason": reason, "by": app.userName])
+            decision = ""; reason = ""
+        } catch { problem = "The decision was not saved: \(error.localizedDescription)" }
+        reload()
+    }
+}

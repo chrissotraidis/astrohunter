@@ -78,6 +78,23 @@ def replay_matches_reference(p: Project) -> None:
     recorded = case.load(p)["reveals"][0]["results"]
     assert len(recorded) == 15 and all(r["method"].startswith("lightcurves.measure") for r in recorded)
 
+    states = {w["sector"]: w["words"] for w in out["windows"]}
+    assert states == {"88": "Reductions disagree", "89": "Both reductions dim", "99": "Too little data"}
+    drawn = json.loads(p.path("case", "windows", saved["id"], "TESS-S0089-QLP.json").read_text())
+    assert drawn["points"] and all(abs(h) <= 0.6 * 24 for h, _ in drawn["points"])
+
+
+def test_a_decision_needs_a_known_key_a_reason_and_a_name(tmp_path):
+    p = Project.create(tmp_path / "d", "d", "q", [])
+    with pytest.raises(ValueError, match="one of"):
+        server.decide_target(str(p.root), "planet", "dips", "Test Reviewer")
+    with pytest.raises(ValueError, match="reason"):
+        server.decide_target(str(p.root), "closer_look", " ", "Test Reviewer")
+    server.decide_target(str(p.root), "other_star", "Looks like a blend", "Test Reviewer")
+    latest = server.decide_target(str(p.root), "closer_look", "Sector 89 dims in both reductions", "Test Reviewer")
+    assert [d["words"] for d in case.decisions(Project(p.root))] == ["Other star", "Worth a closer look"]
+    assert latest["by"] == "Test Reviewer"
+
 
 @pytest.mark.skipif(not all((CACHE / p["file"]).exists() for p in json.loads(FIXTURE.read_text())["products"]),
                     reason="the five TESS files are not in .cache/tess (run the live test or research/BUILD.md once)")

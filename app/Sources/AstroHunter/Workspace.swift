@@ -17,7 +17,8 @@ struct WorkspaceView: View {
             .padding(.horizontal, 12).frame(height: 46)
             Hairline()
             switch app.tab {
-            case .map: MapView()
+            case .map:
+                if let root = store.current?.path, SkyCase.exists(root) { StarView() } else { MapView() }
             case .records: RecordsView()
             case .notes: NotesView()
             case .sources: SourcesView()
@@ -30,7 +31,7 @@ struct WorkspaceView: View {
 }
 
 extension WorkspaceView {
-    private static let icons: [WorkTab: String] = [.map: "map", .records: "list.bullet.rectangle", .notes: "doc.text",
+    private static let icons: [WorkTab: String] = [.map: "sparkles", .records: "list.bullet.rectangle", .notes: "doc.text",
                                                      .sources: "books.vertical", .data: "externaldrive"]
 
     private func count(_ tab: WorkTab) -> Int? {

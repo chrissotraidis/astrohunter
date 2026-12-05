@@ -209,7 +209,24 @@ G3 landed on `main` as one commit without its own branch and pull request, again
 |---|---|---|
 | The tools reproduce all 15 rows of research/window_check.csv | Passed | `tests/test_lightcurves.py`: save_transit_prediction for 24 cycles gives five windows, one per file; reveal_prediction returns 15 rows equal to the reference to three decimals, sector 99's three as "too little data". Run on the cached files offline, and from MAST with checksums in `pytest -m live` |
 | A reveal before a saved prediction is refused | Passed | reveal_prediction on a project with no prediction: "No prediction P-001" |
-| Orbits and windows | Passed | TIC 1504460's dips allow 37 orbits of 20 days or more, among them 24 cycles at 30.53010 days. A file that does not reach a predicted dip gets no window |
+| Orbits and windows | Passed | TIC 1504460's dips allow 36 orbits of 20 days or more, among them 24 cycles at 30.53010 days. A file that does not reach a predicted dip gets no window |
 | Tests | Passed | `uv run pytest -q`: 95 passed |
 
 Not checked here: the screen that shows these rows (G5).
+
+### 2026-12-04 · G5, a star's project and Decide
+
+A project with a case record now opens on a **Sky** tab (`app/Sources/AstroHunter/Star.swift`), read straight from the project's `case/` folder so it works offline: the target with its position and catalogue numbers; the latest prediction with its basis and who saved it; one row per predicted window, with each reduction beneath it; the light curve around the chosen window in Swift Charts, with the predicted window shaded; and Decide, with the four keys (D3, on the keys 1 to 4), a reason and Save decision. Before the reveal, the windows say "Not opened yet" and **Reveal later data** is the page's one main button. The reveal and the decision go through the tools (`reveal_prediction`, `decide_target`), as Dighouse's screens do. `reveal_prediction` now also saves the points around each window and what each window showed; `decide_target` keeps every decision with its reason, name and time.
+
+| Check | Result | What was seen |
+|---|---|---|
+| The TIC 1504460 project, made by the tools as the agent would | Passed | In `~/AstroHunter/tic-1504460`: set_target, list_observations, five later light curves fetched held back (each with its recorded SHA-256), and prediction P-001 for 24 cycles. The app listed the project by itself and opened it on Sky. [Before the reveal](build/g5-before-reveal.png) |
+| Reveal later data, in the running app | Passed | Pressing it opened the five files through the real engine and showed sector 88 as "Reductions disagree" (SPOC +0.72, QLP −0.38 ppt), 89 as "Both reductions dim" (+1.98, +3.00) and 99 as "Too little data", each with a word and an icon, and the light curve of sector 88 with the 3.78-hour window shaded. [After the reveal](build/g5-after-reveal.png) |
+| A decision with a reason survives a restart and shows in the record | Passed | Worth a closer look, with a reason, saved under Chris Sotraidis. After quitting and reopening the app, Sky shows it, `case/decisions.json` holds it, and the project history lists "Decision: Worth a closer look, by Chris Sotraidis". [After the restart](build/g5-after-restart.png) |
+| Tests | Passed | `uv run pytest -q`: 96 passed, including the three window states and the decision rules. `swift test`: 32 passed. The spacing check caught a padding of 3 on the new page, now 4 |
+
+Parity with Dighouse: Dighouse here has no lidar project to open, so the comparison was with its published screenshots of Decide and a record (`docs/images/decide.png` and `record.png` in Dighouse). AstroHunter's Sky page uses the same panels, rows, badges, buttons and type sizes. It is not yet Dighouse's Decide page: there is one find per target, no close views on keys 1 to 9, no For and Against lists, no Agree in bulk and no Undo. Those wait on G7, where the checks give a find its reasons for and against.
+
+Not checked: the pixels beside the light curve (cut-outs come with the checks in G7), and Sky at 1280 × 800.
+
+Found on the way: the first attempt to make the project ran twice, because a command kept running after its shell returned, and made two identical predictions. That project was moved aside to `/tmp` and made again once. The project's own overview page still describes a lidar search; it is rewritten with Home and New project (G9, G10).

@@ -192,7 +192,83 @@ def record_results(p: Project, pid: str, results: list[dict], method: str) -> di
 def load(p: Project) -> dict:
     """The whole case, with every prediction checked against its seal."""
     return {"target": _read(_path(p, "target.json")), "observations": observations(p),
-            "predictions": predictions(p), "reveals": reveals(p)}
+            "predictions": predictions(p), "reveals": reveals(p), "decisions": decisions(p)}
+
+
+WINDOW_STATES = {
+    "both_dim": "Both reductions dim",
+    "disagree": "Reductions disagree",
+    "no_dip": "No dip",
+    "dims": "Dims",
+    "too_little_data": "Too little data",
+}
+
+
+def window_states(results: list[dict]) -> list[dict]:
+    """What each predicted window showed, from the measurements at its centre. Two reductions of one sector are one
+    observation of the sky, so they are compared, never counted twice. Only the sign is read: no false-alarm
+    probability is estimated."""
+    groups: dict[tuple, list[dict]] = {}
+    for r in results:
+        if r.get("offset_hours") == 0:
+            groups.setdefault((r.get("sector"), r["center"]), []).append(r)
+    out = []
+    for (sector, center), rows in sorted(groups.items(), key=lambda kv: kv[0][1]):
+        depths = [r["depth_ppt"] for r in rows if r.get("depth_ppt") is not None]
+        if not depths:
+            state = "too_little_data"
+        elif len(depths) == 1:
+            state = "dims" if depths[0] > 0 else "no_dip"
+        elif all(x > 0 for x in depths):
+            state = "both_dim"
+        elif all(x <= 0 for x in depths):
+            state = "no_dip"
+        else:
+            state = "disagree"
+        out.append({"sector": sector, "center": center, "state": state, "words": WINDOW_STATES[state],
+                    "reductions": {r.get("reduction"): r.get("depth_ppt") for r in rows}})
+    return out
+
+
+def save_window_states(p: Project, pid: str) -> list[dict]:
+    """Keep what each window of a revealed prediction showed in its reveal record, for the app to show."""
+    f = _path(p, "reveals", f"{pid}.json")
+    done = _read(f)
+    if done is None:
+        raise ValueError(f"{pid} has not been revealed.")
+    done["windows"] = window_states(done["results"])
+    _write(f, done)
+    return done["windows"]
+
+
+DECISIONS = {
+    "artefact": "Artefact",
+    "known_object": "Known object",
+    "other_star": "Other star",
+    "closer_look": "Worth a closer look",
+}
+
+
+def decisions(p: Project) -> list[dict]:
+    return _read(_path(p, "decisions.json"), [])
+
+
+def decide(p: Project, decision: str, reason: str, by: str) -> dict:
+    """A person's decision on what the target's find is, with their name and reason. The latest one stands; earlier
+    ones stay in the record."""
+    if decision not in DECISIONS:
+        raise ValueError(f"decision must be one of {', '.join(DECISIONS)}.")
+    if not reason.strip():
+        raise ValueError("A decision needs a reason.")
+    if not by.strip():
+        raise ValueError("A decision needs the name of the person making it.")
+    entry = {"decision": decision, "words": DECISIONS[decision], "reason": reason.strip(), "by": by.strip(), "decided": _now()}
+    with p.locked("case-decisions"):
+        listed = decisions(p)
+        listed.append(entry)
+        _write(_path(p, "decisions.json"), listed)
+    commit(p.root, f"Decision: {entry['words']}, by {entry['by']}")
+    return entry
 
 
 def target(p: Project) -> dict | None:
