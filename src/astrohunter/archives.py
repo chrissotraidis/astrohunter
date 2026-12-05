@@ -55,6 +55,39 @@ def _mast(client: httpx.Client, request: dict) -> list[dict]:
 SEXAGESIMAL = re.compile(r"^\s*(\d{1,2})[h: ]\s*(\d{1,2})[m: ]\s*([\d.]+)s?\s+([+-]?)(\d{1,2})[d°: ]\s*(\d{1,2})['m: ]\s*([\d.]+)\"?s?\s*$")
 DECIMAL = re.compile(r"^\s*([\d.]+)\s*[, ]\s*([+-]?[\d.]+)\s*$")
 TIC = re.compile(r"^\s*TIC\s*(\d+)\s*$", re.IGNORECASE)
+# A short designation as papers write it, such as "WISE 0855-0714": a survey name, then RA as hhmm and Dec as ±ddmm.
+SHORT = re.compile(r"^\s*([A-Za-z0-9]+)\s+J?(\d{4})\s*([+\-−])\s*(\d{4})\s*$")
+SIMBAD_TAP = ["https://simbad.cds.unistra.fr/simbad/sim-tap/sync", "https://simbad.cfa.harvard.edu/simbad/sim-tap/sync"]
+
+
+def _short_designation(client: httpx.Client, query: str) -> dict | None:
+    """Find a short designation through SIMBAD's identifiers: "WISE 0855-0714" matches "WISE J085510.83-071442.5"."""
+    m = SHORT.match(query)
+    if not m:
+        return None
+    survey, ra, sign, dec = m.groups()
+    sign = "-" if sign in "-−" else "+"
+    pattern = f"{survey.upper()}% J{ra}%{sign}{dec}%"
+    q = (f"SELECT TOP 5 b.main_id, b.ra, b.dec, b.otype, i.id FROM ident AS i JOIN basic AS b ON i.oidref = b.oid "
+         f"WHERE i.id LIKE '{pattern}'")
+    for url in SIMBAD_TAP:
+        try:
+            r = client.get(url, params={"REQUEST": "doQuery", "LANG": "ADQL", "FORMAT": "json", "QUERY": q})
+        except httpx.HTTPError:
+            continue
+        if r.status_code != 200:
+            continue
+        names = [c["name"] for c in r.json()["metadata"]]
+        rows = [dict(zip(names, row)) for row in r.json().get("data", [])]
+        objects = {row["main_id"]: row for row in rows}
+        if not objects:
+            return _answer("empty", f"No catalogue Sesame or SIMBAD reads knows a target called {query.strip()!r}.")
+        row = next(iter(objects.values()))
+        note = "" if len(objects) == 1 else f" {len(objects)} objects match; the first is used: {', '.join(objects)}."
+        return _answer("found", f"From SIMBAD's identifiers ({row['id']}).{note}", target={
+            "name": " ".join(row["main_id"].split()), "ra_deg": float(row["ra"]), "dec_deg": float(row["dec"]), "frame": "ICRS",
+            "epoch": 2000.0, "ids": {}, "kind": row.get("otype") or "", "source": f"SIMBAD identifier {row['id']}"})
+    return _failed("SIMBAD", RuntimeError("no mirror answered"))
 
 
 def parse_position(text: str) -> tuple[float, float] | None:
@@ -109,6 +142,10 @@ def find_target(query: str) -> dict:
             return _failed("CDS Sesame", exc)
     resolver = next((res for res in root.iter("Resolver") if res.find("jradeg") is not None), None)
     if resolver is None:
+        with _client() as client:
+            short = _short_designation(client, query)
+        if short:
+            return short
         return _answer("empty", f"No catalogue Sesame reads knows a target called {query.strip()!r}.")
     target = {"name": (resolver.findtext("oname") or query).strip(), "ra_deg": float(resolver.findtext("jradeg")),
               "dec_deg": float(resolver.findtext("jdedeg")), "frame": "ICRS", "epoch": 2000.0, "ids": {},

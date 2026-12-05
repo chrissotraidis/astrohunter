@@ -118,7 +118,7 @@ struct MainView: View {
         Group {
             switch app.route {
             case .home: HomeView()
-            case .newProject: NewProjectView(point: app.draftProject).id(app.draftProject.id)
+            case .newProject: NewSkyProjectView(point: app.draftProject).id(app.draftProject.id)
             case .toolbox: ToolboxView()
             case .settings:
                 SettingsPage()
@@ -243,6 +243,11 @@ struct TopBar: View {
                 }
                     .buttonStyle(.plain).font(.system(size: 12.5 * Theme.scale, weight: .medium)).foregroundStyle(Theme.accent)
                     .help("Stop the download and the agent. Nothing half-downloaded is added to the project.")
+            } else if let root = store.current?.path, let sky = SkyCase.read(root) {
+                // A star's project counts its predictions and decision instead of tiles and finds.
+                piece(sky.predictions.isEmpty ? "No prediction yet"
+                      : "\(sky.reveals.count) of \(sky.predictions.count) prediction\(sky.predictions.count == 1 ? "" : "s") revealed")
+                piece(sky.decisions.isEmpty ? "Not decided" : "Decided")
             } else if s.tiles == 0 {
                 piece(store.terrains.isEmpty ? (store.screenedBefore.map { "Shared with you, \($0) tile\($0 == 1 ? "" : "s") looked at before" } ?? "No ground yet")
                       : "Ground ready, not cut into tiles")
@@ -251,7 +256,10 @@ struct TopBar: View {
                 if s.unreadable > 0, width > 900 { piece("\(s.unreadable) unreadable") }
                 if s.controls > 0, width > 900 { piece("\(s.controlsFound) of \(s.controls) known sites found again") }
             }
-            piece("\(s.candidates) find\(s.candidates == 1 ? "" : "s")")
+            let isStarProject = store.current.map { SkyCase.exists($0.path) } ?? false
+            if !isStarProject {
+                piece("\(s.candidates) find\(s.candidates == 1 ? "" : "s")")
+            }
             if let next = app.nextStep, store.download == nil {
                 Button { app.run(next) } label: {
                     HStack(spacing: 6) {
