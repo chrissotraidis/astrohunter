@@ -386,6 +386,10 @@ The known mover's review in Test it blind showed a sentence where a picture belo
 
 Seen in the test copy: a second run of all twelve cases gave the same score as the baseline (found 8 of 8, missed 0 of 8, false promotions 1 of 3, abstentions 2 of 12), and the five cases put to a person came in a different order from the first run. The baseline was not replaced. Reviews again by Codex as test operator, 1.3 minutes.
 
+### 2026-12-05 · A Claude second opinion through OpenCodex
+
+OpenCodex on this Mac offers Claude models (anthropic/claude-sonnet-5-5, opus, haiku and fable). Asked through it with the same evidence packet, on a copy of TIC 1504460's five-prediction case, Claude Sonnet 5.5 agreed: "Shallow ~2-3 ppt dips in S62 and S89 at the 732.7-day spacing; shorter periods ruled out", and noted that the pixels put most of sector 89's light loss 12″ from the target, so a neighbour may be the star that dimmed. It cited five observation IDs. This is a second opinion from a different maker than the agent, which the Claude Code path was meant to give; Claude Code itself is still not signed in. The app's second-opinion model is still primary / 6 Luna, chosen in Settings; a Claude model from the router can be chosen there.
+
 ## Where the session stopped (2026-12-05, after G13)
 
 G0 to G13 are done and logged. What is left, from PARITY.md and the logs above:
