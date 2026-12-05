@@ -1,0 +1,42 @@
+# VISUAL_LOOP: a sky you can touch
+
+The build loop (BUILD_LOOP.md) made AstroHunter correct. This loop makes it visual and interactive: the data is something a person drags, folds, blinks and marks, and every screen earns a second look. It follows the audit of 5 December 2026: the light curve is static, the pixels are only words, the sky map is a drawing, a search looks at one star at a time, and the most engaging control (the orbit slider) lives only in the Toolbox.
+
+Each goal is done only when its check passes in the running app (the test copy, `app/scripts/test-copy.sh`), with screenshots saved in `docs/loops/visual/` and looked at, a QA pass on that screen (every control pressed, Night, Dusk and Graphite, the largest text size, VoiceOver labels read from the accessibility tree), and the result logged below with the date and what was seen. One `codex/<goal>` branch and squash-merged pull request per goal. Rules from AGENTS.md hold: code makes the measurements, nothing is called new, a test copy signs as "Codex (test operator)".
+
+Keep it cheap to check: read the accessibility tree first, take a screenshot only of the screen being judged, and run the scorecard and live archives only where a goal needs them.
+
+## Design rules for this loop
+
+- The data is the interface. Each star's page leads with a picture of its own data that responds to the hand.
+- One gesture, one answer: drag, scroll, press, and the picture changes at once (under 100 ms for drawing, with work off the main thread).
+- Every chart says what it shows in words for VoiceOver, and meaning never rests on colour alone.
+- Night, Dusk and Graphite, five text sizes, 1280 × 800 and 1440 × 900, as in DESIGN.md.
+- Measurements come from the tools. A picture never computes a number the record keeps.
+
+## Goals
+
+| Goal | What | Check |
+|---|---|---|
+| V1 | **Interactive light curve.** On the Sky page: zoom and pan with the trackpad and a range bar, binning (none, 10 min, 30 min, 1 h), fold on any period with a slider seeded from the saved orbits, the predicted windows shaded, and a person's own mark on a dip saved to the case as their note. | TIC 1504460: folding on 30.53 d lines sectors 62 and 89 up at phase 0; binning 30 min shows the sector 89 dip by eye; a mark survives a restart and shows in the record. Screenshots of each state. |
+| V2 | **Pixels you can see.** The target pixel file around each revealed window as an 11 × 11 grid coloured by light lost, the target marked, the brightest-loss pixel ringed, Gaia neighbours within one TESS pixel drawn as dots. | TIC 1504460 sector 89 shows the loss 0.6 pixel from the target, matching the check's words; a neighbour list comes from Gaia. |
+| V3 | **Blink like WiseView.** Flip seasons by key and by timer, contrast and zoom, difference image, a person marks where the point is and sees their mark beside the track's. | WISE 0855: flipping with the arrow keys, the person's mark within 2 pixels of the found point is said to agree. |
+| V4 | **A real sky.** New project's map zooms and pans over HiPS imagery (DSS2 colour from CDS), overlays project targets and known planets, and a click names the nearest catalogue star. | Zoom from the whole sky to TIC 1504460's field in the app; a click on a star there finds it. |
+| V5 | **Many stars at once.** A batch screen: suggest_two_dip_targets or a typed list runs list, fetch and window measure across up to 24 stars, shown as a grid of small light curves, best leads first, each opening its project. | A batch of 8 stars from the bundled list finishes and shows 8 cards ranked, with no model used for the screening. |
+| V6 | **More tools.** Box least squares periodogram, the TESS data validation reports, ExoFOP notes, Gaia neighbours, ZTF light curves, and Kepler and K2 light curves in list_observations; and a significance threshold in the screen (windows within the noise say so). | Each tool answers live on a known target; the scorecard is run again and its counts are logged beside the baseline. |
+| V7 | **Practice and share.** Practice stars with injected dips that say what they were after you answer, a personal scorecard over time, and a share card (light curve, pixels, checks) saved as a PNG. | Five practice stars answered and scored in the app; a share card for TIC 1504460 written and opened. |
+| V8 | **Polish and the visual pass.** Astronomy icons in place of Dighouse's glyphs on Home and the overview, a case timeline on the overview, text contrast raised where under 4.5:1, charts readable aloud, keyboard use of every slider and map; then screenshots of every screen in all three looks. | Every screen captured at 1440 × 900 in Night, Dusk and Graphite and checked; no Dighouse glyph left on an AstroHunter screen; VoiceOver labels present on every chart and control in the accessibility tree. |
+
+## The loop (every turn)
+
+1. Read this file and its log. Pick the lowest goal not done.
+2. Work on a `codex/<goal>` branch. Build the app and the test copy.
+3. Open the screen in the running test copy. Do the check. Save the screenshots in `docs/loops/visual/` and look at them.
+4. QA: press every new control, switch the three looks, try the largest text, read the accessibility tree. Fix what is worse than the rest of the app.
+5. Run `uv run pytest -q`, `swift build` and `swift test`, and the people-only check.
+6. Log the date, what was seen and what was not checked. Update README and PARITY.md where they changed.
+7. Open the pull request, squash-merge it, and go on.
+
+Stop when V1 to V8 are checked, or for a decision this file leaves open.
+
+## Log
