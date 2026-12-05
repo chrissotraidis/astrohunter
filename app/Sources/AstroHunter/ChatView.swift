@@ -119,13 +119,13 @@ private struct RecoveryBar: View {
             return ("The usage limit was reached", "Wait until it resets (/status says when), or choose a model that runs through another provider.")
         }
         if has("mcp startup", "mcp server") {
-            return ("The archaeology tools did not start", "Restart AstroHunter. If it happens again, open Settings, where the tools show what went wrong.")
+            return ("The astronomy tools did not start", "Restart AstroHunter. If it happens again, open Settings, where the tools show what went wrong.")
         }
         if has("rate limit", "429", "too many requests") {
             return ("The provider limited this request", raw)
         }
         if has("model") && has("not found", "not supported", "does not exist", "unsupported", "unknown model", "no access", "not available") {
-            return ("This model could not run the request", "Choose another model. Looking at tiles needs a model that reads images.")
+            return ("This model could not run the request", "Choose another model. Light curves and blinks need a model that reads images.")
         }
         if has("network", "connection", "timed out", "timeout", "offline", "disconnected", "unreachable", "dns") {
             return ("The connection dropped", "Check that this Mac is online, then try again.")

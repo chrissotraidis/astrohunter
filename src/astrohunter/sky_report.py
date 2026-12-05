@@ -103,3 +103,75 @@ def compose(p: Project, advice: str) -> tuple[str, list[dict]]:
     t = case.target(p) or {}
     waiting = [] if case.decisions(p) else [{"id": t.get("name", p.root.name)}]
     return text, waiting
+
+def research_record(p: Project) -> str:
+    """RESEARCH.md for a star's project: what it asks, where the case stands and how to carry it on, then the case record
+    itself, so anyone opening the folder can check it without the app."""
+    from . import system
+    t = case.target(p) or {}
+    info = p.load("project", {}) or {}
+    name = info.get("name") or t.get("name") or p.root.name
+    observations, predictions = case.observations(p), case.predictions(p)
+    reveals = {r["prediction"]: r for r in case.reveals(p)}
+    checks, opinions, decisions = case.checks(p), case.opinions(p), case.decisions(p)
+    held = sum(bool(o.get("held_back")) for o in observations)
+    surveys = sorted({o.get("instrument", "") for o in observations if o.get("instrument")})
+    status = {k: sum(c["status"] == k for c in checks) for k in ("matched", "no_match", "could_not_check")}
+    before = case.blockers(p, "closer_look")
+
+    if not predictions:
+        next_step = "fetch the later observations, held back, and save a prediction about them before opening them."
+    elif len(reveals) < len(predictions):
+        waiting = [s["id"] for s in predictions if s["id"] not in reveals]
+        next_step = f"reveal {', '.join(waiting)} on the Sky page. A prediction cannot change once its data is opened."
+    elif not decisions:
+        next_step = ("decide on the Sky page: Artefact, Known object, Other star or Worth a closer look. "
+                     + ("Before Worth a closer look: " + "; ".join(before) + "." if before else "Nothing stands before Worth a closer look."))
+    else:
+        next_step = "nothing waits. A later TESS sector or NEOWISE season can test the predictions again."
+
+    short = [f"This project asks: {info.get('question') or 'no question was written down'}",
+             f"{_s(len(observations), 'observation')} from {', '.join(surveys) or 'no survey yet'}, {held} of them held back until a reveal; "
+             f"{_s(len(predictions), 'prediction')} saved, {len(reveals)} revealed; {_s(len(checks), 'check')} "
+             f"({status['matched']} matched, {status['no_match']} no match, {status['could_not_check']} could not be done); "
+             f"{_s(len(opinions), 'second opinion')}.",
+             f"Decided {decisions[-1]['words']} by {decisions[-1]['by']}." if decisions else "Not decided yet."]
+    ra, dec = t.get("ra_deg"), t.get("dec_deg")
+    L = [f"# Research record: {name}", "",
+         "**In short.** " + " ".join(short), "",
+         f"**How to continue.** Open this folder in AstroHunter (File, then Open Project Folder). Next: {next_step}", "",
+         f"Updated {dt.datetime.now():%Y-%m-%d %H:%M}.", "",
+         "## The target", "",
+         f"{t.get('name', name)}, RA {ra:.5f}°, Dec {dec:+.5f}° ({t.get('frame', 'ICRS')}, J{t.get('epoch', 2000):.0f}), from {t.get('source', '?')}."
+         if ra is not None and dec is not None else "No target set yet.", ""]
+    L += [f"- {k} {v}" for k, v in sorted((t.get("ids") or {}).items())] + [""]
+
+    L += ["## Observations", ""]
+    L += [f"- {o['id']}: {o.get('product', '')}, {'held back until a reveal' if o.get('held_back') else 'open'}, SHA-256 {o.get('sha256', '')}"
+          for o in observations] or ["None fetched yet."]
+    L += ["", "## Predictions and what the reveal showed", ""]
+    L += [_prediction_line(s, reveals.get(s["id"])) + f" Seal {s.get('digest', '')}." for s in predictions] or ["No prediction saved yet."]
+    L += ["", "## Checks", ""]
+    L += [f"- {c.get('source', c['check'])}{', ' + c['about'] if c.get('about') and c['about'] != 'target' else ''}: "
+          f"{ {'matched': 'matched', 'no_match': 'no match', 'could_not_check': 'could not be done'}[c['status']]}. {c.get('words', '')}"
+          for c in checks] or ["No checks run yet."]
+    L += ["", "## Second opinions", ""]
+    L += [f"- {o.get('model', '?')}: {'agrees' if o.get('agrees') else 'does not agree'}. {o.get('summary', '')}" for o in opinions] or ["None yet."]
+    L += ["", "## Decisions", ""]
+    L += [f"- {d['words']}, by {d['by']} on {d['decided'][:10]}: {d['reason']}" for d in decisions] or ["Not decided yet."]
+
+    index = p.path("notes", "INDEX.md")
+    runs = [l for l in index.read_text(encoding="utf-8").splitlines() if l.startswith("- [")] if index.exists() else []
+    L += ["", "## History", ""] + ([l.replace("](", "](notes/", 1) if "](notes/" not in l else l for l in runs[:8]] or ["No runs yet."])
+    L += ["", "The full history is in [notes/INDEX.md](notes/INDEX.md), the dated notes, and the project's git log.", "",
+          "## How this project keeps its record", "",
+          "AstroHunter rebuilds this file from the case record whenever a run ends or a decision is recorded, so do not edit it "
+          "by hand: write in notes/ instead.", "",
+          "- [PROJECT.md](PROJECT.md): the question and the rules.",
+          "- case/: the target, the observations with their SHA-256, each prediction with its seal, each reveal, the window "
+          "measurements, the checks, the second opinions and the decisions.",
+          "- data/archive/: the archive files the case measured, as MAST and IRSA serve them.",
+          "- notes/: a summary of each run and a dated log of every step.",
+          "- reports/: the search report, and drafts only a person sends.",
+          f"- private/: keys and app state. It stays on this {system.COMPUTER} and out of an export.", ""]
+    return "\n".join(L)

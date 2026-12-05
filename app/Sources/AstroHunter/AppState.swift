@@ -314,7 +314,7 @@ final class AppState: ObservableObject {
                     + "Pass that path as the project argument to every astrohunter tool. "
                 + "Write the search report (write_report) only in a whole search, when asked to report back; after a single step, "
                 + "end with write_summary. "
-                    + "The person sees the map, the tiles and the records beside this chat, so do not paste images or file contents. "
+                    + "The person sees the Sky page, the case record and the notes beside this chat, so do not paste images or file contents. "
                     + "Do not record a second opinion yourself: the person asks a different model for it from the record. " + shared
             }
             return self.setup.skill + "\n\nYou are running inside the AstroHunter app and no project is open. Help the person choose "
@@ -759,7 +759,7 @@ final class AppState: ObservableObject {
         guard !name.isEmpty else { return }
         startProject(from: StartingPoint(
             id: "typed-" + name, kind: .own, title: name, place: "", about: "", source: "",
-            name: name, question: "What built features show in the ground at \(name), and which of them are already published?",
+            name: name, question: "What has changed at \(name)?",
             box: ["", "", "", ""], search: name))
     }
 
@@ -807,7 +807,7 @@ final class AppState: ObservableObject {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
-        panel.message = "Choose a AstroHunter project folder (one that contains PROJECT.md)."
+        panel.message = "Choose an AstroHunter project folder (one that contains PROJECT.md)."
         if panel.runModal() == .OK, let url = panel.url {
             store.register(path: url.path)
             if let project = store.projects.first(where: { $0.path == url.path }) { open(project) }
@@ -825,7 +825,8 @@ final class AppState: ObservableObject {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = name + ".zip"
         panel.allowedContentTypes = [.zip]
-        panel.message = "The records, notes, sources and reports, without downloaded data or locations."
+        panel.message = SkyCase.exists(project.path) ? "The case record, notes and reports, with the archive files, so it can be checked offline."
+            : "The records, notes, sources and reports, without downloaded data or locations."
         guard panel.runModal() == .OK, let out = panel.url else { return nil }
         if engine.ready { _ = try? await engine.callTool("document_project", ["project": project.path]) }
         try? FileManager.default.removeItem(at: out)
@@ -833,10 +834,17 @@ final class AppState: ObservableObject {
         let unpublished = project.path == store.current?.path
             ? store.candidates.filter { !["already_published", "modern", "natural"].contains($0.status) }.map(\.id) : []
         let pictures = unpublished.map { "\(name)/candidates/img/\($0)-*" }
-        let zip = await Shell.run("/usr/bin/zip", ["-r", "-q", out.path, name, "-x", "\(name)/private/*", "\(name)/data/*", "*.DS_Store"] + pictures,
+        // A star's case goes with its archive files, so a colleague can check every measurement offline against its
+        // SHA-256. In astronomy the files are public and a position is the target's name, so nothing there is private.
+        let star = SkyCase.exists(project.path)
+        let leaveOut = star ? ["\(name)/private/*", "\(name)/data/stacks-*", "*.DS_Store"] : ["\(name)/private/*", "\(name)/data/*", "*.DS_Store"]
+        let zip = await Shell.run("/usr/bin/zip", ["-r", "-q", out.path, name, "-x"] + leaveOut + pictures,
                                   in: folder.deletingLastPathComponent().path)
         if zip.code == 0 {
             NSWorkspace.shared.selectFile(out.path, inFileViewerRootedAtPath: "")
+            if star {
+                return "Saved \(out.lastPathComponent): the case record, notes, reports and history, with the archive files it measured, and nothing from private/."
+            }
             return "Saved \(out.lastPathComponent): records, notes, sources and reports, with no downloaded data and nothing from private/."
                 + (unpublished.isEmpty ? "" : " Pictures of the \(unpublished.count) finds not on a published record were left out.")
         }
@@ -1129,7 +1137,7 @@ final class AppState: ObservableObject {
                     }
                     return
                 }
-                try await createProject(name: name, question: "What built features show in the ground at \(name), and which of them are already published?",
+                try await createProject(name: name, question: "What has changed at \(name)?",
                                         box: box, fetch: false)
                 chat.draft = ""
                 try? await Task.sleep(for: .milliseconds(400))   // let the project's chat list open first
@@ -1438,7 +1446,7 @@ final class AppState: ObservableObject {
                 guard let id = (started["thread"] as? JSON)?["id"] as? String else { throw EngineError(message: "No chat was created.") }
                 titleJobs[id] = job.chat
                 let prompt = "Write a title of two to five words for a chat that begins with the message below. Use plain words "
-                    + "in sentence case (a capital only for the first word and for names), with lidar in lowercase, no quotes, no full stop and no coordinates. Reply with the title only and use no tools.\n\nMessage:\n"
+                    + "in sentence case (a capital only for the first word and for names), no quotes and no full stop. Reply with the title only and use no tools.\n\nMessage:\n"
                     + String(job.text.prefix(600))
                 var params: JSON = ["threadId": id, "model": model.id, "input": [["type": "text", "text": prompt]]]
                 if let low = ["minimal", "low"].first(where: model.efforts.contains) { params["effort"] = low }

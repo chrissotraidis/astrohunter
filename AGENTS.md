@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Instructions for AI coding agents working in this repository, and a short guide for the people who direct them. Read the [README](README.md), the build plan [docs/loops/BUILD_LOOP.md](docs/loops/BUILD_LOOP.md) and its log before changing anything. Until the app exists, the research in [research/HANDOFF.md](research/HANDOFF.md) is the record of what is known.
+Instructions for AI coding agents working in this repository, and a short guide for the people who direct them. Read the [README](README.md), the build plan [docs/loops/BUILD_LOOP.md](docs/loops/BUILD_LOOP.md) and its log, and [docs/PARITY.md](docs/PARITY.md) before changing anything. The research in [research/HANDOFF.md](research/HANDOFF.md) is the record of what was known before the app.
 
 AstroHunter is adapted from [Dighouse](https://github.com/chrissotraidis/dighouse). Where this file is silent, Dighouse's AGENTS.md and docs/DESIGN.md hold, with astronomy in place of archaeology.
 
@@ -18,7 +18,8 @@ AstroHunter is adapted from [Dighouse](https://github.com/chrissotraidis/dighous
 - **Nothing is called a discovery.** A record says what was searched, when, and that nothing matched.
 - **A person decides and a person sends.** Only a person makes a decision on a find. Nothing goes to ExoFOP, the Transient Name Server, the Minor Planet Center, a telescope or the public without Chris saying so.
 - **Say only what was checked.** Do not claim a model, a service, a control or a screen works unless you saw it work. Write down what was not checked.
-- **The blind tests guard the method.** Once they exist (goal G12), a change to a model prompt, the skill or how finds are made ships only if the blind tests are no worse.
+- **The blind tests guard the method.** A change to how windows are measured or screened, a model prompt, or the skill ships only if a new run of Test it blind (`src/astrohunter/scorecard.py`) is no worse than the baseline kept in `scorecards/baseline.json` in the projects folder. Say the counts with their denominators in the pull request.
+- **Sign only as yourself.** In a test copy, set the name in Settings to who is acting, such as "Codex (test operator)", before you decide, review or reveal anything, so no record carries a person's name for something they did not do.
 
 ## Mac first
 
@@ -50,6 +51,8 @@ cd app && swift build && swift test    # the app
 app/scripts/bundle.sh                  # a build in app/build/AstroHunter.app
 app/scripts/qa.sh                      # every check in one command
 ~~~
+
+`app/scripts/test-copy.sh` makes `app/build/AstroHunterTest.app`, a copy with its own settings and projects in `~/astrohunter-ui-test`, for checks while the real AstroHunter is open. Start any copy with `ASTROHUNTER_HOME` set to an empty folder to try a first run. `scripts/compare_handover.py` compares a project handed over with the original.
 
 Keep the checkout outside any folder that syncs to iCloud, such as `~/Developer/astrohunter`. In a synced Documents folder, iCloud makes "name 2" copies of files, including Git's own index, and marks uv's `.pth` files hidden so `import astrohunter` fails.
 

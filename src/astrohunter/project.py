@@ -275,7 +275,7 @@ class Project:
 
     def check(self) -> Project:
         if not self.path("PROJECT.md").exists():
-            raise ValueError(f"{self.root} is not a AstroHunter project. Call init_project first.")
+            raise ValueError(f"{self.root} is not an AstroHunter project. Call init_project first.")
         return self
 
     def path(self, *parts: str) -> Path:

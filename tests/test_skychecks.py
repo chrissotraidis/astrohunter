@@ -83,6 +83,16 @@ def test_reasons_sort_checks_into_for_against_and_open(tmp_path):
     assert not any("No TOI" in x for x in r["for"] + r["against"] + r["open"])
 
 
+def test_a_check_that_could_not_be_done_leaves_the_earlier_answer(tmp_path):
+    """Run again offline, or while an archive is down, a check keeps what it found before."""
+    p = Project.create(tmp_path / "o", "o", "q", [])
+    case.add_checks(p, [{"check": "toi", "status": "matched", "words": "TOI-114", "source": "NASA Exoplanet Archive", "about": "target"}])
+    case.add_checks(p, [{"check": "toi", "status": "could_not_check", "words": "did not answer", "source": "NASA Exoplanet Archive", "about": "target"},
+                        {"check": "vsx", "status": "could_not_check", "words": "did not answer", "source": "VSX", "about": "target"}])
+    kept = {c["check"]: c["status"] for c in case.checks(p)}
+    assert kept == {"toi": "matched", "vsx": "could_not_check"}
+
+
 def test_a_momentum_dump_in_the_window_is_flagged(tmp_path):
     from astropy.io import fits
     time = np.arange(0, 2, 2 / 1440)

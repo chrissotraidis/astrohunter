@@ -95,7 +95,7 @@ struct MainView: View {
                     } else if app.starting {
                         DigIndicator()
                         if setup.toolsBusy {
-                            Text("Preparing the archaeology tools. This can take a few minutes the first time and after an update.")
+                            Text("Preparing the astronomy tools. This can take a few minutes the first time and after an update.")
                                 .font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
                         }
                     } else { SetupChecklist() }
@@ -606,20 +606,20 @@ private struct StartSheet: View {
     private var steps: [(who: String, does: String)] {
         switch flow.id {
         case "timed-research":
-            return [("The agent", "picks a region with open lidar and little on record."),
-                    ("The agent", "searches it area by area and checks every find, until the time is up."),
+            return [("The agent", "picks stars with public data that can test something, and little on record."),
+                    ("The agent", "works through them one by one, predicting before it opens the later data, then revealing and checking, until the time is up."),
                     ("A second model", "gives its opinion on the finds a person will see."),
                     ("You", "decide what each find is. Nothing is called new.")]
         case "research":
-            return [("The agent", "reads the open archives and the catalog of surveys."),
-                    ("The agent", "proposes three searches, each with the closest published study."),
+            return [("The agent", "reads the published lists of candidates, such as the 85 TESS stars that dipped twice."),
+                    ("The agent", "proposes three targets, each with the public data that can test it and what is on record."),
                     ("You", "pick one. No project is made before that.")]
         case "surveys":
-            return [("The agent", "reads the catalog of lidar surveys that archaeologists flew and shared."),
-                    ("You", "get a list: where each survey is, whether it needs an account, and what a search there could add.")]
+            return [("The agent", "explains TESS, NEOWISE and the catalogues AstroHunter reads."),
+                    ("You", "get a list: what each survey records, the years it covers, and where a target appears in it.")]
         case "place":
-            return [("You", "name a place."),
-                    ("The agent", "says which open lidar covers it and which sites are already recorded there. No project is made.")]
+            return [("You", "name a star or a position."),
+                    ("The agent", "says which surveys observed it and what is on record about it. No project is made.")]
         default:
             return flow.steps.map { ($0.who, $0.does) }
         }
@@ -654,13 +654,13 @@ private struct StartSheet: View {
                 }
             }
             if asksPlace {
-                TextField("A place, such as Newark Earthworks, Ohio", text: $place).field().font(.system(size: 13.5 * Theme.scale))
+                TextField("A star or a position, such as TIC 25155310 or 63.374 -69.227", text: $place).field().font(.system(size: 13.5 * Theme.scale))
                     .focused($typing).onSubmit(start).onAppear { typing = true }
             }
             Hairline()
             HStack(spacing: 10) {
                 Text(flow.id == "timed-research" ? "Starts at once in a project of its own. Stop it at any time."
-                     : asksPlace && named.count < 3 ? "Type a place, and Start lights up."
+                     : asksPlace && named.count < 3 ? "Type a star or a position, and Start lights up."
                      : "Starts a chat, and the agent begins at once. Stop it at any time.")
                     .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
@@ -679,7 +679,7 @@ private struct StartSheet: View {
         if asksPlace, named.count < 3 { return }
         app.previewing = nil
         if asksPlace {
-            app.askGeneral("Which open lidar covers \(named), and which sites are already recorded there?")
+            app.askGeneral("What is \(named)? Find it with find_target and target_coverage, and tell me which TESS sectors and NEOWISE seasons cover it, what SIMBAD and the catalogues say about it, and what a project on it could test. Do not make a project unless I ask.")
         } else {
             app.run(flow)
         }
