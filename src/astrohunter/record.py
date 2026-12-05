@@ -189,6 +189,8 @@ def _ids(ids: list[str]) -> str:
 
 def document(p: Project, commit_it: bool = True) -> dict:
     """Rebuild RESEARCH.md and save it in the project's history."""
+    if (p.root / "case" / "target.json").exists():
+        return _document_sky(p, commit_it)
     _upgrade(p)
     info = p.load("project", {})
     terrains, tiles = facts(p)
@@ -437,6 +439,21 @@ def document(p: Project, commit_it: bool = True) -> dict:
             commit(p.root, "Update the research record")
     return {"written": "RESEARCH.md", "changed": changed, "still_to_do": todo, "handed_over": handed,
             "screened_before": sum(t["status"] == "screened" and bool(t.get("earlier")) for t in tiles.values())}
+
+
+def _document_sky(p: Project, commit_it: bool) -> dict:
+    """RESEARCH.md for a star's project, from its case record, with its search report brought up to date too."""
+    from . import report, sky_report
+    f = p.path("RESEARCH.md")
+    text = sky_report.research_record(p)
+    old = f.read_text(encoding="utf-8") if f.exists() else ""
+    changed = re.sub(r"Updated .*?\.", "", old) != re.sub(r"Updated .*?\.", "", text)
+    if changed:
+        f.write_text(text, encoding="utf-8", newline="\n")
+    changed = report.refresh(p) or changed
+    if changed and commit_it:
+        commit(p.root, "Update the research record")
+    return {"written": "RESEARCH.md", "changed": changed, "still_to_do": [], "handed_over": False, "screened_before": 0}
 
 
 def areas(terrains: dict) -> list[str]:

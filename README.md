@@ -41,13 +41,13 @@ AstroHunter is a free app for Mac that puts AI agents to work on that data, on y
 A **find** is something the agent marked: a dip in a star's light, a point that moved between dates, a star that changed. Most turn out to be instrument artefacts, known objects or ordinary double stars, and a record that says which is a result too.
 
 > [!NOTE]
-> **AstroHunter is being built now.** This repository holds the research, a replay of one real star and the build plan, [docs/loops/BUILD_LOOP.md](docs/loops/BUILD_LOOP.md). The app grows from [Dighouse](https://github.com/chrissotraidis/dighouse), its sister app for open archaeology, and keeps its layout, its way of checking finds and its setup.
+> **AstroHunter for Mac runs, and is not released yet.** It is built from this repository (see [Build and run](#build-and-run)) and was checked goal by goal in the running app, beside [Dighouse](https://github.com/chrissotraidis/dighouse), its sister app for open archaeology, whose layout, way of checking finds and setup it keeps. The build plan and its log are in [docs/loops/BUILD_LOOP.md](docs/loops/BUILD_LOOP.md).
 
 ## What you can look for
 
 | | What it looks like in the data | Where the data comes from | How a find is checked |
 |---|---|---|---|
-| **Something that moves** | A faint point in a different place on each date: a nearby brown dwarf, a cool star racing past, an asteroid | WISE and unWISE infrared images, 2010 to 2024 | Hide the last date, predict where the point should be, then look. Known asteroids at that place and time are ruled out |
+| **Something that moves** | A faint point in a different place on each date: a nearby brown dwarf, a cool star racing past, an asteroid | NEOWISE infrared exposures, 2014 to 2024, about twice a year | Hide the last date, predict where the point should be, then look. Known asteroids at that place and time are ruled out |
 | **Something that dims** | A short dip in a star's light, repeating if a planet or a companion star passes in front | TESS light curves, from 2018 on | Predict when the next dip should come before opening later data. The pixels show which star dimmed |
 | **Something that changes** | A star that brightens, fades or shifts in ways its catalogue entry does not explain | TESS, ZTF and Gaia | Every catalogue that knows the star is searched, and the change is measured from the raw observations |
 
@@ -56,8 +56,8 @@ AstroHunter starts with the first two. A star that changes comes later, with its
 ## How an investigation works
 
 1. **Choose what to look at.** Type a star's name, a catalogue number such as a TIC or Gaia ID, or a position. Or ask "What should I look at?" and the agent proposes targets with public data and little on record.
-2. **Calibrate.** Before a search, the agent runs a blind test on a known object of the same kind: a known planet, a known double star or a known mover, with the same instrument.
-3. **Fetch the observations.** Light curves from MAST, infrared images from IRSA, positions from the Gaia archive. Every file is kept with its checksum, so the case replays byte for byte on another Mac.
+2. **Calibrate.** Test it blind runs the screen on twelve cases whose answers are known (known planets, eclipsing binaries, injected dips, artefacts, missing coverage and a known mover) and keeps a baseline of what it found, missed and falsely promoted.
+3. **Fetch the observations.** Light curves from MAST and infrared exposures from IRSA, with the later ones held back. Every file is kept with its SHA-256, so the case replays byte for byte on another Mac.
 4. **Look.** The agent looks at each light curve and each set of dated images, and marks what changed.
 5. **Predict, then reveal.** Before opening later data, it writes down when the next dip should come or where the point should be. Only then does it open the later observations and record what happened.
 6. **Check every find.** The pixels behind a light curve show which star dimmed. Quality flags and known spacecraft events rule out artefacts. A second, different model gives its own opinion without seeing the first one's.
@@ -81,7 +81,18 @@ These live in the tools, so they hold whichever model is running.
 
 AstroHunter has Dighouse's layout. The sidebar holds New chat, Home, Toolbox, Find a chat, your projects and Settings, and one page shows at a time. A project puts its workspace beside its chat: the star or field, its observations, each find and the record. **Decide** shows one find at a time with the reasons for and against, and a key records your decision and your reason.
 
-What you look at is the sky: light curves with each predicted window marked, dated images to blink between, the pixels around a star, and a map of the whole sky showing where each survey has looked. The look is midnight navy with starlight cream and one amber for what needs you. Screenshots will appear here as each screen is built.
+What you look at is the sky: light curves with each predicted window marked, dated images to blink between, and a map of the whole sky showing where TESS has looked. The look is midnight navy with starlight cream and one amber for what needs you.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/screens/home.png" alt="AstroHunter's Home: the headline Help find what changed in the sky, a blink of WISE 0855−0714 through the NEOWISE years, the message box and Start your first project"><br><sub><b>Home.</b> A first visit, with the WISE 0855−0714 blink and one press to start on TIC 1504460.</sub></td>
+    <td width="50%"><img src="docs/images/screens/sky.png" alt="The Sky page of TIC 1504460: its prediction's three windows, sector 89 with both reductions dimming, and the light curve around the window"><br><sub><b>A star's Sky page.</b> Each window its prediction named, what each reduction measured, and the light curve around it.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/screens/new-project.png" alt="New project: TIC 1504460 found, with its TESS sectors and NEOWISE exposures, beside a map of the whole sky shaded where TESS has looked"><br><sub><b>New project.</b> A name, a TIC number or a position, which surveys cover it, and the whole sky.</sub></td>
+    <td width="50%"><img src="docs/images/screens/test-it-blind.png" alt="Test it blind: twelve known cases with what the screen did and how it scored"><br><sub><b>Test it blind.</b> Twelve cases with known answers, and the score with its denominators.</sub></td>
+  </tr>
+</table>
 
 ## What it cannot do
 
@@ -106,11 +117,12 @@ What you look at is the sky: light curves with each predicted window marked, dat
 | Archive | What AstroHunter uses |
 |---|---|
 | [MAST](https://archive.stsci.edu/missions-and-data/tess/data-products) | TESS light curves (SPOC and QLP), target pixel files and full-frame cutouts |
-| [IRSA](https://irsa.ipac.caltech.edu/cloud_access/) | WISE and unWISE images, ZTF light curves |
-| [Gaia archive](https://gea.esac.esa.int/archive/) | Positions, motions and published orbits |
-| [SIMBAD](https://simbad.cds.unistra.fr/simbad/) and [VizieR](https://vizier.cds.unistra.fr/) | What is known about a star, and published catalogues |
+| [IRSA](https://irsa.ipac.caltech.edu/cloud_access/) | NEOWISE single exposures in W2, 2014 to 2024 |
+| [Gaia archive](https://gea.esac.esa.int/archive/) | Read by the agent as a web page, for the stars near a target. No tool of its own yet |
+| [SIMBAD](https://simbad.cds.unistra.fr/simbad/) and [VizieR](https://vizier.cds.unistra.fr/) | What is known about a star, the variable star index and the TESS eclipsing binaries, with CDS's Harvard mirror when Strasbourg does not answer |
 | [NASA Exoplanet Archive](https://exoplanetarchive.ipac.caltech.edu/) and [ExoFOP](https://exofop.ipac.caltech.edu/tess/) | Known planets, TESS candidates and what became of them |
-| [Transient Name Server](https://www.wis-tns.org/) and [Minor Planet Center](https://minorplanetcenter.net/) | Reported transients and known asteroids |
+| [IMCCE SkyBoT](https://ssp.imcce.fr/webservices/skybot/) | Known asteroids and comets near a position at a date |
+| [Transient Name Server](https://www.wis-tns.org/) and [Minor Planet Center](https://minorplanetcenter.net/) | Where reports go. Read by the agent as web pages |
 | [arXiv](https://arxiv.org/) and [OpenAlex](https://openalex.org/) | The published papers |
 
 ## Sister app: Dighouse
@@ -119,11 +131,24 @@ What you look at is the sky: light curves with each predicted window marked, dat
 
 ## Where the work stands
 
+Goals G0 to G13 of the build plan are done and logged, each checked in the running app beside Dighouse. What is not done yet, and what waits on Chris, is at the end of the log and in [docs/PARITY.md](docs/PARITY.md): among them, Find something across several stars run for a full session, the agent's own blind search of a hidden star, a picture for the mover in Test it blind, a sky map that zooms, and a first run on a separate macOS account.
+
 - **The build plan** is [docs/loops/BUILD_LOOP.md](docs/loops/BUILD_LOOP.md), with goals checked in the running app and a log of what was seen.
 - **The comparison with Dighouse** is [docs/PARITY.md](docs/PARITY.md).
 - **The research** is in [research/HANDOFF.md](research/HANDOFF.md), with the first build decision in [research/BUILD.md](research/BUILD.md) and the science review, interface research and replay packet in [research/evidence](research/evidence).
 - **The name** was chosen on 4 December 2026. The checks behind it are in [research/NAME.md](research/NAME.md).
 - **Rules for agents** working here are in [AGENTS.md](AGENTS.md).
+
+### Build and run
+
+On a Mac with macOS 14 or later, Xcode's command line tools, Python 3.11 and [uv](https://docs.astral.sh/uv/):
+
+~~~sh
+uv sync
+cd app && scripts/bundle.sh && open build/AstroHunter.app
+~~~
+
+The first start fetches the Codex engine and prepares the tools, then asks for a model: ChatGPT, an OpenAI key, or Claude through Claude Code. `uv run pytest -q` and `cd app && swift test` run the offline tests.
 
 ### Replay the first star
 

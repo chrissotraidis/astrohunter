@@ -117,7 +117,7 @@ final class TimedResearch {
         sessions[id]?.reopened = true
         let end = s.deadline.formatted(date: .omitted, time: .shortened)
         let prompt = "AstroHunter's timer: the session runs until \(end). Keep the assessment you saved and leave aside what you cannot resolve, "
-            + "then use the time on the next most useful pass: search a new area of open lidar where little is on record, or test a lead you listed. "
+            + "then use the time on the next most useful pass: start the next star suggest_two_dip_targets offers that has no project here, or test a lead you listed. "
             + "Checkpoint as before. AstroHunter will ask you to close shortly before the deadline."
         Task { _ = try? await request("thread/goal/set", ["threadId": id, "objective": prompt, "status": "active"]) }
         announce(id, "The agent stopped the session early; AstroHunter asked it to keep going until \(end).")

@@ -274,11 +274,15 @@ def checks(p: Project) -> list[dict]:
 
 
 def add_checks(p: Project, results: list[dict]) -> list[dict]:
-    """Keep check results with the case. A later run of the same check on the same thing replaces the earlier one."""
+    """Keep check results with the case. A later run of the same check on the same thing replaces the earlier one,
+    unless the later one could not be done: an archive that did not answer, or a Mac offline, leaves the earlier answer."""
     with p.locked("case-checks"):
         kept = {(c["check"], c.get("about", "")): c for c in checks(p)}
         for r in results:
-            kept[(r["check"], r.get("about", ""))] = r
+            key = (r["check"], r.get("about", ""))
+            if r["status"] == "could_not_check" and key in kept and kept[key]["status"] != "could_not_check":
+                continue
+            kept[key] = r
         listed = sorted(kept.values(), key=lambda c: (c.get("about", ""), c["check"]))
         _write(_path(p, "checks.json"), listed)
     return listed

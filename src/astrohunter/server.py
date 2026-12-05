@@ -357,7 +357,8 @@ def _check_windows(p: Project, saved: dict, known: dict) -> list[dict]:
     for w in saved["windows"]:
         for oid in w["observation_ids"]:
             o = known[oid]
-            about = f"sector {o.get('sector')} {o.get('reduction')}"
+            # Windows of different predictions can fall in one sector, so each check names its window's time too.
+            about = f"sector {o.get('sector')} {o.get('reduction')}, BTJD {w['center']:.2f}"
             out.append({**skychecks.quality(_archive_file(p, o), w["center"], duration), "about": about})
             if o.get("reduction") != "SPOC":
                 continue
@@ -369,7 +370,7 @@ def _check_windows(p: Project, saved: dict, known: dict) -> list[dict]:
                 out.append({**skychecks._result("pixels", "could_not_check", "The target pixel file could not be fetched", "SPOC target pixels"), "about": about})
                 continue
             case.add_observation(p, {**{k: v for k, v in tp.items() if k not in ("sha256", "bytes")}, "sha256": got["sha256"], "bytes": got["bytes"]})
-            out.append({**skychecks.pixels(_archive_file(p, tp), w["center"], duration), "about": f"sector {o.get('sector')}"})
+            out.append({**skychecks.pixels(_archive_file(p, tp), w["center"], duration), "about": f"sector {o.get('sector')}, BTJD {w['center']:.2f}"})
     return out
 
 

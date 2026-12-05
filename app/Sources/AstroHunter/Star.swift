@@ -84,6 +84,12 @@ struct StarView: View {
         sky = SkyCase.read(root)
     }
 
+    /// After an action changes the case, the project's header and overview, which read the same record, redraw too.
+    private func changed() {
+        reload()
+        store.objectWillChange.send()
+    }
+
     // MARK: the target
 
     private func header(_ t: JSON) -> some View {
@@ -448,7 +454,7 @@ struct StarView: View {
         do {
             _ = try await app.engine.callTool("check_target", ["project": root])
         } catch { problem = "The checks did not finish: \(error.localizedDescription)" }
-        reload()
+        changed()
     }
 
     /// Ask the second-opinion models in Settings, in order, until one that did not make the prediction answers.
@@ -457,7 +463,7 @@ struct StarView: View {
         busy = true; problem = ""
         defer { busy = false }
         problem = await app.askSkyOpinion(root) ?? ""
-        reload()
+        changed()
     }
 
     // MARK: actions, through the tools
@@ -469,7 +475,7 @@ struct StarView: View {
         do {
             _ = try await app.engine.callTool("reveal_prediction", ["project": root, "prediction_id": pid, "by": app.userName])
         } catch { problem = "The reveal did not finish: \(error.localizedDescription)" }
-        reload()
+        changed()
     }
 
     private func decideNow() async {
@@ -480,7 +486,7 @@ struct StarView: View {
             _ = try await app.engine.callTool("decide_target", ["project": root, "decision": decision, "reason": reason, "by": app.userName])
             decision = ""; reason = ""
         } catch { problem = "The decision was not saved: \(error.localizedDescription)" }
-        reload()
+        changed()
     }
 }
 

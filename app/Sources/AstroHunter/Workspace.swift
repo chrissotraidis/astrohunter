@@ -19,10 +19,12 @@ struct WorkspaceView: View {
             switch app.tab {
             case .map:
                 if let root = store.current?.path, SkyCase.exists(root) { StarView() } else { MapView() }
-            case .records: RecordsView()
+            case .records:
+                if let root = store.current?.path, SkyCase.exists(root) { SkyRecordsView() } else { RecordsView() }
             case .notes: NotesView()
             case .sources: SourcesView()
-            case .data: DataView()
+            case .data:
+                if let root = store.current?.path, SkyCase.exists(root) { SkyDataView() } else { DataView() }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -91,7 +91,7 @@ enum SlashCommands {
         ("⌘+, ⌘−", "Bigger or smaller text"),
         ("⌃⌘F", "Full screen"),
         ("⌘R", "Review the finds"), ("⇧⌘R", "The research record"),
-        ("⌘.", "Stop the run"), ("⌘/", "This list"), ("/", "Commands, in the message box"), ("@", "Mention a find, tile, source or file"),
+        ("⌘.", "Stop the run"), ("⌘/", "This list"), ("/", "Commands, in the message box"), ("@", "Mention a find, source or file"),
         ("1 to 4, ← →", "Decide and move between finds, in the review"),
     ]
 }
