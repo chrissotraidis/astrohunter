@@ -106,3 +106,16 @@ Stop when V1 to V8 are checked, or for a decision this file leaves open.
 - Screens: `visual/v6-toolbox-check.png`, `visual/v6-dusk-largest.png`, `visual/v6-graphite-largest.png`.
 - QA: the Toolbox counts 29 tools, and Check every find lists 11 with the four new ones. At the largest text the list ran off the bottom of the window, so it now scrolls within a capped height. Night, Dusk and Graphite were checked. "Within the noise" has its own icon and colour on the Sky page and in the batch grid.
 
+### V7 practice and share: done, 2026-12-05
+
+- Check passed in the running test copy. Practice spotting dips, from Home, made five windows of the scorecard's real TESS light curve (sector of the injection star), some with a dip added. All five were answered in the app and scored: 4 of 5 right. The miss was an 800 ppm dip that the code also measured as no dip (−0.45 ppt against noise of 0.65 ppt). The two 3,000 ppm dips were caught (2.37 ppt against 0.45 ppt of noise), and the two windows with nothing added were called right. The personal scorecard shows the set and the results by depth. Share card on TIC 1504460 2 wrote reports/share-card-P-005.png and opened it: sector 89 with both reductions dimming, the pixel grid with the loss 0.6 pixel from the target, and the reasons for and against.
+- The engine keeps the answers hidden until a window is answered (`new_practice`, `answer_practice`, `practice_history` in practice.py), writes its files atomically, and keeps history in the cache, away from any case record. The share card is drawn by the app from the case and pixel_grid, so it adds no new measurement.
+- Screens: `visual/v7-practice-answered.png`, `visual/v7-share-card-tic1504460.png`, `visual/v7-dusk-largest.png`, `visual/v7-graphite-largest.png`.
+- QA found and fixed four faults:
+  - Answering quickly answered the same window more than once, and two writes collided ("Expecting value"). Answers are now taken at once and sent one at a time, and the files are written atomically.
+  - The D and N keys stopped after the first answer. They now sit on the outlined window's own buttons.
+  - The window charts spilled past their cards; they are clipped now.
+  - The share card rendered its title, headings and axis labels in black, because ImageRenderer used the light appearance. It is now drawn in the app's own appearance.
+- Night, Dusk and Graphite were checked at the largest text; the empty practice sheet now sits at the top. In the accessibility tree each practice window reads as a chart with its values by hour, and each result reads right or not, with what was added.
+- The practice answers from the first tries, made during the race above, were moved out of the history, so it starts with this set.
+

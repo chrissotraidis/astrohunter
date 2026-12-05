@@ -60,6 +60,7 @@ struct MainView: View {
         .sheet(isPresented: $app.reviewing) { DecideView().withApp(app) }
         .sheet(isPresented: $app.testPicking) { SkyScorecardSheet().withApp(app) }
         .sheet(isPresented: $app.batchPicking) { BatchSheet().withApp(app) }
+        .sheet(isPresented: $app.practicing) { PracticeSheet().withApp(app) }
         // On the window, not the sidebar, so they open when the sidebar is hidden too.
         .sheet(isPresented: $app.findingChat) { FindChatSheet().withApp(app) }
         .sheet(isPresented: Binding(get: { app.reportShown != nil }, set: { if !$0 { app.reportShown = nil } })) {

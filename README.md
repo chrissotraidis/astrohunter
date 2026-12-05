@@ -111,7 +111,7 @@ What you look at is the sky: light curves you can zoom, bin and fold on any peri
 <details>
 <summary><b>Do I need to know astronomy?</b></summary>
 
-No. Start your first project walks through one real star step by step, and every term on screen is explained where it first appears. Test it blind lets you practise on twelve cases whose answers are known before you look at a star nobody has checked.
+No. Start your first project walks through one real star step by step, and every term on screen is explained where it first appears. Practice spotting dips gives you five real TESS windows, some with a dip added, and tells you after each answer what was there and what the code measured. Your score is kept over time. Test it blind runs the screen itself on twelve cases whose answers are known.
 
 </details>
 
@@ -172,6 +172,15 @@ Possibly, and most finds will not be. People outside survey teams have found bro
 <summary><b>What happens if I find something?</b></summary>
 
 You decide it is worth a closer look, and AstroHunter drafts a report for the right place, such as ExoFOP for a TESS planet candidate. You read it and send it yourself.
+
+</details>
+
+<details>
+<summary><b>How do I show someone what I found?</b></summary>
+
+Share card on a star's Sky page draws one picture of the case: the window that dimmed most clearly, the pixels behind it, and the reasons for and against. It is saved as a PNG in the project's reports folder.
+
+<p align="center"><img src="docs/images/screens/share-card.png" alt="Share card for TIC 1504460: sector 89 with both reductions dimming inside the predicted window, the pixel grid with the loss 0.6 pixel from the target, and the reasons for and against" width="720"></p>
 
 </details>
 

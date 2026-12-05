@@ -60,6 +60,7 @@ final class AppState: ObservableObject {
     /// The list of known sites for a blind test is open.
     @Published var testPicking = false
     @Published var batchPicking = false
+    @Published var practicing = false
     /// A place typed on Home that is being looked up for a whole search, and what went wrong if it could not be found.
     @Published var placeBusy: String?
     @Published var placeProblem: String?
