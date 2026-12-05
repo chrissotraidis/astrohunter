@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/icon.png" alt="AstroHunter app icon: a planet crosses in front of a glowing star, and an amber line below dips as the star's light drops" width="128" height="128">
+  <img src="docs/images/icon.png" alt="AstroHunter app icon: an amber telescope reticle around a glowing star, a dark planet crossing its face, and an amber line inside the reticle that dips as the star's light drops" width="144" height="144">
 </p>
 
 <h1 align="center">AstroHunter</h1>
@@ -92,6 +92,10 @@ What you look at is the sky: light curves you can zoom, bin and fold on any peri
     <td width="50%"><img src="docs/images/screens/new-project.png" alt="New project: TIC 1504460 found, with its TESS sectors and NEOWISE exposures, beside a map of the whole sky shaded where TESS has looked"><br><sub><b>New project.</b> A name, a TIC number or a position, which surveys cover it, and the whole sky.</sub></td>
     <td width="50%"><img src="docs/images/screens/test-it-blind.png" alt="Test it blind: twelve known cases with what the screen did and how it scored"><br><sub><b>Test it blind.</b> Twelve cases with known answers, and the score with its denominators.</sub></td>
   </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/screens/folded.png" alt="TIC 1504460's light curve folded on 30.53 days: dips from sectors 62 and 89 line up at phase zero inside the shaded predicted window"><br><sub><b>Fold on the orbit.</b> Folded on 30.53 days, sectors 62 and 89 dip together at phase zero.</sub></td>
+    <td width="50%"><img src="docs/images/screens/pixels.png" alt="An 11 by 11 grid of TESS pixels around TIC 1504460 in sector 89, the brightest light loss beside the target cross, the lost-most pixel ringed and Gaia stars as dots"><br><sub><b>Which star dimmed.</b> Sector 89's light loss sits 0.6 pixel from the target, with three Gaia stars within one pixel.</sub></td>
+  </tr>
 </table>
 
 ## What it cannot do
@@ -102,15 +106,90 @@ What you look at is the sky: light curves you can zoom, bin and fold on any peri
 
 ## Questions people ask
 
-**Do I need to know astronomy?** No. Start your first project walks through one real star step by step, and every word on screen is explained where it first appears.
+### Getting started
 
-**What does it cost?** The app is free. The AI runs on your own ChatGPT, OpenAI API or Claude account, so an investigation counts toward your plan. The telescope data is free.
+<details>
+<summary><b>Do I need to know astronomy?</b></summary>
 
-**Which models can I use?** Any model your Codex sign-in or OpenAI key reaches, or Claude through Claude Code. The second opinion has to come from a different model than the first.
+No. Start your first project walks through one real star step by step, and every term on screen is explained where it first appears. Test it blind lets you practise on twelve cases whose answers are known before you look at a star nobody has checked.
 
-**Could I find something new?** Possibly, and most finds will not be. People outside survey teams have found brown dwarfs in WISE images and planet candidates in TESS light curves. AstroHunter keeps the evidence so an expert can check your find quickly.
+</details>
 
-**What happens if I find something?** You decide it is worth a closer look, and AstroHunter drafts a report for the right place, such as ExoFOP for a TESS planet candidate. You read it and send it yourself.
+<details>
+<summary><b>What does it cost?</b></summary>
+
+The app is free. The AI runs on your own ChatGPT, OpenAI API or Claude account, so an investigation counts toward your plan. The telescope data is free.
+
+</details>
+
+<details>
+<summary><b>Which Macs does it run on?</b></summary>
+
+macOS 14 or later on Apple silicon. Keep some room for the data: TIC 1504460's project holds about 100 MB, most of it two TESS target pixel files.
+
+</details>
+
+<details>
+<summary><b>Which models can I use?</b></summary>
+
+Any model your Codex sign-in or OpenAI key reaches, or Claude through Claude Code. The second opinion has to come from a different model than the first, and Claude Sonnet is the default second opinion when it is available.
+
+</details>
+
+### Looking at the data
+
+<details>
+<summary><b>What can I do with a light curve?</b></summary>
+
+Zoom and pan through a sector, bin it to 10 minutes, 30 minutes or an hour, and fold it on a period with a slider that starts at the saved orbit. The predicted windows are shaded. Click where you see a dip to keep your own mark and note in the case, beside the code's measurements.
+
+</details>
+
+<details>
+<summary><b>How do I tell which star dimmed?</b></summary>
+
+Below the light curve, an 11 × 11 grid of TESS pixels shows how much light each pixel lost during the window. The target is marked, the pixel that lost most is ringed, and the Gaia stars on the grid are drawn as dots. If the loss sits on a neighbour, the neighbour probably dimmed. For TIC 1504460 in sector 89 the loss sits 0.6 pixel from the target, with three fainter Gaia stars within one pixel.
+
+</details>
+
+<details>
+<summary><b>Does it work offline?</b></summary>
+
+Once a project's files are downloaded, yes. Every file is kept with its SHA-256, and the light curves, pixels and neighbour lists redraw without a connection. Only fetching new data, checking the catalogues and asking a model need the internet.
+
+</details>
+
+### Finds and what happens next
+
+<details>
+<summary><b>Could I find something new?</b></summary>
+
+Possibly, and most finds will not be. People outside survey teams have found brown dwarfs in WISE images and planet candidates in TESS light curves. AstroHunter keeps the evidence so an expert can check your find quickly.
+
+</details>
+
+<details>
+<summary><b>What happens if I find something?</b></summary>
+
+You decide it is worth a closer look, and AstroHunter drafts a report for the right place, such as ExoFOP for a TESS planet candidate. You read it and send it yourself.
+
+</details>
+
+<details>
+<summary><b>Can someone else check my work?</b></summary>
+
+Yes. A project is a folder of Markdown and JSON records under git. Send the folder, and the other person opens it in AstroHunter, sees each prediction with its seal, each reveal and each decision, and can replay the measurements from the same files.
+
+</details>
+
+### Dighouse and AstroHunter
+
+<details>
+<summary><b>How is it related to Dighouse?</b></summary>
+
+[Dighouse](https://github.com/chrissotraidis/dighouse) searches public lidar for earthworks. AstroHunter keeps its layout, design rules, tool server, project folders, second opinions and blind tests, and replaces the ground with the sky. They are separate apps in separate repositories.
+
+</details>
 
 ## Open data
 
@@ -118,7 +197,7 @@ What you look at is the sky: light curves you can zoom, bin and fold on any peri
 |---|---|
 | [MAST](https://archive.stsci.edu/missions-and-data/tess/data-products) | TESS light curves (SPOC and QLP), target pixel files and full-frame cutouts |
 | [IRSA](https://irsa.ipac.caltech.edu/cloud_access/) | NEOWISE single exposures in W2, 2014 to 2024 |
-| [Gaia archive](https://gea.esac.esa.int/archive/) | Read by the agent as a web page, for the stars near a target. No tool of its own yet |
+| [Gaia DR3](https://gea.esac.esa.int/archive/) via [VizieR](https://vizier.cds.unistra.fr/viz-bin/VizieR-3?-source=I/355/gaiadr3) | The stars brighter than G 18 around a target, drawn on its TESS pixels |
 | [SIMBAD](https://simbad.cds.unistra.fr/simbad/) and [VizieR](https://vizier.cds.unistra.fr/) | What is known about a star, the variable star index and the TESS eclipsing binaries, with CDS's Harvard mirror when Strasbourg does not answer |
 | [NASA Exoplanet Archive](https://exoplanetarchive.ipac.caltech.edu/) and [ExoFOP](https://exofop.ipac.caltech.edu/tess/) | Known planets, TESS candidates and what became of them |
 | [IMCCE SkyBoT](https://ssp.imcce.fr/webservices/skybot/) | Known asteroids and comets near a position at a date |
@@ -131,7 +210,7 @@ What you look at is the sky: light curves you can zoom, bin and fold on any peri
 
 ## Where the work stands
 
-Goals G0 to G13 of the build plan are done and logged, each checked in the running app beside Dighouse. What is not done yet, and what waits on Chris, is at the end of the log and in [docs/PARITY.md](docs/PARITY.md): among them, Find something across several stars run for a full session, the agent's own blind search of a hidden star, a sky map that zooms, and a first run on a separate macOS account.
+Goals G0 to G13 of the build plan are done and logged, each checked in the running app beside Dighouse. The visual plan, [docs/loops/VISUAL_LOOP.md](docs/loops/VISUAL_LOOP.md), is under way: the interactive light curve (V1) and the pixels behind each window (V2) are in, with a blink, a zoomable sky, a screen for many stars and more tools to come. What is not done yet, and what waits on Chris, is at the end of the log and in [docs/PARITY.md](docs/PARITY.md): among them, Find something across several stars run for a full session, the agent's own blind search of a hidden star, a sky map that zooms, and a first run on a separate macOS account.
 
 - **The build plan** is [docs/loops/BUILD_LOOP.md](docs/loops/BUILD_LOOP.md), with goals checked in the running app and a log of what was seen.
 - **The comparison with Dighouse** is [docs/PARITY.md](docs/PARITY.md).

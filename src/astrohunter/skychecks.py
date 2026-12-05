@@ -156,29 +156,81 @@ def quality(path, center: float, duration_hours: float) -> dict:
                    "the light curve's QUALITY flags", flagged=flagged, momentum_dumps=dumps)
 
 
-def pixels(path, center: float, duration_hours: float) -> dict:
-    """Which pixel lost the most light during a window, from a SPOC target pixel file, against where the target is.
-
-    matched means the dimming is centred on the target's pixel, within one pixel (21″); no_match means it is centred
-    somewhere else, so a neighbouring star may be the one that dimmed."""
+def _light_lost(path, center: float, duration_hours: float):
+    """Each pixel's light lost during a window (median flux around it minus median flux inside it, in e-/s), with the
+    target's pixel position and the file's WCS. None when too few good cadences fall in or around the window."""
     with fits.open(path) as h:
         data = h[1].data
         flux = np.asarray(data["FLUX"], dtype=float)
         time = np.asarray(data["TIME"], dtype=float)
         good = np.isfinite(time) & (np.asarray(data["QUALITY"]) == 0)
         ra, dec = h[0].header["RA_OBJ"], h[0].header["DEC_OBJ"]
-        tx, ty = WCS(h[2].header).all_world2pix([[ra, dec]], 0)[0]
+        wcs = WCS(h[2].header)
+    tx, ty = wcs.all_world2pix([[ra, dec]], 0)[0]
     half = duration_hours / 48
     inside = good & (np.abs(time - center) < 0.8 * half)
     outside = good & (np.abs(time - center) > 1.5 * half) & (np.abs(time - center) < 3.5 * half)
     if inside.sum() < 5 or outside.sum() < 10:
-        return _result("pixels", "could_not_check", "Too few good cadences in and around the window", "SPOC target pixels")
+        return None
     loss = np.nanmedian(flux[outside], axis=0) - np.nanmedian(flux[inside], axis=0)
+    return loss, float(tx), float(ty), wcs
+
+
+def pixels(path, center: float, duration_hours: float) -> dict:
+    """Which pixel lost the most light during a window, from a SPOC target pixel file, against where the target is.
+
+    matched means the dimming is centred on the target's pixel, within one pixel (21″); no_match means it is centred
+    somewhere else, so a neighbouring star may be the one that dimmed."""
+    found = _light_lost(path, center, duration_hours)
+    if found is None:
+        return _result("pixels", "could_not_check", "Too few good cadences in and around the window", "SPOC target pixels")
+    loss, tx, ty, _ = found
     y, x = np.unravel_index(np.nanargmax(loss), loss.shape)
     off = math.hypot(x - tx, y - ty)
     words = f"Most light lost {off:.1f} pixel ({off * TESS_PIXEL_ARCSEC:.0f}″) from the target"
     return _result("pixels", "matched" if off <= 1 else "no_match", words, "SPOC target pixels",
-                   offset_pixels=round(off, 2), target_xy=[round(float(tx), 2), round(float(ty), 2)], dimmest_xy=[int(x), int(y)])
+                   offset_pixels=round(off, 2), target_xy=[round(tx, 2), round(ty, 2)], dimmest_xy=[int(x), int(y)])
+
+
+def pixel_grid(path, center: float, duration_hours: float, neighbours: list[dict], size: int = 11) -> dict:
+    """The light each pixel lost during a window, as a size × size grid around the target, for drawing. Positions are
+    in grid pixels: the target, the pixel that lost most (found over the whole file, as the pixels check finds it),
+    and each neighbour (with ra and dec) that falls on the grid."""
+    found = _light_lost(path, center, duration_hours)
+    if found is None:
+        raise ValueError("Too few good cadences in and around the window to draw its pixels.")
+    loss, tx, ty, wcs = found
+    rows, cols = loss.shape
+    x0 = min(max(0, round(tx) - size // 2), max(0, cols - size))
+    y0 = min(max(0, round(ty) - size // 2), max(0, rows - size))
+    grid = loss[y0:y0 + size, x0:x0 + size]
+    y, x = np.unravel_index(np.nanargmax(loss), loss.shape)
+    placed = []
+    for n in neighbours:
+        nx, ny = wcs.all_world2pix([[n["ra"], n["dec"]]], 0)[0]
+        if 0 <= nx - x0 + 0.5 < grid.shape[1] and 0 <= ny - y0 + 0.5 < grid.shape[0]:
+            placed.append({**n, "xy": [round(float(nx - x0), 2), round(float(ny - y0), 2)]})
+    return {"units": "e-/s", "origin": [int(x0), int(y0)],
+            "grid": [[None if not np.isfinite(v) else round(float(v), 3) for v in row] for row in grid],
+            "target_xy": [round(tx - x0, 2), round(ty - y0, 2)], "dimmest_xy": [int(x - x0), int(y - y0)],
+            "offset_pixels": round(math.hypot(x - tx, y - ty), 2), "neighbours": placed}
+
+
+def gaia_neighbours(ra: float, dec: float, radius_arcsec: float) -> list[dict]:
+    """Gaia DR3 sources brighter than G 18 within a radius (VizieR I/355/gaiadr3), nearest first, with their G magnitude
+    and separation in arcseconds."""
+    r, _ = _first_answer(VIZIER_ASU, {"-source": "I/355/gaiadr3", "-c": f"{ra} {dec}", "-c.rs": radius_arcsec,
+                                      "-out": "Source,RA_ICRS,DE_ICRS,Gmag", "-out.add": "_r", "-sort": "_r", "-out.max": 200, "Gmag": "<18"})
+    if r is None:
+        raise ValueError("Gaia (via VizieR) did not answer.")
+    out = []
+    for row in _tsv(r.text):
+        try:
+            out.append({"source": row["Source"], "ra": float(row["RA_ICRS"]), "dec": float(row["DE_ICRS"]),
+                        "g": float(row["Gmag"]) if row.get("Gmag") else None, "arcsec": round(float(row["_r"]), 1)})
+        except (KeyError, ValueError):
+            continue
+    return out
 
 
 def literature(names: list[str]) -> dict:
