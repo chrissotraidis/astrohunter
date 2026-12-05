@@ -164,7 +164,7 @@ enum ToolGuide {
                  summary: "The agent picks stars with public data and little on record, tests them, and works for as long as you choose.",
                  prompt: "Run a timed research session on stars that dipped twice in TESS. This session starts in the project of the first star AstroHunter took from suggest_two_dip_targets. Run check_target on it first: if it is already a TESS Object of Interest or a known eclipsing binary, say so and move to the next suggested star, making its project with start_target. List its TESS light curves, fetch every later sector the published dips can be tested in with held_back set, list the orbits with two_dip_orbits, and save a prediction with save_transit_prediction for each orbit that puts a window in a held-back light curve, at most five, before revealing any. Then reveal each, run check_target, and keep a tally: stars, predictions, windows that dimmed in both reductions, windows that disagreed, windows with too little data. Move to the next star while more than a fifth of the session is left. Never call a dip a planet or a discovery, never decide for me, and leave second opinions to the app. End each star with write_summary, and save a final assessment before the deadline.",
                  scope: .general, steps: []),
-        Workflow(id: "choose", title: "Pick a star", icon: "scope",
+        Workflow(id: "choose", title: "Pick a star", icon: "sky.transit",
                  summary: "Name a star, a catalogue number or a position, and start a project there.",
                  prompt: "Help me choose a star to look at. Ask me what kind of object or question I care about, then suggest two or three targets with public data, and say what is already known about each. When I pick one, create the project with start_target.",
                  scope: .general,
@@ -174,7 +174,7 @@ enum ToolGuide {
                  summary: "The agent explains which public surveys AstroHunter reads, what each records and where to find a target in them.",
                  prompt: "List the public surveys AstroHunter's tools read (TESS light curves at MAST, NEOWISE images at IRSA, and the catalogues they check against). For each, say what it records, how often, over which years, and what kind of change a person could look for in it.",
                  scope: .general, steps: [Handoff(who: "Agent", does: "Explains the surveys")]),
-        Workflow(id: "place", title: "What is this star?", icon: "scope",
+        Workflow(id: "place", title: "What is this star?", icon: "sky.transit",
                  summary: "Name a star or a position. The agent says what observed it and what is on record.",
                  prompt: "I have a star or a position in mind. Ask me for it, find it with find_target, and tell me which TESS sectors and NEOWISE seasons cover it, what the catalogues say about it, and what a project on it could test. Do not make a project unless I ask.",
                  scope: .general, steps: [Handoff(who: "You", does: "Name the star"), Handoff(who: "Agent", does: "Finds it and what observed it")]),
@@ -327,9 +327,9 @@ enum ToolGuide {
         let tile = s("tile").split(separator: "-").last.map(String.init) ?? ""
         let style = s("style").isEmpty ? "" : ", " + s("style").replacingOccurrences(of: "_", with: " ")
         switch tool {
-        case "find_target": return ("scope", "Looked up \(s("query"))")
-        case "set_target": return ("scope", "Made \(s("query")) the target")
-        case "target_coverage": return ("scope", "Checked which surveys cover \(s("query"))")
+        case "find_target": return ("sky.transit", "Looked up \(s("query"))")
+        case "set_target": return ("sky.transit", "Made \(s("query")) the target")
+        case "target_coverage": return ("sky.transit", "Checked which surveys cover \(s("query"))")
         case "start_target": return ("folder.badge.plus", "Started a project on \(s("name").isEmpty ? s("query") : s("name"))")
         case "start_example": return ("folder.badge.plus", "Set up \(s("example") == "wise-0855" ? "WISE 0855−0714" : "TIC 1504460")")
         case "suggest_two_dip_targets": return ("binoculars", "Picked stars that dipped twice")
@@ -376,7 +376,7 @@ enum ToolGuide {
         case "add_evidence": return ("plus", "Added evidence to \(s("candidate"))")
         case "set_status": return ("checkmark.seal", "Marked \(s("candidate")) as \(Candidate.labels[s("status")]?.lowercased() ?? s("status"))")
         case "list_candidates": return ("list.bullet", "Reviewed the finds")
-        case "add_control": return ("scope", "Registered a control: \(s("name"))")
+        case "add_control": return ("sky.transit", "Registered a control: \(s("name"))")
         case "write_summary": return ("doc.richtext", "Wrote the run summary")
         case "write_report": return ("doc.richtext", "Wrote the search report")
         case "document_project": return ("book.closed", "Updated the research record")
@@ -393,14 +393,14 @@ enum ToolGuide {
         case "second_look_failed": return ("person.2", "No second opinion on \(s("candidate"))")
         case "start_from_chat": return ("folder.badge.plus", "Wrote the chat into the project")
         case "check_before_publishing": return ("checkmark.shield", "Checked the project before publishing")
-        case "calibration_site": return ("scope", "Picked a calibration site")
+        case "calibration_site": return ("sky.transit", "Picked a calibration site")
         case "record_calibration": return ("checkmark.seal", "Recorded the calibration")
         case "start_calibration": return ("eye.slash", "Started the calibration test")
         case "quick_look": return ("eye", s("place").isEmpty ? "Took a quick look" : "Took a quick look at \(s("place"))")
         case "start_test": return ("eye.slash", "Started a blind test")
         case "score_test": return ("target", "Scored the blind test")
         case "run_status": return ("gauge", "Checked the run status")
-        default: return ("scope", tool)
+        default: return ("sky.transit", tool)
         }
     }
 }

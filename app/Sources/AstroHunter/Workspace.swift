@@ -971,7 +971,7 @@ struct MapView: View {
                     if tile.status != "unreadable" {
                         Button {
                             app.ask("Look at tile \(tile.id) in two renderings and tell me what you see. Record your verdict.")
-                        } label: { Label("Ask the agent", glyph: "scope") }
+                        } label: { Label("Ask the agent", glyph: "sky.transit") }
                         .buttonStyle(SecondaryButton())
                         .help("Starts a chat in which the agent looks at this tile in two renderings and records a verdict.")
                     }
@@ -1742,7 +1742,7 @@ struct NotesView: View {
                     } else if part == "method" {
                         Text("This project was made before projects had a method file.").font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.dim)
                         Button { app.ask("Write METHODOLOGY.md for this project: the order of work AstroHunter follows (read, get the ground, look at the tiles, mark finds, check, search what is published, suggest decisions, summarise), the rules, and a Lessons section with anything the notes so far have taught. No coordinates.") } label: {
-                            Label("Ask the agent to write it", glyph: "scope")
+                            Label("Ask the agent to write it", glyph: "sky.transit")
                         }
                         .buttonStyle(SecondaryButton())
                     } else {

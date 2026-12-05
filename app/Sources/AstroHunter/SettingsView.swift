@@ -757,7 +757,7 @@ private struct PrivacyTable: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            row("scope", "Positions", "in each project's case record: in astronomy a position names the target, so it goes with the project")
+            row("sky.transit", "Positions", "in each project's case record: in astronomy a position names the target, so it goes with the project")
             Hairline()
             row("doc.text", "Records, notes and reports", "in the project folder; a report is a draft only you send")
             Hairline()
@@ -953,7 +953,7 @@ private struct ToolsSettings: View {
             arrow
             step("The agent uses two tools", "wrench.and.screwdriver") {
                 VStack(alignment: .leading, spacing: 4) {
-                    Label("Find a star", systemImage: "scope")
+                    Label("Find a star", systemImage: "star.circle")
                     Label("List the observations", systemImage: "tray.full")
                 }
                 .foregroundStyle(Theme.tan)

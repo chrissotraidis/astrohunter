@@ -11,7 +11,7 @@ struct CaseTimeline: View {
     private static let icons: [(prefix: String, icon: String)] = [
         ("Prediction", "lock"), ("Reveal", "eye"), ("Results", "chart.xyaxis.line"), ("Checks", "checklist"), ("Second opinion", "person.2"),
         ("Mark", "pin"), ("Blink mark", "pin"), ("Decision", "hand.raised"), ("Decided", "hand.raised"), ("Fetch", "tray.and.arrow.down"),
-        ("Target", "scope"), ("Run summary", "text.alignleft"), ("Start", "sparkle"), ("Pictures of", "photo.stack"),
+        ("Target", "sky.transit"), ("Run summary", "text.alignleft"), ("Start", "sparkle"), ("Pictures of", "photo.stack"),
         ("Light curves around", "chart.xyaxis.line"),
     ]
 

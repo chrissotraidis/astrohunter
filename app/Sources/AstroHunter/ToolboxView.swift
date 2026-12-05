@@ -873,7 +873,7 @@ private struct DataTab: View {
         }
         if let picked {
             HStack(spacing: 10) {
-                Image(systemName: "scope").foregroundStyle(Theme.tan)
+                Image(systemName: "star.circle").foregroundStyle(Theme.tan)
                 Text(String(format: "RA %.2f°, Dec %+.2f°: ", picked.ra, picked.dec).replacingOccurrences(of: "-", with: "−")
                      + (TESSCoverage.sectors(ra: picked.ra, dec: picked.dec) > 0 ? "\(shown.count) sources reach it." : "TESS has not looked here. \(shown.count) sources reach it."))
                     .font(.system(size: 13.5 * Theme.scale, weight: .medium)).fixedSize(horizontal: false, vertical: true)

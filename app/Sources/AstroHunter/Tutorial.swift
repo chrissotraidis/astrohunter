@@ -134,7 +134,7 @@ struct CoachBar: View {
         if let step = app.tutorialStep {
             HStack(alignment: .center, spacing: 12) {
                 Group {
-                    if step.working { TransitIndicator(size: 16) } else { Glyph(name: "scope", size: 16 * Theme.scale).foregroundStyle(Theme.tan) }
+                    if step.working { TransitIndicator(size: 16) } else { Glyph(name: "sky.transit", size: 16 * Theme.scale).foregroundStyle(Theme.tan) }
                 }
                 .frame(width: 30)
                 VStack(alignment: .leading, spacing: 2) {

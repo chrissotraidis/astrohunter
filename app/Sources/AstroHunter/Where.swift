@@ -260,7 +260,7 @@ struct SliceChart: View {
 struct UsageDial: View {
     let left: Int
     var size: CGFloat = 22
-    /// The number in the middle, for the larger dial in Settings; the small one carries the trowel.
+    /// The number in the middle, for the larger dial in Settings; the small one carries the transit drawing.
     var number = false
 
     private var color: Color { left < AppState.opinionFloor ? Theme.amber : Theme.green }
@@ -273,7 +273,7 @@ struct UsageDial: View {
             if number {
                 Text("\(left)%").font(.system(size: size * 0.27, weight: .semibold)).monospacedDigit().foregroundStyle(Theme.text)
             } else {
-                Glyph(name: "scope", size: size * 0.4, weight: .medium).foregroundStyle(color)
+                Glyph(name: "sky.transit", size: size * 0.4, weight: .medium).foregroundStyle(color)
             }
         }
         .frame(width: size, height: size)

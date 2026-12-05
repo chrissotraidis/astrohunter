@@ -309,7 +309,7 @@ struct QuickLookCard: View {
                 Text(caption).font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.faint).lineLimit(2)
                 Spacer(minLength: 8)
                 if box.count == 4 {
-                    Button { app.searchHere(name: name, box: box) } label: { Label("Search this properly", glyph: "scope") }
+                    Button { app.searchHere(name: name, box: box) } label: { Label("Search this properly", glyph: "sky.transit") }
                         .buttonStyle(SecondaryButton())
                         .help("Make a project here and run the whole search: every tile, the checks, what is published, and a report.")
                 }
