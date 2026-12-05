@@ -122,7 +122,7 @@ What you look at is the sky: light curves with each predicted window marked, dat
 - **The build plan** is [docs/loops/BUILD_LOOP.md](docs/loops/BUILD_LOOP.md), with goals checked in the running app and a log of what was seen.
 - **The comparison with Dighouse** is [docs/PARITY.md](docs/PARITY.md).
 - **The research** is in [research/HANDOFF.md](research/HANDOFF.md), with the first build decision in [research/BUILD.md](research/BUILD.md) and the science review, interface research and replay packet in [research/evidence](research/evidence).
-- **The name** was chosen on 5 December 2026. The checks behind it are in [research/NAME.md](research/NAME.md).
+- **The name** was chosen on 4 December 2026. The checks behind it are in [research/NAME.md](research/NAME.md).
 - **Rules for agents** working here are in [AGENTS.md](AGENTS.md).
 
 ### Replay the first star

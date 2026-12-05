@@ -1,0 +1,3 @@
+# Text files are checked out with plain line ends on every system, so the tools, the tests and a project's records
+# read the same on a Mac and on Windows whatever git is set to do there.
+* text=auto eol=lf

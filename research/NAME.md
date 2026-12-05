@@ -1,8 +1,8 @@
 # The name: AstroHunter
 
-Chosen by Chris on 5 December 2026, after five rounds. He asked for "astro" or "astronomy" in the name so people know at once what it is. Spoken aloud it works: "Open AstroHunter", "I found it in AstroHunter". Write it as one word with two capitals everywhere.
+Chosen by Chris on 4 December 2026, after five rounds. He asked for "astro" or "astronomy" in the name so people know at once what it is. Spoken aloud it works: "Open AstroHunter", "I found it in AstroHunter". Write it as one word with two capitals everywhere.
 
-These checks were run on 4 and 5 December 2026. They show what was found in these sources. They are not a legal clearance and say nothing about countries other than the United States.
+These checks were run on 4 December 2026. They show what was found in these sources. They are not a legal clearance and say nothing about countries other than the United States.
 
 | Where | What was found |
 |---|---|

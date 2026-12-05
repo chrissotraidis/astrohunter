@@ -1,0 +1,50 @@
+{
+ "about": "What the tools themselves say of tests/fixtures/shared/project (make_project.py writes this file).",
+ "finds": [
+  "C-001",
+  "C-002",
+  "C-003",
+  "C-004",
+  "C-005",
+  "C-006",
+  "C-007",
+  "C-008",
+  "C-009"
+ ],
+ "statuses": {
+  "C-001": "flagged",
+  "C-002": "flagged",
+  "C-003": "flagged",
+  "C-004": "flagged",
+  "C-005": "flagged",
+  "C-006": "flagged",
+  "C-007": "modern",
+  "C-008": "flagged",
+  "C-009": "flagged"
+ },
+ "kept_on_the_map": [
+  "C-004"
+ ],
+ "height_words": {
+  "C-001": "rises 1.2 m above the ground around it",
+  "C-002": "1.4 m above the line between the slice's ends",
+  "C-003": "0.9 m below the ground around it",
+  "C-004": "rises 0.5 m above the ground around it",
+  "C-005": "rises 1.1 m above the ground around it",
+  "C-006": "rises 0.4 m above the ground around it",
+  "C-007": "1.4 m above the line between the slice's ends",
+  "C-008": "1.4 m above the line between the slice's ends",
+  "C-009": "height not measured"
+ },
+ "roles": {
+  "lead": "C-001",
+  "routine": "C-002",
+  "disputed": "C-003",
+  "kept": "C-004",
+  "promoted": "C-005",
+  "raised": "C-006",
+  "decided": "C-007",
+  "named": "C-008",
+  "open": "C-009"
+ }
+}

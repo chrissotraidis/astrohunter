@@ -1,0 +1,546 @@
+{
+ "about": "Small questions with one right answer, asked of both apps: each row is what goes in and what must come out. The Swift tests (SharedFixtureTests.swift) and the C# tests (SharedCasesTests.cs) read this file.",
+ "chat_titles": [
+  [
+   "Use find_gaps on the Middle Usumacinta region (west -91.6, south 17.4, east -91.",
+   "Use find_gaps on the Middle Usumacinta region"
+  ],
+  [
+   "Look at 39.87398, -82.31794 again",
+   "Look at again"
+  ],
+  [
+   "Check C-008 near lat 38.6",
+   "Check C-008 near"
+  ],
+  [
+   "Prior-art sweep",
+   "Prior-art sweep"
+  ],
+  [
+   "Search on its own 2",
+   "Search on its own 2"
+  ],
+  [
+   "Fetch 2.5 km² of OH_Statewide_Phase2_4_2020",
+   "Fetch 2.5 km² of OH_Statewide_Phase2_4_2020"
+  ],
+  [
+    "-45.6789",
+   "Chat"
+  ]
+ ],
+ "newer_engine": [
+  [
+   "codex-cli 0.172.0",
+   "codex-cli 0.171.0-alpha.13.2",
+   true
+  ],
+  [
+   "codex-cli 0.167.0",
+   "codex-cli 0.167.0-alpha.4",
+   true
+  ],
+  [
+   "codex-cli 0.167.0-alpha.4",
+   "codex-cli 0.167.0",
+   false
+  ],
+  [
+   "codex-cli 0.146.0",
+   "codex-cli 0.167.0",
+   false
+  ],
+  [
+   "codex-cli 0.167.0",
+   "codex-cli 0.167.0",
+   false
+  ],
+  [
+   "codex-cli 1.0",
+   "",
+   true
+  ]
+ ],
+ "command_words": [
+  [
+   "cat RESEARCH.md",
+   "Read RESEARCH.md"
+  ],
+  [
+   "sed -n '1,40p' notes/INDEX.md candidates/C-003.md",
+   "Read INDEX.md, C-003.md"
+  ],
+  [
+   "head -5",
+   "Read a file"
+  ],
+  [
+   "ls -la candidates",
+   "Looked through the project folder"
+  ],
+  [
+   "rg -n mound notes/2026-11-20.md",
+   "Searched 2026-11-20.md"
+  ],
+  [
+   "grep -c x",
+   "Searched the files"
+  ],
+  [
+   "wc -l RESEARCH.md",
+   "Counted lines in RESEARCH.md"
+  ],
+  [
+   "python3 -c \"print(1.46, 'C-003.')\"",
+   "Ran a Python script"
+  ],
+  [
+   "curl -s https://example.org/a.json",
+   "Fetched a web address"
+  ],
+  [
+   "git status",
+   "Ran a command"
+  ],
+  [
+   "",
+   "Ran a command"
+  ]
+ ],
+ "readable_links": [
+  [
+   "https://api.datacite.org/dois/10.5069/G9VT1Q1G",
+   "https://doi.org/10.5069/G9VT1Q1G"
+  ],
+  [
+   "https://api.crossref.org/works/10.2307/503404",
+   "https://doi.org/10.2307/503404"
+  ],
+  [
+   "https://api.openalex.org/works/W2741809807",
+   "https://openalex.org/W2741809807"
+  ],
+  [
+   "https://api.openalex.org/works/doi:10.1179/mca.2013.008",
+   "https://doi.org/10.1179/mca.2013.008"
+  ],
+  [
+   "https://example.org/paper.pdf",
+   "https://example.org/paper.pdf"
+  ],
+  [
+   "not a link",
+   "not a link"
+  ],
+  [
+   "",
+   ""
+  ]
+ ],
+ "command_split": [
+  [
+   "\"/Applications/My Tools/server\"  --flag \"two words\"",
+   [
+    "/Applications/My Tools/server",
+    "--flag",
+    "two words"
+   ]
+  ],
+  [
+   "uvx some-server",
+   [
+    "uvx",
+    "some-server"
+   ]
+  ],
+  [
+   "",
+   []
+  ]
+ ],
+ "usage_left": [
+  [
+   {
+    "primary": {
+     "usedPercent": 36
+    },
+    "secondary": null
+   },
+   64
+  ],
+  [
+   {
+    "primary": {
+     "usedPercent": 36
+    },
+    "secondary": {
+     "usedPercent": 91
+    }
+   },
+   9
+  ],
+  [
+   {
+    "primary": {
+     "usedPercent": 120
+    }
+   },
+   0
+  ],
+  [
+   {},
+   null
+  ]
+ ],
+ "mentions_visible": [
+  [
+   "Look at @C-001 again\n\nReferences for the @ mentions above:\n- @C-001: the find C-001",
+   "Look at @C-001 again"
+  ],
+  [
+   "Nothing to hide",
+   "Nothing to hide"
+  ]
+ ],
+ "mention_query": [
+  [
+   "Look at @c-0",
+   "c-0"
+  ],
+  [
+   "Look at @",
+   ""
+  ],
+  [
+   "Look at C-001",
+   null
+  ],
+  [
+   "/decide @c",
+   null
+  ]
+ ],
+ "tool_lines": [
+  [
+   "find_place",
+   {
+    "query": "Poverty Point"
+   },
+   "mappin.and.ellipse",
+   "Looked up Poverty Point"
+  ],
+  [
+   "view_tile",
+   {
+    "project": "x",
+    "tile": "t1-r002c003",
+    "style": "local_relief"
+   },
+   "eye",
+   "Looked at tile r002c003, local relief"
+  ],
+  [
+   "record_verdict",
+   {
+    "tile": "t1-r002c003",
+    "verdict": "nothing"
+   },
+   "checkmark",
+   "Tile r002c003: nothing"
+  ],
+  [
+   "cut_section",
+   {
+    "tile": "t1-r002c003"
+   },
+   "dig.layers",
+   "Cut a slice on tile r002c003"
+  ],
+  [
+   "cut_section",
+   {
+    "tile": "t1-r002c003",
+    "candidate": "C-004"
+   },
+   "dig.layers",
+   "Cut a slice through C-004"
+  ],
+  [
+   "fetch_terrain",
+   {
+    "dataset": "usgs:LA_Northeast_2020"
+   },
+   "arrow.down.circle",
+   "Fetched the ground from LA_Northeast_2020"
+  ],
+  [
+   "check_finds",
+   {
+    "candidates": "all"
+   },
+   "dig.layers",
+   "Checked every open find: slices, shapes, open maps"
+  ],
+  [
+   "check_finds",
+   {
+    "candidates": "C-001,C-002"
+   },
+   "dig.layers",
+   "Checked C-001,C-002: slices, shapes, open maps"
+  ],
+  [
+   "read_source",
+   {
+    "url": "https://www.example.org/report.pdf"
+   },
+   "doc.text.magnifyingglass",
+   "Opened a source: www.example.org"
+  ],
+  [
+   "log_source",
+   {
+    "status": "could_not_open",
+    "title": "Barrows of the Downs"
+   },
+   "text.book.closed",
+   "Logged a source (could not open): Barrows of the Downs"
+  ],
+  [
+   "set_status",
+   {
+    "candidate": "C-002",
+    "status": "already_published"
+   },
+   "checkmark.seal",
+   "Marked C-002 as already published"
+  ],
+  [
+   "quick_look",
+   {},
+   "eye",
+   "Took a quick look"
+  ],
+  [
+   "some_new_tool",
+   {},
+   "dig.trowel",
+   "some_new_tool"
+  ]
+ ],
+ "workflow_names": [
+  [
+   "Run the whole search for this project, as it was asked before.",
+   "Find and report back"
+  ],
+  [
+   "I want to contribute but do not know what to research. Anything.",
+   "What should I research?"
+  ],
+  [
+   "Where is Poverty Point?",
+   null
+  ]
+ ],
+ "retry_delay": [
+  [
+   {
+    "message": "429 Too Many Requests"
+   },
+   0,
+   15
+  ],
+  [
+   {
+    "message": "429 Too Many Requests"
+   },
+   2,
+   60
+  ],
+  [
+   {
+    "message": "rate limit",
+    "retryAfterSeconds": 90
+   },
+   0,
+   90
+  ],
+  [
+   {
+    "message": "rate limit",
+    "retryAfter": 4
+   },
+   1,
+   30
+  ],
+  [
+   {
+    "message": "Rate limit reached. Please try again in 42.5s."
+   },
+   0,
+   42.5
+  ],
+  [
+   {
+    "message": "x",
+    "headers": {
+     "Retry-After": "120"
+    }
+   },
+   0,
+   120
+  ]
+ ],
+ "slash_parse": [
+  [
+   "/look",
+   "look",
+   ""
+  ],
+  [
+   "/Goal  search this area ",
+   "goal",
+   "search this area"
+  ],
+  [
+   "/",
+   "",
+   ""
+  ],
+  [
+   "look at this",
+   null,
+   null
+  ],
+  [
+   "/rename\nNorth field",
+   null,
+   null
+  ]
+ ],
+ "slash_matches": [
+  [
+   "/new",
+   [
+    "new",
+    "new-project",
+    "fork"
+   ]
+  ],
+  [
+   "/se",
+   [
+    "second-opinion",
+    "research"
+   ]
+  ],
+  [
+   "/sli",
+   [
+    "check"
+   ]
+  ],
+  [
+   "/goal keep going",
+   [
+    "goal"
+   ]
+  ],
+  [
+   "/zz",
+   []
+  ],
+  [
+   "plain words",
+   []
+  ]
+ ],
+ "clean_titles": [
+  [
+   "\"Open lidar at Poverty Point.\"",
+   "Open lidar at Poverty Point"
+  ],
+  [
+   "**Ring ditch in the north field**\nA second line",
+   "Ring ditch in the north field"
+  ],
+  [
+   "one two three four five six seven eight",
+   "one two three four five six"
+  ],
+  [
+   "",
+   ""
+  ]
+ ],
+ "reach_place": [
+  [
+   -98.0,
+   39.0,
+   "United States"
+  ],
+  [
+   10.0,
+   61.0,
+   "Norway"
+  ],
+  [
+   -1.64,
+   42.81,
+   "Navarre, Spain"
+  ],
+  [
+   -8.0,
+   53.0,
+   "Irish waters"
+  ],
+  [
+   -30.0,
+   40.0,
+   null
+  ],
+  [
+   2.0,
+   47.0,
+   "France"
+  ]
+ ],
+ "newer_release": [
+  [
+   "v0.10.0",
+   "0.9.2",
+   true
+  ],
+  [
+   "0.2.1",
+   "0.2.1",
+   false
+  ],
+  [
+   "v0.3",
+   "0.2.9",
+   true
+  ],
+  [
+   "0.2.0",
+   "0.2.1",
+   false
+  ],
+  [
+   "V1.0",
+   "0.99.0",
+   true
+  ]
+ ],
+ "clean_report": [
+  [
+   "Stopped at 12.34567, -45.67891 in tile r001c002",
+   "Stopped at [removed], [removed] in tile r001c002"
+  ],
+  [
+   "Engine: Codex 0.172.0",
+   "Engine: Codex 0.172.0"
+  ]
+ ]
+}

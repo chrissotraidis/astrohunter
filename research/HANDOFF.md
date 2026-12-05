@@ -1,6 +1,6 @@
 # AstroHunter — research handoff
 
-> **Decisions since this handoff (5 December 2026).** The app is named AstroHunter ([NAME.md](NAME.md)). It is built from the latest public Dighouse on `main`, Mac first, with Windows later in its own loop, so the Mac and Windows parity test below moves out of the first milestone. The build plan is [docs/loops/BUILD_LOOP.md](../docs/loops/BUILD_LOOP.md).
+> **Decisions since this handoff (4 December 2026).** The app is named AstroHunter ([NAME.md](NAME.md)). It is built from the latest public Dighouse on `main`, Mac first, with Windows later in its own loop, so the Mac and Windows parity test below moves out of the first milestone. The build plan is [docs/loops/BUILD_LOOP.md](../docs/loops/BUILD_LOOP.md).
 
 Prepared 5 December 2026. The experiments and community survey describe a 4 December snapshot. This is the starting point for a technical discussion with Chris, the author of Dighouse.
 
