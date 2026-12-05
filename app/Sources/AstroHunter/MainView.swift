@@ -312,7 +312,7 @@ struct Sidebar: View {
                 // The mark and the name are the way home, as a logo is on a website.
                 Button { app.goHome() } label: {
                     HStack(spacing: 10) {
-                        MoundMark(working: !chat.live.isEmpty || app.secondLookBusy != nil || app.starting, lively: true).frame(width: 34, height: 15)
+                        TransitMark(working: !chat.live.isEmpty || app.secondLookBusy != nil || app.starting, lively: true).frame(width: 34, height: 15)
                         Text("AstroHunter").font(.system(size: 15 * Theme.scale, weight: .bold))
                     }
                     .contentShape(Rectangle())

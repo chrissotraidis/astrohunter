@@ -149,6 +149,23 @@ Parity: the welcome guides match in layout and words, because nothing has been a
 
 Left out of the copy: `windows/`, the Windows-only checks (`test_windows_parity.py`, `check_both_apps.sh`, `port_swift_data.py`, `words_parity.py`) and the release workflow, which built the Windows installer. CI runs the people-only check, the offline tests on Ubuntu and macOS, and the Mac app.
 
-Found on the way: this Mac's Documents folder syncs to iCloud, and macOS marked uv's `.pth` files hidden, so `import astrohunter` failed. AGENTS.md says how to avoid it. The checkout is `~/Documents/GitHub/astrohunter`.
+Found on the way: this Mac's Documents folder syncs to iCloud, and macOS marked uv's `.pth` files hidden, so `import astrohunter` failed. During G1 iCloud also made "name 2" copies of 227 files, Git's index among them. The checkout moved to `~/Developer/astrohunter`, a fresh clone, and AGENTS.md says to keep it out of iCloud.
 
 Not checked: the update check (there are no AstroHunter releases), and where projects go (no project made yet).
+
+### 2026-12-04 · G1, night look
+
+| Check | Result | What was seen |
+|---|---|---|
+| Night, Dusk and Graphite | Passed | Earth and Canopy became Night (the default) and Dusk. Choosing Dusk in Settings › How it looks recoloured the window in place, and Night brought it back. [Looks](build/g1-looks-astrohunter.png) · [Dusk](build/g1-dusk-astrohunter.png) |
+| The icon and the mark | Passed | The app icon is the planet crossing a star (D2), shown in the welcome guide, the Dock and About once Launch Services was told of the new build. The lidar mound mark became a transit mark: a planet crosses a star and the line below dips as it passes, slowly when idle and quickly while the agent works |
+| Contrast | Passed | Measured on raised surfaces, every text colour beats Dighouse's Earth look: text 13.7 against 11.7, dim 7.8 against 6.8, faint 4.3 against 3.7, labels 9.9 against 7.1. Dusk is within 0.3 of Night |
+| Home, a chat, Settings and the Toolbox at 1440 × 900 | Passed | Side by side with Dighouse at the same size, the four pages have the same layout, spacing and controls. [Home](build/g1-home-1440-astrohunter.png) and [Dighouse's](build/g1-home-1440-dighouse.png) · [Chat](build/g1-chat-1440-astrohunter.png) and [Dighouse's](build/g1-chat-1440-dighouse.png) · [Toolbox](build/g1-toolbox-1440-astrohunter.png) and [Dighouse's](build/g1-toolbox-1440-dighouse.png) · [Settings](build/g1-settings-1440-astrohunter.png) and [Dighouse's](build/g1-settings-1440-dighouse.png) |
+| The same four at 1280 × 800 in the largest text | Passed | Nothing truncated. Settings' "Account and models" wraps to two lines in its side list, as it does in Dighouse. [Home](build/g1-home-1280-largest-astrohunter.png) · [Settings](build/g1-settings-1280-largest-astrohunter.png) · [Chat](build/g1-chat-1280-largest-astrohunter.png) · [Toolbox](build/g1-toolbox-1280-largest-astrohunter.png) |
+| Tests | Passed | `uv run pytest -q`: 77 passed. `swift test`: 32 tests, no failures |
+
+Not checked: the Small, Large and Larger text sizes one by one (Standard and Largest were), and the 1280 × 800 pages in Dusk and Graphite.
+
+Found on the way: the copied `.gitignore` lines `data/` and `private/` matched a test fixture's `private/` folder, so a fresh clone lost it and one Swift test failed. They now match only the top of the repository. `bundle.sh` clears Finder information before signing, because codesign refused files from the iCloud folder and the build fell back to an unsigned app.
+
+Still Dighouse's until later goals: the welcome guide's words and Serpent Mound slider (G9, G11), Home's headline and slider (G9), and the archaeology words across the chat and Toolbox (G3 to G11).

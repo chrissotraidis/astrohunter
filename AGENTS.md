@@ -51,6 +51,6 @@ app/scripts/bundle.sh                  # a build in app/build/AstroHunter.app
 app/scripts/qa.sh                      # every check in one command
 ~~~
 
-On a Mac whose Documents folder syncs to iCloud, keep the Python environment outside it (`export UV_PROJECT_ENVIRONMENT=~/Library/Caches/AstroHunter-dev/venv`). If `import astrohunter` fails after `uv sync`, macOS has marked the environment's `.pth` files hidden, and Python skips hidden `.pth` files: run `chflags nohidden` on them.
+Keep the checkout outside any folder that syncs to iCloud, such as `~/Developer/astrohunter`. In a synced Documents folder, iCloud makes "name 2" copies of files, including Git's own index, and marks uv's `.pth` files hidden so `import astrohunter` fails.
 
 To compare with Dighouse, build it from the commit in the build loop's log (`app/scripts/bundle.sh` in a Dighouse checkout) and run both apps side by side. They keep separate settings, projects and keychain entries.

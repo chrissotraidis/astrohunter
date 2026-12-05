@@ -46,7 +46,7 @@ A goal that touches a row updates it in the same pull request. Before a goal is 
 | Chat: `/` commands, `@` mentions, ⌘K, the usage dial, Stop | The same | Same | Not built | |
 | The Toolbox | The same, with the astronomy tools by stage and the archives with their live status | Same | Not built | |
 | Settings: accounts, models, How it runs, keys, Space used with Clear | The same | Same | Not built | |
-| Three looks and five text sizes | The same, with night looks | Same | Not built | |
+| Three looks and five text sizes | Night, Dusk and Graphite, and the same five text sizes | Same | Works: looks switch in place, nothing truncates at Largest at 1280 × 800, contrast above Dighouse's | 2026-12-04 |
 | Notifications when a search is done | The same | Same | Not built | |
 | Staying awake while a search runs | The same | Same | Not built | |
 | Report a problem, with coordinates taken out | Report a problem, with keys and personal paths taken out | Adapted | Not built | |

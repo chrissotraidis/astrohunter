@@ -965,10 +965,10 @@ struct ForestReveal: View {
     }
 }
 
-/// The AstroHunter mark, as in the app icon: a line of ground with a mound in it, and the canopy above.
-/// A pass of light sweeps across it, the way a lidar flight passes over the ground: slowly while the app is idle,
-/// quickly and brightly while the agent works, and once more when the pointer moves over it.
-struct MoundMark: View {
+/// The AstroHunter mark, as in the app icon: a star, a planet crossing it, and the line of the star's light below.
+/// The planet crosses slowly while the app is idle, quickly while the agent works, and once more when the pointer moves
+/// over it. The line dips while the planet is in front of the star, as a real light curve does.
+struct TransitMark: View {
     var working = false
     var lively = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -977,37 +977,45 @@ struct MoundMark: View {
     var body: some View {
         let moving = (lively || working || hover) && !reduceMotion
         TimelineView(.animation(minimumInterval: 1 / 30, paused: !moving)) { timeline in
-            let period = working ? 1.2 : hover ? 1.5 : 2.6
-            let phase = moving ? timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period) / period : -1
-            Canvas { context, size in draw(context, size, sweep: phase, strength: working || hover ? 1 : 0.9) }
+            let period = working ? 1.6 : hover ? 2.0 : 3.4
+            let phase = moving ? timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period) / period : 0.5
+            Canvas { context, size in draw(context, size, phase: phase) }
         }
         .onHover { hover = $0 }
         .accessibilityHidden(true)
     }
 
-    /// sweep runs from 0 to 1 across the mark; below 0 the mark is still.
-    private func draw(_ context: GraphicsContext, _ size: CGSize, sweep: Double, strength: CGFloat) {
-        let n = 15
-        let dot = size.width / CGFloat(n) * 0.62
-        func lift(_ t: CGFloat) -> CGFloat { exp(-pow((t - 0.5) / 0.17, 2)) }
-        for i in 0..<n {
-            let t = CGFloat(i) / CGFloat(n - 1)
-            // How close the pass is to this column: 1 under it, falling to 0 a few columns away.
-            let near = sweep < 0 ? 0 : strength * max(0, 1 - abs(t - CGFloat(sweep * 1.4 - 0.2)) / 0.18)
-            let x = t * (size.width - dot)
-            let ground = size.height - dot - lift(t) * size.height * 0.34
-            let grow = dot * (1 + 0.5 * near)
-            let groundRect = CGRect(x: x - (grow - dot) / 2, y: ground - (grow - dot) / 2, width: grow, height: grow)
-            context.fill(Path(ellipseIn: groundRect), with: .color(Theme.tan.opacity(0.7 + 0.3 * near)))
-            // The canopy follows the ground, in two staggered rows. Under the pass it fades, as if seen through.
-            for row in 1...2 where (i + row) % 2 == 0 && i > 0 && i < n - 1 {
-                let y = ground - CGFloat(row) * size.height * 0.27
-                if y >= 0 {
-                    context.fill(Path(ellipseIn: CGRect(x: x, y: y, width: dot, height: dot)),
-                                 with: .color(Theme.green.opacity(1 - 0.8 * near)))
-                }
-            }
+    /// phase runs from 0 to 1 as the planet crosses from left to right; 0.5 puts it in front of the star's centre.
+    private func draw(_ context: GraphicsContext, _ size: CGSize, phase: Double) {
+        let starRadius = size.height * 0.34
+        let star = CGPoint(x: size.width / 2, y: starRadius + size.height * 0.02)
+        let planetRadius = starRadius * 0.34
+        let planetX = size.width / 2 + CGFloat(phase - 0.5) * (starRadius * 2 + planetRadius * 4)
+        let planet = CGPoint(x: planetX, y: star.y + starRadius * 0.45)
+
+        // How far the planet is in front of the star: 1 at the centre, 0 once it is off the disc.
+        let cover = max(0, 1 - abs(planetX - star.x) / (starRadius + planetRadius))
+
+        let glow = Path(ellipseIn: CGRect(x: star.x - starRadius * 1.5, y: star.y - starRadius * 1.5, width: starRadius * 3, height: starRadius * 3))
+        context.fill(glow, with: .radialGradient(Gradient(colors: [Theme.tan.opacity(0.35), .clear]), center: star, startRadius: starRadius * 0.6, endRadius: starRadius * 1.5))
+        context.fill(Path(ellipseIn: CGRect(x: star.x - starRadius, y: star.y - starRadius, width: starRadius * 2, height: starRadius * 2)),
+                     with: .color(Theme.primary))
+        context.fill(Path(ellipseIn: CGRect(x: planet.x - planetRadius, y: planet.y - planetRadius, width: planetRadius * 2, height: planetRadius * 2)),
+                     with: .color(Theme.side))
+
+        // The light curve: flat, with a smooth dip as deep as the planet covers the star.
+        let baseline = size.height * 0.9
+        let depth = size.height * 0.16 * cover
+        var line = Path()
+        let steps = 40
+        for i in 0...steps {
+            let t = CGFloat(i) / CGFloat(steps)
+            let x = t * size.width
+            let dip = exp(-pow((x - star.x) / (size.width * 0.12), 2))
+            let point = CGPoint(x: x, y: baseline + depth * dip)
+            if i == 0 { line.move(to: point) } else { line.addLine(to: point) }
         }
+        context.stroke(line, with: .color(Theme.amber), style: StrokeStyle(lineWidth: max(1, size.height * 0.07), lineCap: .round, lineJoin: .round))
     }
 }
 
