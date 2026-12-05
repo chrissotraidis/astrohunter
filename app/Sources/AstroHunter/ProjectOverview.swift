@@ -259,7 +259,7 @@ struct ProjectOverview: View {
         }
         return Next(title: "This search is finished",
                     what: "Every find put to you is decided" + (store.onMap > 0 ? ", and \(store.onMap) find\(store.onMap == 1 ? " stays" : "s stay") on the map" : "") + ". The report says what was found, and the research record keeps the detail.",
-                    after: "", icon: "scope", label: app.latestReport == nil ? "Research record" : "Read the report",
+                    after: "", icon: "sky.transit", label: app.latestReport == nil ? "Research record" : "Read the report",
                     action: { if let report = app.latestReport { app.reportShown = report } else { app.showNotes("record") } }, other: widen)
     }
 
@@ -342,7 +342,7 @@ struct ProjectOverview: View {
                     .panel()
                     HStack(alignment: .center, spacing: 12) {
                         if let report = app.latestReport {
-                            Button { app.reportShown = report } label: { Label("Search report", glyph: "scope") }
+                            Button { app.reportShown = report } label: { Label("Search report", glyph: "sky.transit") }
                                 .buttonStyle(SecondaryButton()).help("The short report of what the last whole search found.")
                         }
                         Button { app.showNotes("record") } label: { Label("Research record", systemImage: "book.closed") }

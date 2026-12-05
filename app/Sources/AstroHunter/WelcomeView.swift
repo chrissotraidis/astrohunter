@@ -116,7 +116,7 @@ struct WelcomeView: View {
                     .font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.faint).fixedSize(horizontal: false, vertical: true)
             }
             HStack(alignment: .top, spacing: 10) {
-                point("scope", "The agent searches", "It fetches TESS light curves and NEOWISE images, and saves what it predicts before opening the later data.")
+                point("sky.transit", "The agent searches", "It fetches TESS light curves and NEOWISE images, and saves what it predicts before opening the later data.")
                 point("checklist", "Every find is checked", "The pixels, the quality flags, the catalogues, known asteroids, what is published, and a second model.")
                 point("person", "You decide", "Nothing is called new. Every step is kept, so a colleague can check it.")
             }
@@ -167,7 +167,7 @@ struct WelcomeView: View {
             Text("Your first search").font(.system(size: 32 * Theme.scale, weight: .bold))
             Text("Start with a star that dipped twice. Its prediction is saved and the later data held back, so you open them yourself and decide.")
                 .font(.system(size: 16 * Theme.scale)).foregroundStyle(Theme.dim).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
-            StartTile(icon: "scope", title: "Your first star",
+            StartTile(icon: "sky.transit", title: "Your first star",
                       text: "TIC 1504460, a few minutes: reveal the later TESS sectors, run the checks, ask a second model and decide.",
                       strong: true, grow: 1.12) { guided() }
                 .disabled(!app.modelReady)

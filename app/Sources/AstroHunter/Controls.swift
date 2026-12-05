@@ -981,8 +981,8 @@ struct TransitMark: View {
 
     var body: some View {
         let moving = (lively || working || hover) && !reduceMotion
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: !moving)) { timeline in
-            let period = working ? 1.6 : hover ? 2.0 : 3.4
+        TimelineView(.animation(minimumInterval: 1 / 60, paused: !moving)) { timeline in
+            let period = working ? 2.0 : hover ? 2.6 : 4.2
             let phase = moving ? timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period) / period : 0.5
             Canvas { context, size in draw(context, size, phase: phase) }
         }
@@ -990,36 +990,23 @@ struct TransitMark: View {
         .accessibilityHidden(true)
     }
 
-    /// phase runs from 0 to 1 as the planet crosses the star from left to right; 0.5 puts it at mid-transit. The
-    /// lines below bend into a dip under the star, deepest while the planet is in front of it, as in the app's icon.
+    /// The app's icon in miniature: a star with a planet crossing it, above two lines that bend into a dip beneath it,
+    /// as deep as the light the planet blocks. phase 0.5 is mid-transit, where it rests.
     private func draw(_ context: GraphicsContext, _ size: CGSize, phase: Double) {
-        let starRadius = size.height * 0.24
-        let star = CGPoint(x: size.width / 2, y: starRadius * 1.25)
-        let planetRadius = starRadius * 0.36
-        let planetX = star.x + CGFloat(phase - 0.5) * (starRadius * 2 + planetRadius * 4)
-        let planet = CGPoint(x: planetX, y: star.y + starRadius * 0.36)
-        // How far the planet is in front of the star: 1 at the centre, 0 once it is off the disc.
-        let cover = max(0, 1 - abs(planetX - star.x) / (starRadius + planetRadius))
-
-        let glow = Path(ellipseIn: CGRect(x: star.x - starRadius * 1.8, y: star.y - starRadius * 1.8, width: starRadius * 3.6, height: starRadius * 3.6))
-        context.fill(glow, with: .radialGradient(Gradient(colors: [Theme.amber.opacity(0.3), .clear]), center: star, startRadius: starRadius * 0.6, endRadius: starRadius * 1.8))
-        context.fill(Path(ellipseIn: CGRect(x: star.x - starRadius, y: star.y - starRadius, width: starRadius * 2, height: starRadius * 2)),
-                     with: .color(Color(red: 1, green: 0.84, blue: 0.56)))
-        var disc = context
-        disc.clip(to: Path(ellipseIn: CGRect(x: star.x - starRadius, y: star.y - starRadius, width: starRadius * 2, height: starRadius * 2)))
-        disc.fill(Path(ellipseIn: CGRect(x: planet.x - planetRadius, y: planet.y - planetRadius, width: planetRadius * 2, height: planetRadius * 2)),
-                  with: .color(Theme.side))
-
-        // Two lines, the upper one brighter and deeper.
-        for (k, top) in [size.height * 0.7, size.height * 0.88].enumerated() {
-            let depth = size.height * (0.12 - 0.05 * Double(k)) * (0.35 + 0.65 * cover)
+        let radius = min(size.height * 0.23, size.width * 0.2)
+        let star = CGPoint(x: size.width / 2, y: radius * 1.3)
+        let offset = Transit.offset(phase)
+        Transit.drawStar(context, at: star, radius: radius, offset: offset)
+        let blocked = Transit.blocked(offset)
+        for (k, top) in [size.height * 0.72, size.height * 0.9].enumerated() {
+            let depth = size.height * (0.1 - 0.04 * Double(k)) * (0.3 + 0.7 * blocked)
             var line = Path()
             for i in 0...40 {
-                let x = CGFloat(i) / 40 * size.width
+                let x = size.width * (0.04 + 0.92 * CGFloat(i) / 40)
                 let point = CGPoint(x: x, y: top + depth * exp(-pow((x - star.x) / (size.width * 0.2), 2)))
-                if i == 0 { line.move(to: point) } else { line.addLine(to: point) }
+                i == 0 ? line.move(to: point) : line.addLine(to: point)
             }
-            context.stroke(line, with: .color(Theme.amber.opacity(k == 0 ? 1 : 0.55)),
+            context.stroke(line, with: .color(Theme.amber.opacity(k == 0 ? 1 : 0.5)),
                            style: StrokeStyle(lineWidth: max(1, size.height * 0.065), lineCap: .round))
         }
     }

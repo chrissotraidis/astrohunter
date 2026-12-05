@@ -201,7 +201,7 @@ struct HomeView: View {
     private var ways: some View {
         PageSection(title: app.offersTutorial ? "" : "Start a new search") {
             LazyVGrid(columns: paths, spacing: 12) {
-                StartChoice(icon: "scope", title: "Pick a star",
+                StartChoice(icon: "sky.transit", title: "Pick a star",
                             text: "Name a star, a catalogue number or a position, and start a project there.", tint: Theme.sky) {
                     app.startProject()
                 }
@@ -459,7 +459,7 @@ private struct Desk: View {
                         ForEach(recents, id: \.ref.path) { row in
                             Button { app.open(row.ref) } label: {
                                 HStack(alignment: .center, spacing: 12) {
-                                    IconTile(name: "scope", size: 34)
+                                    IconTile(name: "sky.transit", size: 34)
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(row.ref.name).font(.system(size: 13.5 * Theme.scale, weight: .semibold))
                                             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)

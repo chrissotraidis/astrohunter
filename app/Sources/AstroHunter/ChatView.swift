@@ -45,7 +45,7 @@ private struct GoalBar: View {
     var body: some View {
         let title = ToolGuide.workflow(sentAs: objective)?.title ?? objective
         HStack(spacing: 10) {
-            Glyph(name: "scope", size: 14 * Theme.scale).foregroundStyle(Theme.tan)
+            Glyph(name: "sky.transit", size: 14 * Theme.scale).foregroundStyle(Theme.tan)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Goal: " + title).font(.system(size: 13 * Theme.scale, weight: .semibold)).lineLimit(1)
                 Text(chat.active.flatMap { chat.timed.status(for: $0) } ?? "The agent keeps working, turn after turn, until this is done or it needs you.")
@@ -619,7 +619,7 @@ private struct EmptyChat: View {
 
     /// Questions that show what the tools can answer before there is a project.
     private let questions: [(String, String)] = [
-        ("scope", "Which TESS sectors observed TIC 1504460, and what do they show?"),
+        ("sky.transit", "Which TESS sectors observed TIC 1504460, and what do they show?"),
         ("sparkles", "How fast does WISE 0855-0714 move across the sky?"),
         ("books.vertical", "Which public archives hold TESS and NEOWISE data, and what is in each?"),
         ("doc.text", "What has been published about stars that dipped twice in TESS?"),
@@ -871,7 +871,7 @@ struct Composer: View {
                     Spacer(minLength: 8)
                     Button { app.whatIs(place) } label: { Label("What is this star?", systemImage: "eye") }.buttonStyle(SecondaryButton())
                         .help("The agent looks \(place) up: what the catalogues call it, which surveys observed it and whether it is already known. No project is made.")
-                    Button { chat.draft = ""; app.startProject(at: place) } label: { Label("Start a project", systemImage: "scope") }
+                    Button { chat.draft = ""; app.startProject(at: place) } label: { Label("Start a project", systemImage: "star.circle") }
                         .buttonStyle(PrimaryButton())
                         .help("Opens New project with \(place) looked up, to make its project. Return asks the agent instead.")
                 }
@@ -1109,7 +1109,7 @@ struct Composer: View {
 
             Button { showFlows.toggle() } label: {
                 HStack(spacing: 4) {
-                    Glyph(name: "scope", size: 12.5 * Theme.scale)
+                    Glyph(name: "sky.transit", size: 12.5 * Theme.scale)
                     if wide { Text("Workflows").font(.system(size: 12.5 * Theme.scale)) }
                 }
                 .foregroundStyle(Theme.dim).padding(.horizontal, 8).frame(height: 30).contentShape(Rectangle())
