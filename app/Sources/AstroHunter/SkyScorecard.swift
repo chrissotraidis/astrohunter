@@ -70,6 +70,12 @@ struct SkyScorecardSheet: View {
                 .font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
             if let points = window["points"] as? [[Double]], !points.isEmpty {
                 WindowChart(drawn: [window], center: window["center"] as? Double ?? 0, duration: window["duration_hours"] as? Double ?? 3)
+            } else if let seasons = window["seasons"] as? [String], !seasons.isEmpty {
+                SeasonStrip(paths: seasons, years: window["years"] as? [Double] ?? [], predicted: window["predicted_xy"] as? [Double] ?? [],
+                            shape: window["shape"] as? [Int] ?? [101, 145])
+                Text(String(format: "A point moving %.1f arcseconds a year through the first three seasons. The ring marks where it should be in the last, held back until the track was saved.",
+                            window["speed_arcsec_yr"] as? Double ?? 0))
+                    .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint).fixedSize(horizontal: false, vertical: true)
             } else if let offset = window["offset_pixels"] as? Double {
                 Text(String(format: "A point moving %.1f arcseconds a year through three NEOWISE seasons lands %.2f pixel from where it was predicted in the fourth.",
                             window["speed_arcsec_yr"] as? Double ?? 0, offset))
@@ -202,5 +208,39 @@ struct SkyScorecardSheet: View {
             _ = try await app.engine.callTool("record_scorecard_baseline", ["run": id])
             await load()
         } catch { problem = "The baseline was not kept: \(error.localizedDescription)" }
+    }
+}
+
+/// The seasons of a blink side by side, oldest first, with a ring where the track predicts the point in the last one.
+private struct SeasonStrip: View {
+    let paths: [String]
+    let years: [Double]
+    let predicted: [Double]
+    let shape: [Int]
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(Array(paths.enumerated()), id: \.offset) { i, path in
+                VStack(spacing: 4) {
+                    if let image = NSImage(contentsOfFile: path) {
+                        Image(nsImage: image).resizable().interpolation(.none).aspectRatio(contentMode: .fit)
+                            .overlay {
+                                if i == paths.count - 1, predicted.count == 2, shape.count == 2 {
+                                    GeometryReader { geo in
+                                        // Row 0 of the grid is the south edge; the picture starts at the top.
+                                        let x = (predicted[0] + 0.5) / Double(shape[1]) * geo.size.width
+                                        let y = (Double(shape[0]) - 0.5 - predicted[1]) / Double(shape[0]) * geo.size.height
+                                        Circle().stroke(Theme.amber, lineWidth: 2).frame(width: 20, height: 20).position(x: x, y: y)
+                                    }
+                                }
+                            }
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                    }
+                    Text(i < years.count ? String(format: "%.0f", years[i]) + (i == paths.count - 1 ? ", held back" : "") : "")
+                        .font(.system(size: 11.5 * Theme.scale)).foregroundStyle(Theme.faint)
+                }
+            }
+        }
+        .frame(maxWidth: 640)
     }
 }
