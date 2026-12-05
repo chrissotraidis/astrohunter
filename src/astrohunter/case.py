@@ -205,13 +205,18 @@ WINDOW_STATES = {
     "lands": "Lands where predicted",
     "misses": "Misses the prediction",
     "nothing_there": "Nothing there",
+    "within_noise": "Within the noise",
 }
+
+# A dip counts when it is deeper than this many times the noise around its window (lightcurves.measure's noise_ppt).
+SIGNIFICANCE = 3.0
 
 
 def window_states(results: list[dict]) -> list[dict]:
     """What each predicted window showed, from the measurements at its centre. Two reductions of one sector are one
-    observation of the sky, so they are compared, never counted twice. Only the sign is read: no false-alarm
-    probability is estimated."""
+    observation of the sky, so they are compared, never counted twice. A window that dims, but by less than
+    SIGNIFICANCE times the noise around it in every reduction, is within the noise. No false-alarm probability is
+    estimated."""
     groups: dict[tuple, list[dict]] = {}
     if results and "predicted_xy" in results[0]:
         return [_motion_state(r) for r in results]
@@ -231,8 +236,13 @@ def window_states(results: list[dict]) -> list[dict]:
             state = "no_dip"
         else:
             state = "disagree"
+        noise = [r.get("noise_ppt") for r in rows if r.get("depth_ppt") is not None]
+        if state in ("dims", "both_dim") and all(n is not None for n in noise) and \
+                all(d < SIGNIFICANCE * n for d, n in zip(depths, noise)):
+            state = "within_noise"
         out.append({"sector": sector, "center": center, "state": state, "words": WINDOW_STATES[state],
-                    "reductions": {r.get("reduction"): r.get("depth_ppt") for r in rows}})
+                    "reductions": {r.get("reduction"): r.get("depth_ppt") for r in rows},
+                    "noise": {r.get("reduction"): r.get("noise_ppt") for r in rows}})
     return out
 
 

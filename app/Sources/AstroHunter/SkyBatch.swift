@@ -17,7 +17,7 @@ struct BatchSheet: View {
 
     private static let states: [String: (words: String, colour: Color)] = [
         "both_dim": ("Both reductions dim", Theme.green), "dims": ("Dims", Theme.green), "disagree": ("Reductions disagree", Theme.amber),
-        "no_dip": ("No dip", Theme.dim), "too_little_data": ("Too little data", Theme.faint),
+        "no_dip": ("No dip", Theme.dim), "too_little_data": ("Too little data", Theme.faint), "within_noise": ("Within the noise", Theme.tan),
     ]
 
     private var ranked: [JSON] {
@@ -124,7 +124,7 @@ struct BatchSheet: View {
     private func miniCurve(_ star: JSON) -> some View {
         let root = star["project"] as? String ?? ""
         let pid = star["prediction"] as? String ?? ""
-        let order = ["both_dim", "dims", "disagree", "no_dip", "too_little_data"]
+        let order = ["both_dim", "dims", "disagree", "within_noise", "no_dip", "too_little_data"]
         let windows = (star["windows"] as? [JSON] ?? []).sorted {
             (order.firstIndex(of: $0["state"] as? String ?? "") ?? 9) < (order.firstIndex(of: $1["state"] as? String ?? "") ?? 9)
         }

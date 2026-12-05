@@ -134,7 +134,10 @@ private struct HowTab: View {
             let onward = HStack(spacing: 10) {
                 Button { showTools = true } label: { Label("\(pack.tools.count) tool\(pack.tools.count == 1 ? "" : "s")", systemImage: "wrench.and.screwdriver") }
                     .buttonStyle(SecondaryButton()).help("The tools the agent uses at this stage")
-                    .popover(isPresented: $showTools, arrowEdge: .top) { ToolList(pack: pack).popoverSurface() }
+                    // A stage can list a dozen tools, so the list scrolls rather than run off the window at larger text.
+                    .popover(isPresented: $showTools, arrowEdge: .top) {
+                        ScrollView { ToolList(pack: pack) }.frame(maxHeight: 520).fixedSize(horizontal: true, vertical: false).popoverSurface()
+                    }
                 if let flow, app.state(of: flow).ready {
                     Button(flow.id == "research" ? "Suggest a target" : "Run this stage") { app.run(flow) }.buttonStyle(SecondaryButton())
                         .help(flow.scope == .project ? "Runs on the open project." : "Starts a chat.")

@@ -195,8 +195,8 @@ Yes. A project is a folder of Markdown and JSON records under git. Send the fold
 
 | Archive | What AstroHunter uses |
 |---|---|
-| [MAST](https://archive.stsci.edu/missions-and-data/tess/data-products) | TESS light curves (SPOC and QLP), target pixel files and full-frame cutouts |
-| [IRSA](https://irsa.ipac.caltech.edu/cloud_access/) | NEOWISE single exposures in W2, 2014 to 2024 |
+| [MAST](https://archive.stsci.edu/missions-and-data/tess/data-products) | TESS light curves (SPOC and QLP), target pixel files, full-frame cutouts and SPOC's data validation reports, and Kepler and K2 light curves |
+| [IRSA](https://irsa.ipac.caltech.edu/cloud_access/) | NEOWISE single exposures in W2, 2014 to 2024, and ZTF light curves in g, r and i |
 | [Gaia DR3](https://gea.esac.esa.int/archive/) via [VizieR](https://vizier.cds.unistra.fr/viz-bin/VizieR-3?-source=I/355/gaiadr3) | The stars brighter than G 18 around a target, drawn on its TESS pixels |
 | [SIMBAD](https://simbad.cds.unistra.fr/simbad/) and [VizieR](https://vizier.cds.unistra.fr/) | What is known about a star, the variable star index and the TESS eclipsing binaries, with CDS's Harvard mirror when Strasbourg does not answer |
 | [NASA Exoplanet Archive](https://exoplanetarchive.ipac.caltech.edu/) and [ExoFOP](https://exofop.ipac.caltech.edu/tess/) | Known planets, TESS candidates and what became of them |

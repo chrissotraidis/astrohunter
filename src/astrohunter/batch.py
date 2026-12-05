@@ -18,7 +18,7 @@ from . import case, lightcurves, server, targets
 from .project import Project, commit, projects_home
 from .sources import cache_dir
 
-WEIGHTS = {"both_dim": 2.0, "dims": 1.0, "disagree": 0.5, "no_dip": -1.0, "too_little_data": 0.0}
+WEIGHTS = {"both_dim": 2.0, "dims": 1.0, "disagree": 0.5, "within_noise": 0.0, "no_dip": -1.0, "too_little_data": 0.0}
 LATER_SECTORS = 4
 SAVED_BY_NOTE = ("Batch screen: of the orbits of 10 days or more, the one with the most predicted windows in the later "
                  "files, chosen from their headers before any flux was read.")

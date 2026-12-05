@@ -18,7 +18,7 @@ from pathlib import Path
 from mcp.server.mcpserver import Image, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
-from . import answers, archives, case, checks, discover, images, ledger, lightcurves, national, record, report, section, skychecks, sources, system, tiles, targets
+from . import answers, archives, moretools, case, checks, discover, images, ledger, lightcurves, national, record, report, section, skychecks, sources, system, tiles, targets
 from . import terrain as T
 from .project import Project, commit, slug
 
@@ -117,7 +117,8 @@ def set_target(project: str, query: str) -> dict:
 @tool
 def list_observations(project: str, survey: str = "tess", ra: float = -1, dec: float = 99) -> dict:
     """List what a survey holds for the project's target: survey "tess" for SPOC and QLP light curves, one per sector
-    and reduction, or "wise" for NEOWISE W2 exposures grouped into seasons.
+    and reduction; "wise" for NEOWISE W2 exposures grouped into seasons; "kepler" or "k2" for long-cadence light curves
+    by quarter or campaign (times in BKJD); or "ztf" for ZTF light curves by filter (MJD, magnitudes).
 
     For "wise", ra and dec (degrees) list the exposures covering another point, such as the middle of a moving
     object's path; by default the target's position.
@@ -137,8 +138,12 @@ def list_observations(project: str, survey: str = "tess", ra: float = -1, dec: f
     elif survey == "wise":
         where = (ra, dec) if 0 <= ra < 360 and -90 <= dec <= 90 else (t["ra_deg"], t["dec_deg"])
         listed = archives.wise_frames(*where)
+    elif survey in ("kepler", "k2"):
+        listed = moretools.kepler_light_curves(t["ra_deg"], t["dec_deg"], survey, t["ids"].get("TIC", ""))
+    elif survey == "ztf":
+        listed = moretools.ztf_light_curves(t["ra_deg"], t["dec_deg"])
     else:
-        raise ValueError('survey is "tess" or "wise".')
+        raise ValueError('survey is "tess", "wise", "kepler", "k2" or "ztf".')
     if listed["status"] == "found":
         case.save_available(p, survey, listed)
     shown = [{k: o[k] for k in ("id", "sector", "reduction", "cadence_s", "season", "mjd") if k in o} for o in listed.get("observations", [])]
@@ -2256,6 +2261,41 @@ def latest_batch() -> dict:
     """For the app: the last batch screen, star by star, with each star's rank."""
     from . import batch
     return batch.latest()
+
+
+@tool
+def bls_periodogram(project: str, min_period_days: float = 0.5, max_period_days: float = 0) -> dict:
+    """A box least squares periodogram over every opened TESS light curve of the project's target, binned to 30 minutes:
+    the strongest period with its epoch (BTJD), depth, duration and signal-to-noise, and the power at each period.
+    Held-back files are left out until their reveal. A strong period here is a lead to test, not a detection."""
+    p = Project(project).check()
+    files = [(str(_archive_file(p, o)), o["flux_field"]) for o in case.observations(p)
+             if o.get("instrument") == "TESS" and "PIXELS" not in o["id"] and case.openable(p, o["id"])]
+    if not files:
+        raise ValueError("No opened TESS light curve yet. Fetch one with fetch_observation first.")
+    return {**moretools.bls(files, min_period_days, max_period_days), "observations": len(files)}
+
+
+@tool
+def tess_dv_reports(tic: str) -> dict:
+    """SPOC's data validation reports for a TIC star (full report, one-page summary, mini report), the widest search
+    first, with links to the PDFs at MAST. A star SPOC flagged has a report; most stars have none."""
+    return moretools.dv_reports(tic.removeprefix("TIC").strip())
+
+
+@tool
+def exofop_target(tic: str) -> dict:
+    """What ExoFOP-TESS holds for a TIC star: each TOI with its disposition (KP known planet, CP confirmed, PC
+    candidate, APC ambiguous, FP false positive, FA false alarm) and how much follow-up is filed."""
+    return moretools.exofop(tic.removeprefix("TIC").strip())
+
+
+@tool
+def gaia_neighbours(ra: float, dec: float, radius_arcsec: float = 42) -> dict:
+    """Gaia DR3 stars brighter than G 18 within radius_arcsec of a position (ICRS degrees), nearest first. One TESS
+    pixel is 21″, so a neighbour within about 42″ can share a target's light curve."""
+    stars = skychecks.gaia_neighbours(ra, dec, radius_arcsec)
+    return {"status": "found" if stars else "empty", "detail": f"{len(stars)} Gaia DR3 star(s) within {radius_arcsec:g}″", "stars": stars}
 
 
 def main() -> None:

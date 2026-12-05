@@ -318,9 +318,9 @@ struct StarView: View {
     private func state(_ id: String, _ words: String) -> some View {
         let icon = ["both_dim": "arrow.down.circle.fill", "dims": "arrow.down.circle", "disagree": "arrow.up.arrow.down.circle",
                     "no_dip": "minus.circle", "too_little_data": "circle.dashed", "lands": "scope", "misses": "xmark.circle",
-                    "nothing_there": "circle.dashed"][id] ?? "questionmark.circle"
+                    "nothing_there": "circle.dashed", "within_noise": "waveform.path"][id] ?? "questionmark.circle"
         let color = ["both_dim": Theme.green, "dims": Theme.green, "disagree": Theme.amber, "no_dip": Theme.dim, "too_little_data": Theme.faint,
-                     "lands": Theme.green, "misses": Theme.amber, "nothing_there": Theme.faint][id] ?? Theme.dim
+                     "lands": Theme.green, "misses": Theme.amber, "nothing_there": Theme.faint, "within_noise": Theme.dim][id] ?? Theme.dim
         return Label(words, systemImage: icon).font(.system(size: 12.5 * Theme.scale, weight: .semibold)).foregroundStyle(color)
     }
 
