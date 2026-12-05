@@ -1,0 +1,95 @@
+"""Measuring light curves and predicting from two dips: the research replay reproduced through the tools."""
+
+import json
+import shutil
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from astrohunter import case, lightcurves, server
+from astrohunter.project import Project
+
+FIXTURE = Path(__file__).parent / "fixtures" / "tic1504460.json"
+REFERENCE = Path(__file__).parents[1] / "research" / "window_check.csv"
+CACHE = Path(__file__).parents[1] / ".cache" / "tess"
+
+
+def test_two_dips_allow_many_orbits():
+    found = lightcurves.orbits(1528.39739, 2261.1199, min_period_days=20)
+    assert found[0]["cycles"] == 1 and found[-1]["period_days"] >= 20
+    assert any(o["cycles"] == 24 and abs(o["period_days"] - 30.53010) < 1e-4 for o in found)
+    with pytest.raises(ValueError, match="after the first"):
+        lightcurves.orbits(10, 5)
+
+
+def test_a_box_dip_is_measured_and_a_gap_is_too_little_data():
+    time = np.arange(0, 2, 2 / 1440)
+    flux = np.ones_like(time)
+    flux[(time > 0.95) & (time < 1.05)] = 0.997
+    assert abs(lightcurves.deficit(time, flux, 1.0, 0.1, time[1] - time[0]) - 3.0) < 1e-9
+    gap = (time < 0.9) | (time > 1.2)
+    assert lightcurves.deficit(time[gap], flux[gap], 1.0, 0.1, time[1] - time[0]) is None
+
+
+def test_the_predicted_centres_fall_inside_their_files():
+    first, last = 1528.39739, 2261.1199
+    assert [round(c, 5) for c in lightcurves.windows_in(first, last, 24, 3718.142, 3746.935)] == [3726.56492]
+    assert lightcurves.windows_in(first, last, 24, 3700.0, 3720.0) == []
+
+
+def test_a_reveal_needs_a_saved_prediction(tmp_path):
+    p = Project.create(tmp_path / "x", "x", "q", [])
+    with pytest.raises(ValueError, match="No prediction P-001"):
+        server.reveal_prediction(str(p.root), "P-001", by="Test Reviewer")
+
+
+def project_with_files(root: Path, files: Path) -> Project:
+    manifest = json.loads(FIXTURE.read_text())
+    p = Project.create(root, "TIC 1504460", "q", [])
+    t = manifest["target"]
+    case.set_target(p, t["name"], t["ra_deg"], t["dec_deg"], t["ids"])
+    (root / "data" / "archive").mkdir(parents=True, exist_ok=True)
+    for product in manifest["products"]:
+        shutil.copy(files / product["file"], root / "data" / "archive" / product["file"])
+        case.add_observation(p, {"id": product["id"], "instrument": "TESS", "product": product["file"], "url": product["url"],
+                                 "sha256": product["sha256"], "time_system": "BTJD", "sector": product["sector"],
+                                 "reduction": product["pipeline"], "flux_field": product["field"], "held_back": True})
+    return p
+
+
+def replay_matches_reference(p: Project) -> None:
+    manifest = json.loads(FIXTURE.read_text())
+    first, last = manifest["original_centers_btjd"]
+    saved = server.save_transit_prediction(str(p.root), first, last, manifest["elapsed_cycles"], manifest["duration_hours"], by="Test Reviewer")
+    assert len(saved["windows"]) == 5
+    out = server.reveal_prediction(str(p.root), saved["id"], by="Test Reviewer")
+    got = {(r["sector"], r["reduction"], r["offset_hours"]): r for r in out["results"]}
+    rows = REFERENCE.read_text().splitlines()[1:]
+    assert len(rows) == 15 and len(got) == 15
+    for line in rows:
+        sector, pipeline, centre, hours, coverage, depth = line.split(",")
+        r = got[(sector, pipeline, int(hours))]
+        assert r["center"] == float(centre)
+        if coverage == "insufficient":
+            assert r["coverage"] == "too little data" and r["depth_ppt"] is None
+        else:
+            assert r["depth_ppt"] == float(depth)
+    recorded = case.load(p)["reveals"][0]["results"]
+    assert len(recorded) == 15 and all(r["method"].startswith("lightcurves.measure") for r in recorded)
+
+
+@pytest.mark.skipif(not all((CACHE / p["file"]).exists() for p in json.loads(FIXTURE.read_text())["products"]),
+                    reason="the five TESS files are not in .cache/tess (run the live test or research/BUILD.md once)")
+def test_the_tools_reproduce_the_15_reference_measurements(tmp_path):
+    replay_matches_reference(project_with_files(tmp_path / "tic", CACHE))
+
+
+@pytest.mark.live
+def test_the_tools_reproduce_the_15_reference_measurements_from_the_archive(tmp_path):
+    from astrohunter import archives
+    manifest = json.loads(FIXTURE.read_text())
+    files = tmp_path / "files"
+    for product in manifest["products"]:
+        archives.fetch(product["url"], files, product["file"], expected_sha256=product["sha256"])
+    replay_matches_reference(project_with_files(tmp_path / "tic", files))

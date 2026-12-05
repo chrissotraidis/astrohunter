@@ -25,7 +25,7 @@ A goal that touches a row updates it in the same pull request. Before a goal is 
 | Slices | Pixels: the image behind a light curve, showing which star dimmed | Adapted | Not built | |
 | Second opinions | The same, with the same evidence packet sent to each model | Same | Not built | |
 | Map checks and old maps | Artefact checks: quality flags, spacecraft events, scattered light, known asteroids at that place and time | Adapted | Not built | |
-| Slice heights, stretch and saved tables (STUDY_LOOP S1) | Light curve measurements with units and time system, and a table to save | Adapted | Not built | |
+| Slice heights, stretch and saved tables (STUDY_LOOP S1) | Light curve measurements with units and time system, and a table to save | Adapted | In the tools: each window's depth in ppt, BTJD centres, kept in the case record. Not yet on screen | 2026-12-04 |
 | Your own points from a CSV (STUDY_LOOP S2) | Your own times or positions from a CSV, on the light curve or the images | Adapted | Not built | |
 | Follow a height (STUDY_LOOP S3) | No counterpart | Dropped: a height above ground has no meaning in the sky | | |
 | New project takes typed coordinates (STUDY_LOOP S5) | Takes a typed position in RA and Dec, or a name or ID, and lists the observations there | Adapted | In the tools (find_target, list_observations, live tests). Not yet in New project | 2026-12-04 |
