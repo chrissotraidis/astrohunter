@@ -69,18 +69,32 @@ def windows_in(first_dip: float, second_dip: float, cycles: int, start: float, s
 
 
 def measure(path: str | Path, flux_field: str, centers: list[float], duration_hours: float) -> list[dict]:
-    """Measure each predicted window in one light curve, at its centre and an hour either side."""
+    """Measure each predicted window in one light curve, at its centre and an hour either side, with the noise around
+    it: the spread of the same measurement at windows' lengths away on either side, where no dip is predicted."""
     time, flux, about = read(path, flux_field)
     cadence = float(np.median(np.diff(time)))
     duration = duration_hours / 24
     rows = []
     for center in centers:
+        noise = _noise(time, flux, center, duration, cadence)
         for hours in OFFSETS_HOURS:
             depth = deficit(time, flux, center + hours / 24, duration, cadence)
             rows.append({"center": round(center, 5), "offset_hours": hours,
                          "coverage": "too little data" if depth is None else "adequate",
-                         "depth_ppt": None if depth is None else round(float(depth), 3)})
+                         "depth_ppt": None if depth is None else round(float(depth), 3),
+                         "noise_ppt": None if noise is None else round(float(noise), 3)})
     return rows
+
+
+def _noise(time: np.ndarray, flux: np.ndarray, center: float, duration: float, cadence: float) -> float | None:
+    """The robust spread (1.4826 × the median absolute deviation) of the deficit measured at 3 to 12 window lengths
+    either side of a centre, or None with fewer than 6 such measurements."""
+    shifts = [k * sign * duration for k in range(3, 13) for sign in (-1, 1)]
+    depths = [d for d in (deficit(time, flux, center + s, duration, cadence) for s in shifts) if d is not None]
+    if len(depths) < 6:
+        return None
+    depths = np.asarray(depths)
+    return float(1.4826 * np.median(np.abs(depths - np.median(depths))))
 
 
 def points(path: str | Path, flux_field: str, center: float, span_days: float = 0.6, most: int = 600) -> list[list[float]]:

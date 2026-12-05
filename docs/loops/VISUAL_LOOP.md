@@ -83,3 +83,26 @@ Stop when V1 to V8 are checked, or for a decision this file leaves open.
 - QA: the star count stepper, the typed list, Screen, Done and Open project worked. While a batch ran, finished cards did not replace their waiting cards, because both used the TIC number as their identity in one grid; they now have separate identities. The card charts spilled past the card edges and their axis labels were clipped; they are now clipped, without labels. On Home the fourth start card sat alone on a row; the four now sit two by two. Night, Dusk and Graphite were checked at the largest text. In the accessibility tree each card reads its rank, name and score, and its windows as a summary such as "3 both reductions dim, 2 no dip".
 - Seen and left as it is: a batch of eight adds eight projects to the sidebar and to Waiting for you, since each holds a revealed prediction for a person to decide.
 
+### V6 more tools: done, 2026-12-05
+
+- Each new tool answered live on a known target:
+  - `bls_periodogram` on WASP-126 (TIC 25155310, three SPOC sectors opened) gives 3.2887 days, depth 6.5 ppt, signal-to-noise 179; the published period is 3.2888 days. On TIC 1504460's opened sectors it gives 9.64 days at signal-to-noise 15.6, a lead to test and nothing more.
+  - `tess_dv_reports` lists 196 SPOC reports for TIC 25155310, the widest search (sectors 1 to 96) first.
+  - `exofop_target` gives "TOI 114.01 (KP, WASP-126 b); follow-up: 3 imaging, 1 spectra, 0 time series".
+  - `gaia_neighbours` lists the Gaia DR3 stars around a position.
+  - `list_observations` now takes "kepler", "k2" and "ztf". It finds 15 Kepler quarters for Kepler-10 (looked up by its KIC number from TIC) and K2 campaign 1 for K2-18 (EPIC from SIMBAD's identifiers). It finds ZTF light curves in g, r and i for WD 1856+534; Kepler-10 is too bright for ZTF and correctly gets none.
+- The noise threshold: each measured window now carries the spread of the same measurement 3 to 12 window lengths either side. A window that dims by less than 3 times that spread in every reduction is "Within the noise" and counts as neither a dip nor no dip.
+- Scorecard run 2026-12-05-0530 beside the baseline:
+
+| | Baseline | With the threshold |
+|---|---|---|
+| Found | 8/8 | 7/8 |
+| Missed | 0/8 | 0/8 |
+| False promotions | 1/3 | 0/3 |
+| Abstentions | 2/12 | 4/12 |
+
+  The quiet control window, the baseline's one false promotion, is now within the noise and abstains. The dip injected at 500 ppm is also within the noise and abstains instead of being found. The 1,500 and 5,000 ppm injections, both planets, both eclipsing binaries and the mover are found as before. The baseline is left as it is.
+- While building: MAST's position search for Kepler timed out at 60 seconds, so Kepler and K2 are looked up by catalogue number (0.2 seconds at MAST). And CDS Strasbourg's VizieR returned 404 for every catalogue during the session, while the Harvard mirror answered.
+- Screens: `visual/v6-toolbox-check.png`, `visual/v6-dusk-largest.png`, `visual/v6-graphite-largest.png`.
+- QA: the Toolbox counts 29 tools, and Check every find lists 11 with the four new ones. At the largest text the list ran off the bottom of the window, so it now scrolls within a capped height. Night, Dusk and Graphite were checked. "Within the noise" has its own icon and colour on the Sky page and in the batch grid.
+
