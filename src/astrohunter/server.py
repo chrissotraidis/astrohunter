@@ -393,6 +393,17 @@ def reasons_for_target(project: str) -> dict:
 
 
 @tool
+def ask_sky_opinion(project: str, models: str) -> dict:
+    """For the app: ask a different model for an independent opinion on the target's revealed find, straight through
+    the model router or Claude Code, with the same pictures, measurements and checks for every model. models is
+    "id=Name|id=Name" in the order to ask. The model that made the prediction, or one that already answered, is
+    refused. Agents do not call this: the second opinion is never yours."""
+    from . import sky_review
+    order = [tuple(part.split("=", 1)) if "=" in part else (part, part) for part in models.split("|") if part.strip()]
+    return sky_review.second_opinion(project, [(a.strip(), b.strip()) for a, b in order])
+
+
+@tool
 def open_surveys(keyword: str = "") -> list[dict]:
     """List open lidar surveys on OpenTopography flown with archaeology in mind, or matching a keyword.
 

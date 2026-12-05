@@ -369,6 +369,9 @@ struct StarView: View {
                     .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
                 Button { Task { await checkNow() } } label: { Text(busy ? "Checking…" : "Run the checks") }
                     .buttonStyle(SecondaryButton()).disabled(busy)
+                Button { Task { await opinionNow() } } label: { Text("Ask a second opinion") }
+                    .buttonStyle(SecondaryButton()).disabled(busy || app.secondOpinionModels.isEmpty)
+                    .help(app.secondOpinionModels.isEmpty ? "Choose a second-opinion model in Settings" : "A different model judges the same pictures and measurements")
             }
             if let latest = sky.decisions.last {
                 Text("\(latest["words"] as? String ?? ""), by \(latest["by"] as? String ?? "") on \(Self.day(latest["decided"] as? String)): \(latest["reason"] as? String ?? "")")
@@ -423,6 +426,23 @@ struct StarView: View {
         do {
             _ = try await app.engine.callTool("check_target", ["project": root])
         } catch { problem = "The checks did not finish: \(error.localizedDescription)" }
+        reload()
+    }
+
+    /// Ask the second-opinion models in Settings, in order, until one that did not make the prediction answers.
+    private func opinionNow() async {
+        guard let root = store.current?.path else { return }
+        busy = true; problem = ""
+        defer { busy = false }
+        let models = app.secondOpinionModels.map { "\($0)=\(app.secondOpinionLabel($0))" }.joined(separator: "|")
+        do {
+            let reply = try await app.engine.callTool("ask_sky_opinion", ["project": root, "models": models])
+            let parsed = (try? JSONSerialization.jsonObject(with: Data(reply.utf8))) as? JSON
+            if parsed?["opinion"] is NSNull || parsed?["opinion"] == nil {
+                let why = ((parsed?["tried"] as? [JSON]) ?? []).compactMap { $0["reason"] as? String }.first ?? "no model answered"
+                problem = "No second opinion: \(why)"
+            }
+        } catch { problem = "The second opinion was not asked: \(error.localizedDescription)" }
         reload()
     }
 
