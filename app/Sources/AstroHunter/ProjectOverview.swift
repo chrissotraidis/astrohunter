@@ -604,9 +604,9 @@ private struct ProjectHistory: View {
         VStack(alignment: .leading, spacing: 10) {
             switch step {
             case .checking:
-                HStack(spacing: 8) { DigIndicator(); Text("Checking that no location would leave this Mac").foregroundStyle(Theme.dim) }
+                HStack(spacing: 8) { TransitIndicator(); Text("Checking that no location would leave this Mac").foregroundStyle(Theme.dim) }
             case .working(let what):
-                HStack(spacing: 8) { DigIndicator(); Text(what).foregroundStyle(Theme.dim) }
+                HStack(spacing: 8) { TransitIndicator(); Text(what).foregroundStyle(Theme.dim) }
             case .blocked(let problems):
                 Label("Not published. These need fixing first, so that no location leaves this Mac:", systemImage: "exclamationmark.triangle")
                     .foregroundStyle(Theme.amber).fixedSize(horizontal: false, vertical: true)
@@ -623,7 +623,7 @@ private struct ProjectHistory: View {
                      + "hold the locations and the downloads, stay on this Mac. Nobody else can see it unless you change that on GitHub.")
                     .foregroundStyle(Theme.dim).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
                 if unpublishedFinds > 0 {
-                    Text("The finds' pictures go too, and a picture of the ground can be matched to a place. " + "\(unpublishedFinds) " + (unpublishedFinds == 1 ? "find is" : "finds are") + " not on any published record; keep the repository private until they are reported.")
+                    Text("The finds' pictures and measurements go too. " + "\(unpublishedFinds) " + (unpublishedFinds == 1 ? "find is" : "finds are") + " not on any published record; keep the repository private until they are reported.")
                         .foregroundStyle(Theme.amber).fixedSize(horizontal: false, vertical: true)
                 }
                 HStack(spacing: 8) {
@@ -698,7 +698,7 @@ struct ProjectChats: View {
                                 Text(thread.label).font(.system(size: 13 * Theme.scale)).lineLimit(1)
                                 Spacer(minLength: 8)
                                 if let state = state(of: thread) {
-                                    if chat.live[thread.id] != nil { DigIndicator(size: 12) }
+                                    if chat.live[thread.id] != nil { TransitIndicator(size: 12) }
                                     Text(state).font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.dim).lineLimit(1)
                                 }
                                 Image(systemName: "chevron.right").font(.system(size: 9 * Theme.scale, weight: .semibold)).foregroundStyle(Theme.faint)

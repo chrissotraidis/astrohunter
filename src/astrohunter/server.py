@@ -25,13 +25,16 @@ from .project import Project, commit, slug
 mcp = MCPServer(
     "astrohunter",
     instructions=(
-        "Archaeology tools for searching open lidar. To choose where to look, use find_place, open_surveys and "
-        "survey_area; they need no project. Everything else works inside one project folder. "
-        "Order of work: init_project, find_data, fetch_terrain, make_tiles, then look_at_tiles once (every tile in "
-        "bulk), then view_tile and record_verdict on each tile of its shortlist; flag_candidate for anything it missed; then cut_section, second_look, "
-        "check_modern, search_literature and log_source for every flag; set_status last. End a run with "
-        "write_summary, and with write_report when asked to report back. "
-        "Never call a site new and never write coordinates into Markdown or messages."
+        "Astronomy tools for finding what changed in public telescope data: TESS light curves, NEOWISE images, Gaia, "
+        "Kepler, K2 and ZTF. To choose where to look, use find_target, target_coverage and suggest_two_dip_targets; "
+        "they need no project. Everything else works inside one star's project folder. "
+        "Order of work: start_target (or set_target), list_observations, fetch_observation with held_back for the "
+        "later data, then two_dip_orbits and save_transit_prediction, or save_motion_prediction for a moving point, "
+        "all before anything held back is opened. Then reveal_prediction, check_target, and as needed "
+        "bls_periodogram, tess_dv_reports, exofop_target and gaia_neighbours; search_literature and log_source for "
+        "what is published; reasons_for_target to see what stands for and against. A person decides: never call "
+        "decide_target on your own. End a run with write_summary, and with write_report when asked to report back. "
+        "Code makes every measurement. Never call a dip a planet or anything a discovery."
     ),
 )
 
@@ -46,7 +49,7 @@ def tool(fn):
         try:
             return fn(*args, **kwargs)
         except KeyError as exc:
-            raise ToolError(f"Unknown id {exc}. Check the terrain, tile or candidate id.") from exc
+            raise ToolError(f"Unknown id {exc}. Check the observation, prediction or project id.") from exc
         except httpx.HTTPError as exc:
             raise ToolError(plain_network_error(exc)) from exc
         except Exception as exc:
@@ -2295,7 +2298,7 @@ def gaia_neighbours(ra: float, dec: float, radius_arcsec: float = 42) -> dict:
     """Gaia DR3 stars brighter than G 18 within radius_arcsec of a position (ICRS degrees), nearest first. One TESS
     pixel is 21″, so a neighbour within about 42″ can share a target's light curve."""
     stars = skychecks.gaia_neighbours(ra, dec, radius_arcsec)
-    return {"status": "found" if stars else "empty", "detail": f"{len(stars)} Gaia DR3 star(s) within {radius_arcsec:g}″", "stars": stars}
+    return {"status": "found" if stars else "empty", "detail": f"{len(stars)} Gaia DR3 star{'' if len(stars) == 1 else 's'} within {radius_arcsec:g}″", "stars": stars}
 
 
 @tool

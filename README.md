@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/icon.png" alt="AstroHunter app icon: an amber telescope reticle around a glowing star, a dark planet crossing its face, and an amber line inside the reticle that dips as the star's light drops" width="144" height="144">
+  <img src="docs/images/icon.png" alt="AstroHunter app icon: a glowing star with a dark planet crossing it, above amber lines that bend into a dip beneath it" width="144" height="144">
 </p>
 
 <h1 align="center">AstroHunter</h1>

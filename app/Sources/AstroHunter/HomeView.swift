@@ -175,7 +175,7 @@ struct HomeView: View {
     private var pitch: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
-                TransitMark(lively: true).frame(width: 46, height: 20)
+                TransitMark(lively: true).frame(width: 34, height: 25)
                 Text("OPEN ASTRONOMY").font(.system(size: 12.5 * Theme.scale, weight: .bold)).kerning(1.5).foregroundStyle(Theme.tan)
             }
             Text("Help find what changed in the sky.").font(.system(size: 36 * Theme.scale, weight: .bold))
@@ -248,7 +248,7 @@ struct HomeView: View {
     @ViewBuilder private var surveys: some View {
         if app.surveysLoading {
             HStack(spacing: 8) {
-                DigIndicator()
+                TransitIndicator()
                 Text("Reading the catalog").font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.dim)
             }
         } else if let problem = app.surveysProblem {

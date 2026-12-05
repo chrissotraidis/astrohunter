@@ -219,7 +219,7 @@ struct SkyLightCurve: View {
         .frame(height: 300)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(folded ? "Light curve folded on \(String(format: "%.4f", period)) days" : "Light curve of sector \(Int(sector) ?? 0)")
-        .accessibilityValue("\(points.count) points drawn, \(inView.count) predicted window(s) in view, \(marksHere.count) mark(s)")
+        .accessibilityValue("\(counted(points.count, "point")) drawn, \(counted(inView.count, "predicted window")) in view, \(counted(marksHere.count, "mark"))")
     }
 
     // MARK: marks

@@ -353,7 +353,9 @@ class Project:
         index.write_text(head.rstrip("\n") + "\n\n" + line if len(parts) < 3 else "\n\n".join(parts[:2]) + "\n\n" + line + parts[2], encoding="utf-8", newline="\n")
         from .record import document  # imported here: record reads the ledger, which imports this module
         document(self, commit_it=False)
-        commit(self.root, f"Run summary {today()} {dt.datetime.now():%H:%M}: {first[:60]}")
+        # The history shows the summary's first words, never a word cut in half.
+        short = first if len(first) <= 90 else " ".join(first[:91].split(" ")[:-1]).rstrip(",;:") + "…"
+        commit(self.root, f"Run summary {today()} {dt.datetime.now():%H:%M}: {short}")
         return f.name
 
 

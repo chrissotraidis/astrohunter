@@ -9,9 +9,10 @@ struct CaseTimeline: View {
 
     private static let skipped = ["Update the research record", "Light curves around", "Search report", "Pictures of the training"]
     private static let icons: [(prefix: String, icon: String)] = [
-        ("Prediction", "lock"), ("Reveal", "eye"), ("Results", "ruler"), ("Checks", "checklist"), ("Second opinion", "person.2"),
-        ("Mark", "mappin.and.ellipse"), ("Blink mark", "mappin.and.ellipse"), ("Decision", "hand.raised"), ("Decided", "hand.raised"),
-        ("Fetch", "tray.and.arrow.down"), ("Target", "scope"), ("Run summary", "text.alignleft"),
+        ("Prediction", "lock"), ("Reveal", "eye"), ("Results", "chart.xyaxis.line"), ("Checks", "checklist"), ("Second opinion", "person.2"),
+        ("Mark", "pin"), ("Blink mark", "pin"), ("Decision", "hand.raised"), ("Decided", "hand.raised"), ("Fetch", "tray.and.arrow.down"),
+        ("Target", "scope"), ("Run summary", "text.alignleft"), ("Start", "sparkle"), ("Pictures of", "photo.stack"),
+        ("Light curves around", "chart.xyaxis.line"),
     ]
 
     var body: some View {
@@ -72,8 +73,24 @@ struct CaseTimeline: View {
                 let parts = line.split(separator: "\t", maxSplits: 1).map(String.init)
                 guard parts.count == 2, let when = dates.date(from: parts[0]),
                       !skipped.contains(where: { parts[1].hasPrefix($0) }) else { return nil }
-                return (when, parts[1])
+                return (when, readable(parts[1]))
             }
         }.value
+    }
+
+    /// A commit subject as a line of the timeline. Older run summaries were cut at a fixed length, sometimes mid-word;
+    /// such a line ends with an ellipsis after its last whole word.
+    private static func readable(_ subject: String) -> String {
+        // Older commits wrote plurals as "measurement(s)": "1 measurement", "21 measurements".
+        let words = subject.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
+        var plain = zip([""] + words, words).map { before, word in
+            guard word.hasSuffix("(s)") else { return word }
+            let stem = String(word.dropLast(3))
+            return before == "1" ? stem : stem + "s"
+        }.joined(separator: " ")
+        if plain.hasPrefix("Run summary"), !plain.hasSuffix("."), !plain.hasSuffix("…") {
+            plain = plain.split(separator: " ").dropLast().joined(separator: " ") + "…"
+        }
+        return plain
     }
 }

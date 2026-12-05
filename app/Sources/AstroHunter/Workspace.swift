@@ -506,7 +506,7 @@ struct MapView: View {
                     + Self.styles.map { s in MenuEntry(title: s.name, icon: s.icon, checked: s.id == style) { style = s.id } }
             }
             .help("How the ground is drawn: sky view shows low banks and ditches best")
-            if rendering { DigIndicator().padding(.horizontal, 4) }
+            if rendering { TransitIndicator().padding(.horizontal, 4) }
     }
 
     @ViewBuilder private func overlays(short: Bool) -> some View {
@@ -713,7 +713,7 @@ struct MapView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("Follow a height").font(.system(size: 13.5 * Theme.scale, weight: .semibold))
-                if levelBusy { DigIndicator() }
+                if levelBusy { TransitIndicator() }
                 Spacer()
                 Button { following = false; level = nil } label: { Image(systemName: "xmark").accessibilityLabel("Close") }.buttonStyle(IconButton(size: 22))
             }
@@ -780,7 +780,7 @@ struct MapView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(cutting ? "Cutting the slice…" : "Slice").font(.system(size: 13.5 * Theme.scale, weight: .semibold))
-                if cutting { DigIndicator() }
+                if cutting { TransitIndicator() }
                 Spacer()
                 Button { cut = nil; line = nil; lastCut = nil } label: { Image(systemName: "xmark").accessibilityLabel("Close") }.buttonStyle(IconButton(size: 22))
             }
@@ -861,7 +861,7 @@ struct MapView: View {
                     .buttonStyle(PrimaryButton())
                     .disabled(markBusy != nil || tooBig || markNote.trimmingCharacters(in: .whitespaces).isEmpty || !app.engine.ready)
                 if let markBusy {
-                    DigIndicator(size: 12)
+                    TransitIndicator(size: 12)
                     Text(markBusy).font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.faint)
                 }
             }
@@ -957,7 +957,7 @@ struct MapView: View {
                                 if FileManager.default.fileExists(atPath: surface) { relief3D = (candidate.id, surface) }
                             }
                         } label: {
-                            HStack(spacing: 6) { if drawingViews { DigIndicator(size: 11) }; Text("3D") }
+                            HStack(spacing: 6) { if drawingViews { TransitIndicator(size: 11) }; Text("3D") }
                         }
                         .buttonStyle(SecondaryButton()).disabled(drawingViews || !app.engine.ready)
                         .help("The ground 120 m around the find in 3D, with a person for scale.")
@@ -1165,7 +1165,7 @@ private struct LiveSearch: View {
         let leads = store.strongest(3, among: finds, first: store.fresh)
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                DigIndicator(size: 12)
+                TransitIndicator(size: 12)
                 Text("Searching").font(.system(size: 13 * Theme.scale, weight: .semibold))
                 Spacer(minLength: 0)
                 Text("\(looked) of \(tiles.count) tiles").font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.dim)
@@ -1533,7 +1533,7 @@ struct RecordsView: View {
                         ?? (c.checks["second_look_tried"] as? JSON).map { "\($0["model"] as? String ?? "The second model") could not answer: \($0["reason"] as? String ?? ""). Choose another in Settings, Account and models." }
                         ?? "A different model looks at the tile without seeing the first opinion.") {
                 HStack(spacing: 6) {
-                    if app.secondLookBusy == c.id { DigIndicator() }
+                    if app.secondLookBusy == c.id { TransitIndicator() }
                     ModelPicker(title: app.secondModelName, models: app.opinionChoices,
                                 current: app.secondModelID) { app.secondModelID = $0.id }
                     Button("Ask") { app.secondLook(c) }.buttonStyle(SecondaryButton())
@@ -1878,7 +1878,7 @@ struct SourcesView: View {
                 if let url = app.browserURL {
                     Button { NSWorkspace.shared.open(url) } label: { Image(systemName: "arrow.up.forward.square") }
                         .buttonStyle(IconButton(size: 26)).help("Open in your browser")
-                    if handing { DigIndicator() }
+                    if handing { TransitIndicator() }
                     Button { handOver(url) } label: {
                         Text("Give this page to the agent").font(.system(size: 12 * Theme.scale))
                     }
@@ -1901,7 +1901,7 @@ struct SourcesView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
                         Text("\(all.count) source\(all.count == 1 ? "" : "s") for this project").font(.system(size: 18 * Theme.scale, weight: .semibold))
-                        Text("Each source the agent logs appears here as read, could not open, or not relevant. Click one to open it. Publishers often refuse a program and let a person in, so the ones marked could not open are worth opening yourself.")
+                        Text("Each archive the checks searched, and each source the agent logs, as read, could not open, or not relevant. Click one to open it. Publishers often refuse a program and let a person in, so the ones marked could not open are worth opening yourself.")
                             .font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.dim).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
                         // What was read first, then what a person may open themselves; the off-topic ones fold away.
                         let order = ["read": 0, "could_not_open": 1]

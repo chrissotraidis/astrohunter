@@ -329,6 +329,11 @@ struct PillMenu: View {
 }
 
 /// A short coloured status label.
+/// "1 window", "3 windows": a count with its noun, singular or plural.
+func counted(_ count: Int, _ one: String, _ many: String? = nil) -> String {
+    "\(count.formatted()) \(count == 1 ? one : many ?? one + "s")"
+}
+
 struct Badge: View {
     let text: String
     var color = Theme.dim
@@ -650,7 +655,7 @@ struct FileMarkdown: View {
     var body: some View {
         Group {
             if let text { MarkdownText(text: text) } else {
-                HStack(spacing: 8) { DigIndicator(size: 12); Text("Reading the record…").foregroundStyle(Theme.faint) }
+                HStack(spacing: 8) { TransitIndicator(size: 12); Text("Reading the record…").foregroundStyle(Theme.faint) }
                     .font(.system(size: 13 * Theme.scale))
             }
         }
@@ -985,37 +990,38 @@ struct TransitMark: View {
         .accessibilityHidden(true)
     }
 
-    /// phase runs from 0 to 1 as the planet crosses from left to right; 0.5 puts it in front of the star's centre.
+    /// phase runs from 0 to 1 as the planet crosses the star from left to right; 0.5 puts it at mid-transit. The
+    /// lines below bend into a dip under the star, deepest while the planet is in front of it, as in the app's icon.
     private func draw(_ context: GraphicsContext, _ size: CGSize, phase: Double) {
-        let starRadius = size.height * 0.34
-        let star = CGPoint(x: size.width / 2, y: starRadius + size.height * 0.02)
-        let planetRadius = starRadius * 0.34
-        let planetX = size.width / 2 + CGFloat(phase - 0.5) * (starRadius * 2 + planetRadius * 4)
-        let planet = CGPoint(x: planetX, y: star.y + starRadius * 0.45)
-
+        let starRadius = size.height * 0.24
+        let star = CGPoint(x: size.width / 2, y: starRadius * 1.25)
+        let planetRadius = starRadius * 0.36
+        let planetX = star.x + CGFloat(phase - 0.5) * (starRadius * 2 + planetRadius * 4)
+        let planet = CGPoint(x: planetX, y: star.y + starRadius * 0.36)
         // How far the planet is in front of the star: 1 at the centre, 0 once it is off the disc.
         let cover = max(0, 1 - abs(planetX - star.x) / (starRadius + planetRadius))
 
-        let glow = Path(ellipseIn: CGRect(x: star.x - starRadius * 1.5, y: star.y - starRadius * 1.5, width: starRadius * 3, height: starRadius * 3))
-        context.fill(glow, with: .radialGradient(Gradient(colors: [Theme.tan.opacity(0.35), .clear]), center: star, startRadius: starRadius * 0.6, endRadius: starRadius * 1.5))
+        let glow = Path(ellipseIn: CGRect(x: star.x - starRadius * 1.8, y: star.y - starRadius * 1.8, width: starRadius * 3.6, height: starRadius * 3.6))
+        context.fill(glow, with: .radialGradient(Gradient(colors: [Theme.amber.opacity(0.3), .clear]), center: star, startRadius: starRadius * 0.6, endRadius: starRadius * 1.8))
         context.fill(Path(ellipseIn: CGRect(x: star.x - starRadius, y: star.y - starRadius, width: starRadius * 2, height: starRadius * 2)),
-                     with: .color(Theme.primary))
-        context.fill(Path(ellipseIn: CGRect(x: planet.x - planetRadius, y: planet.y - planetRadius, width: planetRadius * 2, height: planetRadius * 2)),
-                     with: .color(Theme.side))
+                     with: .color(Color(red: 1, green: 0.84, blue: 0.56)))
+        var disc = context
+        disc.clip(to: Path(ellipseIn: CGRect(x: star.x - starRadius, y: star.y - starRadius, width: starRadius * 2, height: starRadius * 2)))
+        disc.fill(Path(ellipseIn: CGRect(x: planet.x - planetRadius, y: planet.y - planetRadius, width: planetRadius * 2, height: planetRadius * 2)),
+                  with: .color(Theme.side))
 
-        // The light curve: flat, with a smooth dip as deep as the planet covers the star.
-        let baseline = size.height * 0.9
-        let depth = size.height * 0.16 * cover
-        var line = Path()
-        let steps = 40
-        for i in 0...steps {
-            let t = CGFloat(i) / CGFloat(steps)
-            let x = t * size.width
-            let dip = exp(-pow((x - star.x) / (size.width * 0.12), 2))
-            let point = CGPoint(x: x, y: baseline + depth * dip)
-            if i == 0 { line.move(to: point) } else { line.addLine(to: point) }
+        // Two lines, the upper one brighter and deeper.
+        for (k, top) in [size.height * 0.7, size.height * 0.88].enumerated() {
+            let depth = size.height * (0.12 - 0.05 * Double(k)) * (0.35 + 0.65 * cover)
+            var line = Path()
+            for i in 0...40 {
+                let x = CGFloat(i) / 40 * size.width
+                let point = CGPoint(x: x, y: top + depth * exp(-pow((x - star.x) / (size.width * 0.2), 2)))
+                if i == 0 { line.move(to: point) } else { line.addLine(to: point) }
+            }
+            context.stroke(line, with: .color(Theme.amber.opacity(k == 0 ? 1 : 0.55)),
+                           style: StrokeStyle(lineWidth: max(1, size.height * 0.065), lineCap: .round))
         }
-        context.stroke(line, with: .color(Theme.amber), style: StrokeStyle(lineWidth: max(1, size.height * 0.07), lineCap: .round, lineJoin: .round))
     }
 }
 

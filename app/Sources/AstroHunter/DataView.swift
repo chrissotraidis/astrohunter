@@ -143,7 +143,7 @@ struct DataView: View {
             }
         }
         let control = HStack(spacing: 8) {
-            if !id.isEmpty, busy == id { DigIndicator() }
+            if !id.isEmpty, busy == id { TransitIndicator() }
             Button(button, action: action).buttonStyle(SecondaryButton()).disabled(disabled || busy != nil)
         }
         // The words wrap, so the button always sits at the right, on every row alike.

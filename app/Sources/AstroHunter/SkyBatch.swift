@@ -154,7 +154,7 @@ struct BatchSheet: View {
 
     private func summary(_ windows: [JSON]) -> String {
         let counts = Dictionary(grouping: windows, by: { $0["state"] as? String ?? "" }).mapValues(\.count)
-        return Self.states.keys.sorted().compactMap { key in counts[key].map { "\($0) \(Self.states[key]!.words.lowercased())" } }.joined(separator: ", ")
+        return Self.states.keys.sorted().compactMap { key in counts[key].map { counted($0, "window") + ": " + Self.states[key]!.words.lowercased() } }.joined(separator: ", ")
     }
 
     // MARK: running

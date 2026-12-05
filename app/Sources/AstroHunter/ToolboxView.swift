@@ -1069,7 +1069,7 @@ struct MoreTools: View {
       VStack(alignment: .leading, spacing: 12) {
         if !engine.connectionsRead {
             HStack(spacing: 8) {
-                DigIndicator()
+                TransitIndicator()
                 Text("Reading your Codex setup").font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.dim)
             }
         } else if known.isEmpty {

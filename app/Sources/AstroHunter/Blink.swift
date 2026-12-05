@@ -173,7 +173,7 @@ struct BlinkView: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(hidden ? "Held-back season, hidden until the reveal" : "\(label(index))\(difference ? ", as a difference" : "")")
-        .accessibilityValue("\(marksHere.count) mark(s) in this season")
+        .accessibilityValue("\(counted(marksHere.count, "mark")) in this season")
     }
 
     /// Zoom holds the track's latest known position still: the point found, or the predicted one.

@@ -74,7 +74,7 @@ struct NewSkyProjectView: View {
                     Button(looking ? "Looking…" : "Find") { Task { await look() } }
                         .buttonStyle(SecondaryButton()).disabled(looking || query.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
-                if looking { DigIndicator() }
+                if looking { TransitIndicator() }
                 Text("Positions are RA and Dec in degrees, or as 08h47m51.8s −23d59m22s. Click the sky map to pick one.")
                     .font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.faint).fixedSize(horizontal: false, vertical: true)
             }
@@ -110,7 +110,7 @@ struct NewSkyProjectView: View {
             HStack(spacing: 8) {
                 Button("Cancel") { app.goHome() }.buttonStyle(SecondaryButton())
                 Spacer()
-                if making { DigIndicator() }
+                if making { TransitIndicator() }
                 Button("Create project") { Task { await make() } }
                     .buttonStyle(PrimaryButton()).disabled(making || found == nil || name.trimmingCharacters(in: .whitespaces).isEmpty)
                     .help("Makes the project with its target saved in the case record.")

@@ -37,7 +37,7 @@ struct SkyScorecardSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     if running {
-                        HStack(spacing: 8) { DigIndicator(); Text("Running the twelve cases. About three minutes, longer the first time while the files download.") }
+                        HStack(spacing: 8) { TransitIndicator(); Text("Running the twelve cases. About three minutes, longer the first time while the files download.") }
                             .font(.system(size: 13 * Theme.scale))
                     } else if run == nil {
                         Button("Run the scorecard") { Task { await start() } }.buttonStyle(PrimaryButton()).disabled(!app.engine.ready)

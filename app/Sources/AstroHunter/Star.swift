@@ -54,6 +54,7 @@ struct StarView: View {
     ]
 
     var body: some View {
+        ScrollViewReader { reader in
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 if let sky {
@@ -74,6 +75,10 @@ struct StarView: View {
                 }
             }
             .padding(24).frame(maxWidth: 860, alignment: .leading).frame(maxWidth: .infinity)
+        }
+        // Decide, from Home or the overview, brings the decision into view.
+        .onChange(of: app.scrollToDecision) { withAnimation(Motion.ease(0.3)) { reader.scrollTo("decide", anchor: .top) } }
+        .onAppear { if app.scrollToDecision > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { reader.scrollTo("decide", anchor: .top) } } }
         }
         .onAppear(perform: reload)
         .onChange(of: store.current?.path) { reload() }
@@ -101,8 +106,7 @@ struct StarView: View {
             if !ids.isEmpty {
                 HStack(spacing: 8) {
                     ForEach(ids, id: \.key) { id in
-                        Badge(text: "\(id.key) \(id.value)", color: Theme.dim)
-                            .padding(.horizontal, 8).padding(.vertical, 4).background(Capsule().fill(Theme.ink.opacity(0.07)))
+                        Badge(text: "\(id.key) \(id.value)", color: Theme.dim).textSelection(.enabled)
                     }
                 }
             }
@@ -181,7 +185,10 @@ struct StarView: View {
             let words = (w["words"] as? String ?? "").lowercased()
             if let i = counts.firstIndex(where: { $0.0 == words }) { counts[i].1 += 1 } else { counts.append((words, 1)) }
         }
-        return counts.map { "\($0.1) \($0.0)" }.joined(separator: " · ")
+        // "1 dims" reads badly: the count is one window that dims.
+        return counts.map { words, count in
+            words == "dims" ? (count == 1 ? "1 window dims" : "\(count) windows dim") : "\(count) \(words)"
+        }.joined(separator: " · ")
     }
 
     private func predictionSection(_ p: JSON, _ sky: SkyCase) -> some View {
@@ -399,7 +406,7 @@ struct StarView: View {
         let before = sky.reasons["before_closer_look"] as? [String] ?? []
         let blocked = decision == "closer_look" && !before.isEmpty
         return VStack(alignment: .leading, spacing: 12) {
-            Text("Decide").font(.system(size: 16 * Theme.scale, weight: .semibold))
+            Text("Decide").font(.system(size: 16 * Theme.scale, weight: .semibold)).id("decide")
             HStack(alignment: .top, spacing: 16) {
                 reasonList("For", sky.reasons["for"] as? [String] ?? [], icon: "plus.circle", color: Theme.green)
                 reasonList("Against", sky.reasons["against"] as? [String] ?? [], icon: "minus.circle", color: Theme.amber)

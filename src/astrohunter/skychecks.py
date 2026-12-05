@@ -150,7 +150,8 @@ def quality(path, center: float, duration_hours: float) -> dict:
     dumps = int(np.count_nonzero(flags[inside] & MOMENTUM_DUMP))
     share = flagged / int(np.count_nonzero(near))
     if dumps or share > 0.2:
-        return _result("quality", "matched", f"{dumps} momentum dump(s) in the window; {share:.0%} of nearby cadences flagged",
+        dump_words = {0: "no momentum dump", 1: "a momentum dump"}.get(dumps, f"{dumps} momentum dumps")
+        return _result("quality", "matched", f"{share:.0%} of nearby cadences flagged, and {dump_words} in the window",
                        "the light curve's QUALITY flags", flagged=flagged, momentum_dumps=dumps)
     return _result("quality", "no_match", f"No momentum dump in the window; {share:.0%} of nearby cadences flagged",
                    "the light curve's QUALITY flags", flagged=flagged, momentum_dumps=dumps)
