@@ -80,7 +80,9 @@ def replay_matches_reference(p: Project) -> None:
 
     states = {w["sector"]: w["words"] for w in out["windows"]}
     assert states == {"88": "Reductions disagree", "89": "Both reductions dim", "99": "Too little data"}
-    drawn = json.loads(p.path("case", "windows", saved["id"], "TESS-S0089-QLP.json").read_text())
+    # One file per window and observation, named by both.
+    [drawn_file] = p.path("case", "windows", saved["id"]).glob("TESS-S0089-QLP-*.json")
+    drawn = json.loads(drawn_file.read_text())
     assert drawn["points"] and all(abs(h) <= 0.6 * 24 for h, _ in drawn["points"])
 
 
