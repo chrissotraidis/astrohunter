@@ -58,7 +58,7 @@ struct MainView: View {
         })
         .sheet(item: $app.previewing) { flow in StartSheet(flow: flow).environmentObject(app) }
         .sheet(isPresented: $app.reviewing) { DecideView().withApp(app) }
-        .sheet(isPresented: $app.testPicking) { TestPicker().withApp(app) }
+        .sheet(isPresented: $app.testPicking) { SkyScorecardSheet().withApp(app) }
         // On the window, not the sidebar, so they open when the sidebar is hidden too.
         .sheet(isPresented: $app.findingChat) { FindChatSheet().withApp(app) }
         .sheet(isPresented: Binding(get: { app.reportShown != nil }, set: { if !$0 { app.reportShown = nil } })) {
