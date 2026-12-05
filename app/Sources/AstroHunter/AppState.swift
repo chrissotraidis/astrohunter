@@ -229,6 +229,17 @@ final class AppState: ObservableObject {
                 notes.append("Second opinions now use \(secondModelName) on your ChatGPT account, so testing does not use up another account. Sonnet finds more of the known features; you can choose it here.")
             }
         }
+        // Once, for those on the economical default: second opinions move to Claude Sonnet when OpenCodex offers it, so the
+        // opinion comes from a different maker than the agent's.
+        if !UserDefaults.standard.bool(forKey: "secondDefaultSonnet1") {
+            UserDefaults.standard.set(true, forKey: "secondDefaultSonnet1")
+            if let id = secondModelID, ["primary/gpt-6-luna", "gpt-6-luna"].contains(id),
+               let next = ModelInfo.secondOpinionOrder.first(where: { id in engine.models.contains { $0.id == id && $0.readsImages } }),
+               next != id {
+                secondModelID = next
+                notes.append("Second opinions now use \(secondModelName) through OpenCodex, a different maker from the agent's. You can change it here.")
+            }
+        }
         if secondModelID == nil || !opinionChoices.contains(where: { $0.id == secondModelID }) || ModelInfo.unsupported(secondModelID ?? "") {
             let old = secondModelID
             if let next = ModelInfo.secondOpinionOrder.first(where: { id in engine.models.contains { $0.id == id && $0.readsImages } }) {
