@@ -1,9 +1,7 @@
 name: Something does not work
-description: A bug in the app or the tools.
+description: A bug in the app or its tools.
+labels: [bug]
 body:
-  - type: markdown
-    attributes:
-      value: "**Never post the coordinates of a site or a find,** in words, screenshots or files. Describe the place by region only."
   - type: textarea
     id: what
     attributes:
@@ -14,14 +12,17 @@ body:
     id: steps
     attributes:
       label: How to make it happen
+      description: The star or target, if it matters (a TIC, Gaia or catalogue name is fine).
       placeholder: "1. Open ...  2. Press ...  3. See ..."
   - type: input
     id: version
     attributes:
-      label: Your computer (Mac or Windows PC, and its system version) and the AstroHunter version (Settings, About), or the commit you built
+      label: Your macOS version and the AstroHunter version (Settings, About), or the commit you built
+    validations:
+      required: true
   - type: textarea
     id: logs
     attributes:
       label: Messages or logs
-      description: Remove anything that names a place more exactly than a region.
+      description: Remove any keys, tokens or account details first.
       render: text

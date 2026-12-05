@@ -1,0 +1,16 @@
+AstroHunter
+Copyright 2026 Chris Sotraidis
+
+This product includes software developed for Dighouse
+(https://github.com/chrissotraidis/dighouse), Copyright 2026 Chris Sotraidis,
+released under the Apache License, Version 2.0.
+
+The sky images shown in the app are loaded at run time from CDS HiPS through
+Aladin Lite (https://aladin.cds.unistra.fr/AladinLite/). Telescope data is
+fetched at run time from public archives (MAST, IRSA, the Gaia archive, VizieR,
+SIMBAD, the NASA Exoplanet Archive, ExoFOP and IMCCE SkyBoT) and is not
+distributed with this software. Each archive's own terms and acknowledgement
+requests apply to the data it serves.
+
+The test fixtures under tests/fixtures hold small extracts of public TESS and
+NEOWISE data products, kept so the tests run offline.

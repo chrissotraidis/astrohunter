@@ -1,10 +1,19 @@
 [project]
 name = "astrohunter"
-version = "0.1.0"
-description = "Archaeology tools for agent harnesses: open lidar, bare-ground relief, sections, tile screening, prior art and candidate records."
+version = "0.3.0"
+description = "Astronomy tools for agent harnesses: TESS, NEOWISE, Gaia, Kepler, K2 and ZTF data, sealed predictions, code-made measurements, catalogue checks and case records."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "Chris Sotraidis" }]
+keywords = ["astronomy", "tess", "neowise", "transits", "light-curves", "mcp", "ai-agents"]
+classifiers = [
+    "Intended Audience :: Science/Research",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Astronomy",
+]
 dependencies = [
     "mcp>=2",
     "numpy",
@@ -19,6 +28,11 @@ dependencies = [
     "pypdfium2>=4.30,<6",
     "astropy>=7",
 ]
+
+[project.urls]
+Homepage = "https://github.com/chrissotraidis/astrohunter"
+Issues = "https://github.com/chrissotraidis/astrohunter/issues"
+Changelog = "https://github.com/chrissotraidis/astrohunter/blob/main/CHANGELOG.md"
 
 [project.scripts]
 astrohunter-tools = "astrohunter.server:main"

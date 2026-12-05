@@ -14,6 +14,7 @@
   <img alt="macOS 14 or later on Apple silicon" src="https://img.shields.io/badge/macOS%2014%2B-Apple%20silicon-0A84FF?logo=apple">
   <img alt="Data: TESS, NEOWISE, Gaia, Kepler, ZTF" src="https://img.shields.io/badge/data-TESS%20%C2%B7%20NEOWISE%20%C2%B7%20Gaia%20%C2%B7%20Kepler%20%C2%B7%20ZTF-1B2A4A">
   <img alt="Your own AI model" src="https://img.shields.io/badge/AI-your%20own%20model-30D158">
+  <img alt="Licence: Apache 2.0" src="https://img.shields.io/badge/licence-Apache%202.0-8A93A6">
 </p>
 
 <p align="center">
@@ -196,13 +197,21 @@ AstroHunter is a SwiftUI app (`app/`) driving the Codex engine, with its astrono
 uv sync
 uv run pytest -q              # the tools, offline
 cd app && swift test          # the app
-scripts/bundle.sh             # build app/build/AstroHunter.app
+scripts/bundle.sh             # build app/build/AstroHunter.app, from app/
 scripts/test-copy.sh          # a copy with its own settings and projects, for checks beside the real one
 ~~~
 
 The build and visual plans, with what was checked in the running app, are in [docs/loops](docs/loops); the comparison with Dighouse in [docs/PARITY.md](docs/PARITY.md); the research behind the first star in [research/](research), which replays with `uv run --python 3.11 --with numpy==2.4.6 --with astropy==8.0.3 python research/window_check.py --cache .cache/tess`. Rules for agents working here are in [AGENTS.md](AGENTS.md).
 
+## Citing AstroHunter
+
+If AstroHunter helped your work, cite it with the details in [CITATION.cff](CITATION.cff) (GitHub's "Cite this repository" button gives them in APA and BibTeX), and cite the missions and archives whose data you used.
+
+## Contributing
+
+Bugs, ideas and archives to add are welcome as issues. [CONTRIBUTING.md](CONTRIBUTING.md) covers building from source and the checks, [SECURITY.md](SECURITY.md) how to report a security problem privately, and [CHANGELOG.md](CHANGELOG.md) what changed in each version.
+
 ## Licence
 
-Not chosen yet; the repository is private. Dighouse is released under Apache 2.0.
+AstroHunter is released under the [Apache License 2.0](LICENSE). It includes code from [Dighouse](https://github.com/chrissotraidis/dighouse), under the same licence. See [NOTICE](NOTICE).
 

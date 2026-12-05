@@ -14,4 +14,4 @@ step "the Mac app builds" swift build --package-path app
 step "the Mac app's tests" swift test --package-path app
 echo
 if [ -n "$failed" ]; then echo "Failed:${failed#;}"; exit 1; fi
-echo "Every Mac check passed. Left for a release: the press-through by hand, READY_LOOP's first run, words and links, and PARITY's rows (docs/QA.md)."
+echo "Every Mac check passed. Left for a release: the press-through by hand and a first run on an empty home (docs/QA.md, Before a release)."

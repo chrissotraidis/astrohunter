@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build AstroHunter.app: the Swift app, its icon, and a copy of the archaeology tools.
+# Build AstroHunter.app: the Swift app, its icon, and a copy of the astronomy tools.
 set -e
 cd "$(dirname "$0")/.."
 swift build -c release
