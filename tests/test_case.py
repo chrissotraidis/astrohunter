@@ -114,3 +114,23 @@ def test_catalogue_numbers_stay_text(tmp_path):
         case.set_target(p, "Gaia DR3 4041396206419566464", 270.0, -30.0, {"Gaia DR3": 4041396206419566464})
     target = case.set_target(p, "Gaia DR3 4041396206419566464", 270.0, -30.0, {"Gaia DR3": "4041396206419566464"})
     assert case.load(Project(tmp_path / "g"))["target"]["ids"]["Gaia DR3"] == "4041396206419566464"
+
+
+
+def test_a_star_project_is_laid_out_for_its_case(tmp_path):
+    p = Project.create(tmp_path / "new", "TIC 1", "What changed?", [], star=True)
+    assert (p.root / "case" / "README.md").exists() and (p.root / "data" / "archive").is_dir()
+    assert not (p.root / "candidates").exists() and not (p.root / "data" / "tiles").exists()
+    assert "Save a prediction before opening anything held back" in (p.root / "PROJECT.md").read_text()
+    assert "**List the observations**" in (p.root / "METHODOLOGY.md").read_text()
+
+
+def test_a_star_project_made_before_gets_the_star_layout_and_keeps_its_lessons(tmp_path):
+    p = Project.create(tmp_path / "old", "TIC 1", "What changed?", [])
+    p.add_lesson("Sector 88's QLP light curve is noisy.")
+    case.set_target(p, "TIC 1", 10.0, -20.0, {"TIC": "1"})
+    Project(p.root).check()
+    assert "Never call a site new" not in (p.root / "PROJECT.md").read_text()
+    method = (p.root / "METHODOLOGY.md").read_text()
+    assert "**Get the ground.**" not in method and "Sector 88's QLP light curve is noisy." in method
+    assert (p.root / "case" / "README.md").exists() and not (p.root / "candidates").exists()

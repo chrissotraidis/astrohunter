@@ -5,14 +5,22 @@ import SwiftUI
 /// tab is a picture to press or drag first, and words second.
 struct ToolboxView: View {
     enum Tab: String, CaseIterable {
-        case act = "Do something", data = "What it can read", how = "How a search works"
+        case start = "Start here", act = "Search", tools = "Tools", data = "What it can read", how = "How a search works"
 
-        var icon: String { self == .act ? "bolt" : self == .data ? "map" : "list.number" }
+        var icon: String {
+            switch self {
+            case .start: return "flag"
+            case .act: return "bolt"
+            case .tools: return "wrench.and.screwdriver"
+            case .data: return "map"
+            case .how: return "list.number"
+            }
+        }
     }
 
     @EnvironmentObject var app: AppState
     @EnvironmentObject var engine: Engine
-    @AppStorage("toolboxPart") private var tab = Tab.act
+    @AppStorage("toolboxPart") private var tab = Tab.start
 
     var body: some View {
         // The page is always a little taller than the window, so the scroll bar never comes and goes and nothing shifts sideways.
@@ -22,7 +30,7 @@ struct ToolboxView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Toolbox").font(.system(size: 26 * Theme.scale, weight: .bold))
-                        Text("Start a search or any step of one, see the open data the \(ToolGuide.toolCount) tools read, and how a search works.")
+                        Text("New here? Start here takes you from your first light curve to a search of your own. The rest is for when you know what you want.")
                             .font(.system(size: 14 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
                     }
                     // Pressing a tab, even the one already open, goes to its first page.
@@ -32,7 +40,9 @@ struct ToolboxView: View {
                 }
                 Group {
                     switch tab {
+                    case .start: StartHereTab()
                     case .act: ActTab()
+                    case .tools: ToolsTab()
                     case .data: DataTab()
                     case .how: HowTab()
                     }

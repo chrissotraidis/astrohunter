@@ -161,7 +161,7 @@ struct TopBar: View {
     @EnvironmentObject var engine: Engine
 
     private var inProject: Bool { app.route == .chat && store.current != nil }
-    @AppStorage("toolboxPart") private var toolboxTab = ToolboxView.Tab.act.rawValue
+    @AppStorage("toolboxPart") private var toolboxTab = ToolboxView.Tab.start.rawValue
 
     private var title: String {
         switch app.route {

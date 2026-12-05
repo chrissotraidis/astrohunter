@@ -83,7 +83,7 @@ def _screen(root, spec: dict, by: str) -> dict:
         p = Project(str(root)).check()
     else:
         if not root.exists():
-            Project.create(root, f"TIC {spec['tic']}", "Do the later TESS sectors show the dips one of its orbits predicts?", [])
+            Project.create(root, f"TIC {spec['tic']}", "Do the later TESS sectors show the dips one of its orbits predicts?", [], star=True)
         p = Project(str(root)).check()
         if case.target(p) is None:
             server.set_target(str(root), f"TIC {spec['tic']}")

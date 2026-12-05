@@ -19,12 +19,12 @@
 
 <p align="center">
   <a href="#install"><b>Install</b></a> ·
-  <a href="#your-first-ten-minutes">First ten minutes</a> ·
+  <a href="#your-first-hour">Your first hour</a> ·
   <a href="#what-you-can-do">What you can do</a> ·
   <a href="#how-a-search-stays-honest">How it stays honest</a> ·
+  <a href="#inside-a-project">Inside a project</a> ·
   <a href="#questions">Questions</a> ·
-  <a href="#troubleshooting">Troubleshooting</a> ·
-  <a href="#open-data">Open data</a>
+  <a href="#for-developers">For developers</a>
 </p>
 
 <table>
@@ -38,13 +38,21 @@ Space telescopes publish what they record. TESS measures millions of stars every
 
 AstroHunter puts an AI agent to work on that data, on your own ChatGPT or Claude account. It fetches the observations, writes down a prediction before opening the later data, measures what happened with code, checks every find against the archives and the published papers, and leaves the decision to you.
 
+**Who it is for**
+
+- **Curious newcomers.** The Toolbox's Start here takes you from your first light curve to a search of your own in five short steps, each on real data.
+- **Amateur astronomers and citizen scientists.** Pick any star, screen many at once, and get a draft for ExoFOP, the Transient Name Server or the Minor Planet Center when something is worth a closer look.
+- **Researchers.** Every measurement is made by code, every prediction is sealed before the data it predicts is opened, and the whole case is a folder of JSON that replays offline.
+
 ## Install
 
 You need a Mac with **macOS 14 or later on Apple silicon**, and three free things:
 
-1. **Xcode's command line tools:** `xcode-select --install`
-2. **uv**, which runs AstroHunter's tools: `curl -LsSf https://astral.sh/uv/install.sh | sh`
-3. **A ChatGPT account** (any plan with Codex), **an OpenAI API key**, or **Claude Code** for the AI.
+| What | How to get it |
+|---|---|
+| Xcode's command line tools | `xcode-select --install` |
+| uv, which runs AstroHunter's tools | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
+| An AI model | A ChatGPT account (any plan with Codex), an OpenAI API key, or Claude Code |
 
 Then get the code and run the installer:
 
@@ -54,19 +62,21 @@ cd astrohunter
 ./install.sh
 ~~~
 
-It checks your Mac, prepares the tools, builds the app, puts it in /Applications and opens it. The first build takes a few minutes. To update later, run `git pull && ./install.sh`; the old copy is moved to /tmp, not deleted.
+It checks your Mac, prepares the tools, builds the app, puts it in /Applications and opens it. The first build takes a few minutes. To update later, run `git pull && ./install.sh`. The old copy is moved to /tmp.
 
-On first start AstroHunter fetches the Codex engine, then asks you to sign in or choose a model. Settings, Account and models, lets you change both later.
+On first start AstroHunter fetches the Codex engine, then asks you to sign in or choose a model. Settings, Account and models, changes either later.
 
-## Your first ten minutes
+## Your first hour
 
-1. **Start your first project.** Home offers TIC 1504460, a real star that dipped twice in TESS. One press sets up its project with a prediction already saved and the later data held back.
-2. **Reveal.** On the star's Sky page, press **Reveal later data**. The held-back sectors open and every predicted window is measured by code: dims, no dip, too little data, or within the noise.
-3. **Look.** Zoom and fold the light curve on the orbit, and open the pixels behind a window to see which star lost the light.
-4. **Check.** **Run the checks** searches SIMBAD, the variable star index, the TESS eclipsing binaries, TESS Objects of Interest and arXiv. **Ask a second opinion** has a different model look at the same evidence.
-5. **Decide.** Artefact, Known object, Other star, or Worth a closer look, with your reason. Your name goes on the record.
+Open **Toolbox, Start here**. It lists these five steps, ticks them off as you go, and starts each one with a single press.
 
-Then try **Practice spotting dips** on Home to train your eye, or **Pick a star** to start on your own target.
+| Step | What you do | Time |
+|---|---|---|
+| **1. Train your eye** | Practice spotting dips: five windows of a real TESS light curve, some with a dip added. Answer, then see what was there. | 5 minutes |
+| **2. Follow a real case** | TIC 1504460 dipped twice, 733 days apart. Its prediction is saved and the later sectors held back. Reveal them, look at the pixels behind each window, run the checks and decide. | 10 minutes |
+| **3. Catch something that moves** | WISE 0855−0714 crosses ten years of NEOWISE images. Three seasons predict where it is in the fourth. Blink the seasons and see if it lands. | 5 minutes |
+| **4. See how the screen is scored** | Test it blind runs twelve cases whose answers are known. Judge the ones it would send you, then see what it found, missed and was fooled by. | 5 minutes |
+| **5. Search on your own** | Name a star or click one on the sky, or press Find something and let the agent pick stars with public data and little on record. | As long as you like |
 
 ## What you can do
 
@@ -75,21 +85,27 @@ Then try **Practice spotting dips** on Home to train your eye, or **Pick a star*
 | **Pick a star** | By name, TIC or Gaia number, or position, or by clicking it on a sky of telescope images that zooms from the whole sky to one star |
 | **Find something** | The agent picks stars with public data and little on record, tests them, and works for as long as you choose |
 | **Screen many stars** | Up to 24 two-dip stars at once, each predicted first and measured by code, ranked in a grid of small light curves. No model is used |
+| **See every window at a glance** | Each predicted window in one strip, coloured by what it showed, grouped by sector |
 | **Look at a light curve** | Zoom, bin, fold on any period, and mark where you see a dip. Predicted windows are shaded |
 | **See which star dimmed** | The target pixels around each window, coloured by light lost, with the Gaia stars on them |
 | **Blink images** | NEOWISE seasons one after another, with contrast, zoom and a difference view, to catch something that moves |
 | **Run the tools** | Box least squares periodogram, TESS data validation reports, ExoFOP, Gaia neighbours, Kepler, K2 and ZTF light curves |
+| **Check the record** | The Records tab shows each step of the case, every file with its SHA-256 and every prediction with its seal |
 | **Test it blind** | Twelve cases with known answers, scored, so you know how often the screen finds a real signal and how often it is fooled |
 | **Share** | A one-picture share card of a case, and the whole project as a folder or a zip a colleague can replay offline |
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/screens/sky.png" alt="The Sky page of TIC 1504460: five predictions, and for the open one each window's measurement by sector and reduction"><br><sub><b>A star's Sky page.</b> Each prediction, and what every window showed in each reduction.</sub></td>
+    <td width="50%"><img src="docs/images/screens/sky.png" alt="The Sky page of TIC 1504460: five predictions with a cell per window, and for the open one a strip of its windows by sector with the measured ones listed below"><br><sub><b>A star's Sky page.</b> Every window of a prediction in one strip, coloured by what it showed, and the measurements behind each.</sub></td>
+    <td width="50%"><img src="docs/images/screens/records.png" alt="The Records tab: a chain of the case's steps with their counts, then the observations by sector, each file with a shortened SHA-256 to copy"><br><sub><b>The case record.</b> Each step with what it holds, and every file with its SHA-256.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/screens/toolbox.png" alt="Toolbox, Start here: five steps from practising on light curves to a search of your own, each with a picture, a time and a button"><br><sub><b>Start here.</b> Five steps from your first light curve to a search of your own.</sub></td>
     <td width="50%"><img src="docs/images/screens/pixels.png" alt="An 11 by 11 grid of TESS pixels around TIC 1504460 in sector 89, the light loss beside the target cross and Gaia stars as dots"><br><sub><b>Which star dimmed.</b> Sector 89's light loss sits 0.6 pixel from the target.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/screens/new-project.png" alt="New project: the whole sky in DSS2 colour images, with your projects marked"><br><sub><b>New project.</b> The sky in telescope images; click a star to look it up.</sub></td>
-    <td width="50%"><img src="docs/images/screens/home.png" alt="Home: where you left off, the projects waiting for your decision, and the ways to start a search"><br><sub><b>Home.</b> What waits for you, and the ways to start.</sub></td>
+    <td width="50%"><img src="docs/images/screens/new-project.png" alt="New project: the whole sky in DSS2 colour images, with your projects marked"><br><sub><b>New project.</b> The sky in telescope images. Click a star to look it up.</sub></td>
+    <td width="50%"><img src="docs/images/screens/test-it-blind.png" alt="Test it blind: case 1 of 3 put to you, a TESS window with its predicted dip shaded, and buttons for worth a closer look or not"><br><sub><b>Test it blind.</b> Judge a case without its answer, then see the score.</sub></td>
   </tr>
 </table>
 
@@ -103,21 +119,64 @@ These rules live in the tools, so they hold whichever model is running.
 
 - **Code makes every measurement.** Periods, depths, positions and checksums are computed. A model proposes, explains and points at the evidence.
 - **Predict, then look.** A prediction is sealed before the later data is opened, and cannot change afterwards.
-- **Too little data is its own answer.** A window without enough observations cannot be given a verdict, and a dip shallower than three times the noise around it is marked as within the noise.
+- **Too little data is its own answer.** A window without enough observations gets no verdict, and a dip shallower than three times the noise around it is marked as within the noise.
 - **Two reductions of one sector are one observation.**
 - **A different model gives the second opinion,** from the same evidence, without seeing the first.
 - **Nothing is called a discovery.** A record says what was searched and what matched.
 - **A person decides and a person sends.** AstroHunter drafts reports for ExoFOP, the Transient Name Server or the Minor Planet Center, and never sends one itself.
 - **Every file is kept with its SHA-256,** so a case replays byte for byte on another Mac.
 
-It cannot confirm a planet or a brown dwarf; that takes telescope time and spectra. It can show that a find is worth a closer look, with the evidence to back it. Its accuracy on stars nobody has studied is not measured; the blind tests report what it finds and misses on known cases.
+AstroHunter cannot confirm a planet or a brown dwarf. That takes telescope time and spectra. It can show that a find is worth a closer look, with the evidence to back it. Its accuracy on stars nobody has studied is not measured. The blind tests report what it finds and misses on known cases.
+
+## Inside a project
+
+Each project is one folder in ~/AstroHunter, with its own git history. You can read it in Finder or any editor, send it to a colleague, or carry it on with another agent. The project's overview in the app lists the same files, and each row opens the place in the app that shows it.
+
+~~~text
+TIC 1504460/
+├── PROJECT.md           the question, and the rules the agent keeps
+├── METHODOLOGY.md       the order of work for a star, and lessons learned here
+├── case/                the case record, as JSON written by the tools
+│   ├── README.md        what each file below holds
+│   ├── target.json      name, position (ICRS, J2000) and catalogue numbers
+│   ├── observations.json   every file fetched, with its address, size and SHA-256
+│   ├── predictions/     one sealed file per prediction
+│   ├── reveals/         what each window showed when the held-back data opened
+│   ├── windows/         the points of each reduction around each window
+│   ├── checks.json      catalogue and archive checks: matched, no match, could not check
+│   ├── opinions.json    second opinions from other models
+│   ├── marks.json       your own marks on light curves and blinks
+│   └── decisions.json   who decided what, when and why
+├── notes/               run summaries and a dated log of every step
+├── sources/             every paper and page read
+├── reports/             the search report, share cards and drafts only you send
+└── data/archive/        the FITS files as MAST and IRSA serve them (kept out of git)
+~~~
+
+**If you are new,** read PROJECT.md and the newest run summary in notes/. Everything else is shown in the app.
+
+**If you want to check the work,** case/README.md describes each file. Every number on the Sky page comes from a file in case/, and every file in data/archive/ has its SHA-256 in case/observations.json, so it can be fetched again and compared.
+
+Projects made with an earlier version are given this layout the next time the tools open them. Your own lessons and notes are kept.
+
+## When you find something
+
+You decide every find: Artefact, Known object, Other star or Worth a closer look, with your reason. A find worth a closer look gets a draft report for the people who follow it up. You read it and send it yourself.
+
+| A find like this | Goes to |
+|---|---|
+| A dip in a TESS star | [ExoFOP](https://exofop.ipac.caltech.edu/tess/), where observers follow up TESS candidates |
+| A new transient | The [Transient Name Server](https://www.wis-tns.org/), the official list of new supernovae and other sudden brightenings |
+| Something that moves | The [Minor Planet Center](https://minorplanetcenter.net/), where positions of asteroids and comets are reported |
+
+People also look at the same data in [Planet Hunters TESS](https://www.zooniverse.org/projects/nora-dot-eisner/planet-hunters-tess) and [Backyard Worlds: Planet 9](https://www.zooniverse.org/projects/marckuchner/backyard-worlds-planet-9) on Zooniverse.
 
 ## Questions
 
 <details>
 <summary><b>Do I need to know astronomy?</b></summary>
 
-No. The first project walks through one real star, every term is explained where it first appears, and Practice spotting dips trains your eye on real TESS data with dips added, telling you after each answer what was there.
+No. Start here in the Toolbox walks through real data a step at a time, every term is explained where it first appears, and Practice spotting dips trains your eye, telling you after each answer what was there.
 
 </details>
 
@@ -138,7 +197,7 @@ Any model your Codex sign-in or OpenAI key reaches, or Claude through Claude Cod
 <details>
 <summary><b>Where are my projects, and how much space do they take?</b></summary>
 
-Each project is a folder in ~/AstroHunter (Settings, Data and keys, changes it): Markdown and JSON records under git, with the downloaded files in data/. A TESS star with its pixel files takes about 100 MB.
+Each project is a folder in ~/AstroHunter (Settings, Data and keys, changes it), laid out as in [Inside a project](#inside-a-project). A TESS star with its pixel files takes about 100 MB, almost all of it in data/archive/.
 
 </details>
 
@@ -150,16 +209,16 @@ Once a project's files are downloaded, yes: light curves, pixels and records red
 </details>
 
 <details>
-<summary><b>Could I find something new, and what then?</b></summary>
+<summary><b>Could I find something new?</b></summary>
 
-Possibly, and most finds will not be. People outside survey teams have found brown dwarfs in WISE images and planet candidates in TESS light curves. If you decide a find is worth a closer look, AstroHunter drafts a report for the right place, such as ExoFOP for a TESS candidate, and you read and send it yourself.
+Possibly, and most finds will not be. People outside survey teams have found brown dwarfs in WISE images and planet candidates in TESS light curves. If you decide a find is worth a closer look, AstroHunter drafts a report for the right place, and you read and send it yourself.
 
 </details>
 
 <details>
 <summary><b>Can someone else check my work?</b></summary>
 
-Yes. Send the project folder, or Data, Export project for a zip. The other person opens it in AstroHunter and sees each prediction with its seal, each reveal, check and decision, and can replay the measurements from the same files.
+Yes. Send the project folder, or Data, Export project for a zip with the archive files. The other person opens it in AstroHunter and sees each prediction with its seal, each reveal, check and decision, and can replay the measurements from the same files. Without the app, case/README.md explains every file.
 
 </details>
 
@@ -170,9 +229,9 @@ Yes. Send the project folder, or Data, Export project for a zip. The other perso
 | The installer says uv or Xcode's tools are missing | Install them as shown under Install, then run `./install.sh` again |
 | "Engine not running" in the sidebar | Settings, Account and models, Restart. The first start downloads the Codex engine, which needs the internet |
 | A check says "could not check" | The archive did not answer. It stays open, never counts as nothing found, and Run the checks tries again |
-| The sky map stays blank | It loads its images from CDS over the internet; the Where TESS looked map works offline |
-| macOS asks for permission to read a folder again after an update | Expected when the app is built without a developer certificate; allow it once |
-| Something else | Run `uv run pytest -q` and `cd app && swift test` to check the install, and open an issue with what you saw |
+| The sky map stays blank | It loads its images from CDS over the internet. The Where TESS looked map works offline |
+| macOS asks for permission to read a folder again after an update | Expected when the app is built without a developer certificate. Allow it once |
+| Something else | Run `uv run pytest -q` and `cd app && swift test` to check the install, and [open an issue](https://github.com/chrissotraidis/astrohunter/issues/new/choose) with what you saw |
 
 ## Open data
 
@@ -187,31 +246,42 @@ Yes. Send the project folder, or Data, Export project for a zip. The other perso
 | [IMCCE SkyBoT](https://ssp.imcce.fr/webservices/skybot/) | Known asteroids near a position at a date |
 | [arXiv](https://arxiv.org/) and [OpenAlex](https://openalex.org/) | The published papers |
 
-Please cite the archives and missions whose data you use; each project's Notes list them.
+Please cite the archives and missions whose data you use. Each project's Notes list them.
 
 ## For developers
 
-AstroHunter is a SwiftUI app (`app/`) driving the Codex engine, with its astronomy tools as a Python MCP server (`src/astrohunter/`). It shares its layout and way of checking finds with [Dighouse](https://github.com/chrissotraidis/dighouse), its sister app for open archaeology.
+AstroHunter is a SwiftUI app driving the Codex engine, with its astronomy tools as a Python server that speaks the Model Context Protocol (MCP).
+
+~~~mermaid
+flowchart LR
+  App["AstroHunter.app<br/>SwiftUI, app/"] --> Engine["Codex engine<br/>your model"]
+  App -- "direct tool calls" --> Tools
+  Engine -- MCP --> Tools["astrohunter-tools<br/>Python, src/astrohunter/"]
+  Tools --> Archives["MAST · IRSA · VizieR · SIMBAD<br/>ExoFOP · SkyBoT · arXiv"]
+  Tools --> Folder["Project folder<br/>case/, notes/, data/archive/"]
+~~~
 
 ~~~sh
 uv sync
-uv run pytest -q              # the tools, offline
-cd app && swift test          # the app
-scripts/bundle.sh             # build app/build/AstroHunter.app, from app/
-scripts/test-copy.sh          # a copy with its own settings and projects, for checks beside the real one
+uv run pytest -q                 # the tools, offline
+cd app && swift test             # the app
+app/scripts/bundle.sh            # build app/build/AstroHunter.app
+app/scripts/test-copy.sh         # a copy with its own settings and projects, to run beside the real one
+app/scripts/qa.sh                # every check in one command
 ~~~
 
-The build and visual plans, with what was checked in the running app, are in [docs/loops](docs/loops); the comparison with Dighouse in [docs/PARITY.md](docs/PARITY.md); the research behind the first star in [research/](research), which replays with `uv run --python 3.11 --with numpy==2.4.6 --with astropy==8.0.3 python research/window_check.py --cache .cache/tess`. Rules for agents working here are in [AGENTS.md](AGENTS.md).
+**Without the app.** `uv run astrohunter-tools` starts the MCP server, so Claude Code, Codex or any other MCP harness can use the same tools. The agent's guide is [skills/astrohunter/SKILL.md](skills/astrohunter/SKILL.md).
 
-## Citing AstroHunter
-
-If AstroHunter helped your work, cite it with the details in [CITATION.cff](CITATION.cff) (GitHub's "Cite this repository" button gives them in APA and BibTeX), and cite the missions and archives whose data you used.
+**Where things are.** [docs/DESIGN.md](docs/DESIGN.md) covers the look, [docs/QA.md](docs/QA.md) the checks and the release steps, and [docs/loops](docs/loops) the build and visual plans with what was checked in the running app. [docs/PARITY.md](docs/PARITY.md) compares AstroHunter with [Dighouse](https://github.com/chrissotraidis/dighouse), its sister app for open archaeology, whose layout and way of checking finds it shares. The research behind the first star is in [research/](research), and replays with `uv run --python 3.11 --with numpy==2.4.6 --with astropy==8.0.3 python research/window_check.py --cache .cache/tess`. Rules for agents working here are in [AGENTS.md](AGENTS.md).
 
 ## Contributing
 
-Bugs, ideas and archives to add are welcome as issues. [CONTRIBUTING.md](CONTRIBUTING.md) covers building from source and the checks, [SECURITY.md](SECURITY.md) how to report a security problem privately, and [CHANGELOG.md](CHANGELOG.md) what changed in each version.
+Bugs, ideas and archives to add are welcome as [issues](https://github.com/chrissotraidis/astrohunter/issues/new/choose). [CONTRIBUTING.md](CONTRIBUTING.md) covers building from source and the checks, [SECURITY.md](SECURITY.md) how to report a security problem privately, and [CHANGELOG.md](CHANGELOG.md) what changed in each version.
+
+## Citing AstroHunter
+
+If AstroHunter helped your work, cite it with the details in [CITATION.cff](CITATION.cff). GitHub's "Cite this repository" button gives them in APA and BibTeX. Please also cite the missions and archives whose data you used.
 
 ## Licence
 
 AstroHunter is released under the [Apache License 2.0](LICENSE). It includes code from [Dighouse](https://github.com/chrissotraidis/dighouse), under the same licence. See [NOTICE](NOTICE).
-

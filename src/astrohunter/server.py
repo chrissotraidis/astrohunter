@@ -443,7 +443,7 @@ def start_target(query: str, question: str, name: str = "", radius_arcsec: float
         return found
     t = found["target"]
     title = name.strip() or t["name"]
-    p = Project.create(new_folder(folder.strip() or slug(title)), title, question.strip() or f"What has changed at {title}?", [])
+    p = Project.create(new_folder(folder.strip() or slug(title)), title, question.strip() or f"What has changed at {title}?", [], star=True)
     case.set_target(p, t["name"], t["ra_deg"], t["dec_deg"], t["ids"], t["frame"], t["epoch"], t["source"], radius_arcsec)
     known = targets.duotransit(t["ids"].get("TIC", ""))
     return {"project": str(p.root), "target": t, "published_two_dips": known}

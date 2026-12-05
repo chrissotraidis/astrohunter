@@ -44,7 +44,7 @@ def start(example: str) -> dict:
     root = projects_home() / example
     if (root / "case" / "predictions").exists() and any((root / "case" / "predictions").glob("P-*.json")):
         return {"project": str(root), "made": False}
-    p = Project.create(root, spec["name"], spec["question"], [])
+    p = Project.create(root, spec["name"], spec["question"], [], star=True)
     server.set_target(str(root), spec["query"])
     if example == "tic-1504460":
         _listed(server.list_observations(str(root), "tess"))

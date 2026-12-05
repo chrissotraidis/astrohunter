@@ -503,7 +503,7 @@ final class AppState: ObservableObject {
                         }
                     }
                 }
-                // For checks: -openPage settings (or toolbox, new, home, welcome) opens that page at launch, -settingsPart "Data and keys"
+                // For checks: -openPage settings (or toolbox, new, home, welcome, scorecard) opens that page at launch, -settingsPart "Data and keys"
                 // picks the part of Settings, -hideSidebar YES hides the sidebar, and -windowSize 1440x900 sizes the window.
                 if let part = (arguments["settingsPart"] as? String).flatMap(SettingsSection.init(rawValue:)) { settingsSection = part }
                 if (arguments["hideSidebar"] as? String) == "YES" { sidebarVisible = false }
@@ -514,6 +514,7 @@ final class AppState: ObservableObject {
                 case "home": goHome()
                 case "chat": newChat()
                 case "welcome": showWelcome = true
+                case "scorecard": goHome(); testPicking = true
                 default: break
                 }
                 if let size = (arguments["windowSize"] as? String)?.split(separator: "x").compactMap({ Double($0) }), size.count == 2,
