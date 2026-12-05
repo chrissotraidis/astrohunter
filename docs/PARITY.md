@@ -36,7 +36,7 @@ A goal that touches a row updates it in the same pull request. Before a goal is 
 | Full screen | The same | Same | Not built | |
 | The literature search and the Sources tab | The same, with ADS, arXiv and OpenAlex among the sources | Same | Not built | |
 | Decide: close views, ranks, For and Against, keys, Agree in bulk, Done with Undo | The same, with the light curve, the pixels or the blink as the close views, and keys Artefact, Known object, Other star, Worth a closer look | Adapted | In part: the four keys with a reason on the Sky page, saved with a name and kept after a restart. No close views, For and Against, bulk or Undo yet (G7) | 2026-12-04 |
-| Compare two flights | Blink two dates | Adapted | Not built | |
+| Compare two flights | Blink between seasons, with the held-back season hidden until the reveal | Adapted | Works: WISE 0855−0714 lands 0.45 pixel from the prediction in the running app. A person cannot mark their own guess yet | 2026-12-04 |
 | Turn it in 3D | No counterpart in the first app | Dropped: a 3D view adds nothing to a light curve or a point source | | |
 | Mark a spot, and Ask the agent about it | Mark a dip on a light curve or a point on an image, and ask the agent about it | Adapted | Not built | |
 | A project's Map, Records, Notes, Sources and Data tabs | Sky, Records, Notes, Sources and Data | Adapted | Sky works for a target's case. Records, Notes, Sources and Data are still Dighouse's | 2026-12-04 |

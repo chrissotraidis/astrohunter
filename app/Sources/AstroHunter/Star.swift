@@ -54,7 +54,11 @@ struct StarView: View {
                 if let sky {
                     header(sky.target)
                     if let prediction = sky.predictions.last {
-                        predictionSection(prediction, sky)
+                        if prediction["kind"] as? String == "motion_track" {
+                            blinkSection(prediction, sky)
+                        } else {
+                            predictionSection(prediction, sky)
+                        }
                     } else {
                         nothingYet
                     }
@@ -232,10 +236,72 @@ struct StarView: View {
 
     private func state(_ id: String, _ words: String) -> some View {
         let icon = ["both_dim": "arrow.down.circle.fill", "dims": "arrow.down.circle", "disagree": "arrow.up.arrow.down.circle",
-                    "no_dip": "minus.circle", "too_little_data": "circle.dashed"][id] ?? "questionmark.circle"
-        let color = ["both_dim": Theme.green, "dims": Theme.green, "disagree": Theme.amber, "no_dip": Theme.dim, "too_little_data": Theme.faint][id] ?? Theme.dim
+                    "no_dip": "minus.circle", "too_little_data": "circle.dashed", "lands": "scope", "misses": "xmark.circle",
+                    "nothing_there": "circle.dashed"][id] ?? "questionmark.circle"
+        let color = ["both_dim": Theme.green, "dims": Theme.green, "disagree": Theme.amber, "no_dip": Theme.dim, "too_little_data": Theme.faint,
+                     "lands": Theme.green, "misses": Theme.amber, "nothing_there": Theme.faint][id] ?? Theme.dim
         return Label(words, systemImage: icon).font(.system(size: 12.5 * Theme.scale, weight: .semibold)).foregroundStyle(color)
     }
+
+    // MARK: a blink between seasons
+
+    private func blinkSection(_ p: JSON, _ sky: SkyCase) -> some View {
+        let pid = p["id"] as? String ?? ""
+        let basis = p["basis"] as? JSON ?? [:]
+        let grid = basis["grid"] as? JSON ?? [:]
+        let scale = grid["scale_arcsec"] as? Double ?? 1.375
+        let reveal = sky.reveals[pid]
+        let training = (basis["training_seasons"] as? [Int]) ?? []
+        let held = basis["held_back_season"] as? Int ?? -1
+        let mjd = ((basis["training_mjd"] as? [Double]) ?? []) + [((p["windows"] as? [JSON])?.first?["center"] as? Double) ?? 0]
+        return PageSection(title: "Prediction \(pid)", caption: motionBasis(p)) {
+            VStack(alignment: .leading, spacing: 14) {
+                BlinkView(root: store.current?.path ?? "", pid: pid, seasons: training + [held], mjd: mjd, revealed: reveal != nil,
+                          predicted: ((p["windows"] as? [JSON]) ?? []).compactMap { $0["predicted_xy"] as? [Double] },
+                          found: ((reveal?["windows"] as? [JSON]) ?? []).compactMap { $0["found_xy"] as? [Double] },
+                          shape: grid["shape"] as? [Int] ?? [101, 145], scale: scale)
+                if let reveal {
+                    VStack(spacing: 0) {
+                        ForEach(Array(((reveal["windows"] as? [JSON]) ?? []).enumerated()), id: \.offset) { i, w in
+                            if i > 0 { Hairline() }
+                            HStack(spacing: 10) {
+                                Text("Track \(i + 1)").font(.system(size: 13.5 * Theme.scale, weight: .semibold))
+                                Text(trackWords(w, scale: scale)).font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.dim)
+                                Spacer()
+                                state(w["state"] as? String ?? "", w["words"] as? String ?? "")
+                            }
+                            .padding(.horizontal, 14).padding(.vertical, 12)
+                        }
+                    }
+                    .panel()
+                    decide(sky)
+                } else {
+                    HStack(spacing: 12) {
+                        Button { Task { await revealNow(pid) } } label: {
+                            Label(busy ? "Opening and measuring…" : "Reveal later data", systemImage: "eye")
+                        }
+                        .buttonStyle(PrimaryButton()).disabled(busy)
+                        Text("Opens the held-back season and looks for the point near each ring. The prediction cannot change after this.")
+                            .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+        }
+    }
+
+    private func motionBasis(_ p: JSON) -> String {
+        let n = (p["windows"] as? [JSON])?.count ?? 0
+        let speed = ((p["windows"] as? [JSON])?.first?["track"] as? JSON)?["speed_arcsec_yr"] as? Double
+        var words = n == 1 ? "One point moves in a straight line through three seasons" : "\(n) possible tracks through three seasons"
+        if let speed, n == 1 { words += String(format: ", %.1f arcseconds a year", speed) }
+        return words + ". Saved by \(p["saved_by"] as? String ?? "someone") on \(Self.day(p["saved"] as? String)), before the last season was opened."
+    }
+
+    private func trackWords(_ w: JSON, scale: Double) -> String {
+        guard let offset = w["offset_pixels"] as? Double else { return "no point found in the last season" }
+        return String(format: "%.2f pixel (%.2f″) from the prediction", offset, offset * scale)
+    }
+
 
     // MARK: the light curve around a window
 

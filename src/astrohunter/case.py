@@ -201,6 +201,9 @@ WINDOW_STATES = {
     "no_dip": "No dip",
     "dims": "Dims",
     "too_little_data": "Too little data",
+    "lands": "Lands where predicted",
+    "misses": "Misses the prediction",
+    "nothing_there": "Nothing there",
 }
 
 
@@ -209,6 +212,8 @@ def window_states(results: list[dict]) -> list[dict]:
     observation of the sky, so they are compared, never counted twice. Only the sign is read: no false-alarm
     probability is estimated."""
     groups: dict[tuple, list[dict]] = {}
+    if results and "predicted_xy" in results[0]:
+        return [_motion_state(r) for r in results]
     for r in results:
         if r.get("offset_hours") == 0:
             groups.setdefault((r.get("sector"), r["center"]), []).append(r)
@@ -228,6 +233,16 @@ def window_states(results: list[dict]) -> list[dict]:
         out.append({"sector": sector, "center": center, "state": state, "words": WINDOW_STATES[state],
                     "reductions": {r.get("reduction"): r.get("depth_ppt") for r in rows}})
     return out
+
+
+def _motion_state(r: dict) -> dict:
+    """What the held-back season showed for one predicted track."""
+    if r.get("offset_pixels") is None:
+        state = "nothing_there"
+    else:
+        state = "lands" if r["lands"] else "misses"
+    return {"state": state, "words": WINDOW_STATES[state], "predicted_xy": r["predicted_xy"], "found_xy": r.get("found_xy"),
+            "offset_pixels": r.get("offset_pixels")}
 
 
 def save_window_states(p: Project, pid: str) -> list[dict]:
