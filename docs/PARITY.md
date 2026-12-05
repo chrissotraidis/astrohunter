@@ -23,7 +23,7 @@ A goal that touches a row updates it in the same pull request. Before a goal is 
 | Find and report back, and timed sessions | The same | Same | Not built | |
 | Calibration and blind tests with a scorecard | Known planets, double stars, injected dips, artefacts, missing coverage and known movers | Adapted | Not built | |
 | Slices | Pixels: the image behind a light curve, showing which star dimmed | Adapted | In part: the SPOC target pixels name the pixel that lost most light and its distance from the target, in the tools and in For and Against. No picture of the pixels on screen yet | 2026-12-04 |
-| Second opinions | The same, with the same evidence packet sent to each model | Same | Not built | |
+| Second opinions | The same, with the same evidence packet sent to each model | Same | Works through the OpenCodex router in the tools and the running app. Claude Code not seen: not signed in on this Mac | 2026-12-04 |
 | Map checks and old maps | Artefact checks: quality flags, spacecraft events, scattered light, known asteroids at that place and time | Adapted | Works: quality flags and momentum dumps per window, SkyBoT for movers, SIMBAD, VSX, the TESS eclipsing binary catalogue and TOIs, each matched, no match or open, in the running app | 2026-12-04 |
 | Slice heights, stretch and saved tables (STUDY_LOOP S1) | Light curve measurements with units and time system, and a table to save | Adapted | In the tools: each window's depth in ppt, BTJD centres, kept in the case record. Not yet on screen | 2026-12-04 |
 | Your own points from a CSV (STUDY_LOOP S2) | Your own times or positions from a CSV, on the light curve or the images | Adapted | Not built | |

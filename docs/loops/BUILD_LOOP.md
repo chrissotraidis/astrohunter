@@ -261,3 +261,20 @@ Not checked: the blink at 1280 × 800 and the larger text sizes, and Play with R
 The pixel check names the pixel that lost the most light and nothing more: it estimates no significance, and in a sector where the dip is in the noise it still names a pixel. The Worth a closer look decision on TIC 1504460 from G5 was made before this rule existed, and stays in the record as it was made.
 
 Not checked: ExoFOP and the Transient Name Server (ExoFOP answered with an empty page, and TNS needs an account), pixels for QLP-only sectors (they need full-frame cut-outs), and the literature beyond arXiv titles and abstracts.
+
+### 2026-12-04 · G8, second opinions and switching models
+
+`src/astrohunter/sky_review.py` asks a different model for its opinion on the target's revealed find, through Dighouse's routes in `review.py` (the OpenCodex router or Claude Code). Every model gets the same packet: pictures drawn from the case (each revealed window's light curve, or the blink's seasons with their rings), every measurement with its observation ID, and what the checks found, and never another model's opinion. Each opinion is kept with the provider, the model, the question's version (`sky-opinion-1`), the observation IDs it relied on and the time; a model that fails is recorded as tried and does not count. The model that made the prediction, or one that already answered, is refused. The Sky page has Ask a second opinion, using the second-opinion models from Settings in order, and the opinion joins For or Against. One new tool, `ask_sky_opinion` (80 tools).
+
+| Check | Result | What was seen |
+|---|---|---|
+| Two different models give opinions on TIC 1504460 | Passed | Through the OpenCodex router: primary / 6 Luna agreed ("a possible dip near the predicted time in sector 89; sector 88 is inconclusive") and primary / 6.1 Terra agreed, noting that the two reductions are not independent and the source is not securely localised |
+| The first model is refused as the second | Passed | Asking primary / 6 Luna again: "has already given its opinion on this find". Offline, the model named on the prediction is refused: "made the prediction" |
+| In the running app | Passed | On WISE 0855−0714, Ask a second opinion asked primary / 6 Luna, labelled "same maker as the agent" because only one maker is on offer; it said "a new point source at the predicted position", and For listed it. [The page](build/g8-second-opinion.png) |
+| With the model disconnected, measurements, predictions and notes are unchanged | Passed offline | `tests/test_sky_review.py`: with every model failing, nothing is recorded as an opinion, and the reveals, predictions, observations and decisions read back identical from a new reader. Not repeated by quitting the app with the router stopped |
+| The Claude Code path gives an opinion too | Blocked | Claude Code is installed on this Mac but not signed in ("run claude in Terminal and sign in with /login"). The attempt was recorded as tried. Chris can sign in and press Ask a second opinion again |
+| Tests | Passed | `uv run pytest -q`: 108 passed. `swift test`: 32 passed |
+
+Found on the way: gpt-5.5 is listed by the router but refused for this ChatGPT account. The first two router opinions cited no observation IDs, because the question did not list them; it now lists each measurement with its observation ID.
+
+With a second opinion on the record, nothing now stands between TIC 1504460 and Worth a closer look.
