@@ -114,3 +114,31 @@ def test_noaa_seafloor_survey_shows_a_wreck():
     seafloor = dtm[~outside]
     assert seafloor.max() < 0 and outside.mean() < 0.5
     assert np.percentile(seafloor, 99.9) - np.median(seafloor) > 1.5  # the hull rises above the lake bed
+
+@pytest.mark.live
+def test_the_archives_list_and_fetch_tic_1504460(tmp_path):
+    """MAST lists the light curves the research replay used, and one of them fetches with its recorded SHA-256."""
+    import json as _json
+    from pathlib import Path
+    from astrohunter import archives
+    manifest = _json.loads((Path(__file__).parent / "fixtures" / "tic1504460.json").read_text())
+    found = archives.find_target("TIC 1504460")
+    assert found["status"] == "found"
+    t = found["target"]
+    listed = archives.tess_light_curves("1504460", t["ra_deg"], t["dec_deg"])
+    assert listed["status"] == "found"
+    by_id = {o["id"]: o for o in listed["observations"]}
+    for product in manifest["products"]:
+        assert by_id[product["id"]]["url"] == product["url"]
+    qlp99 = next(p for p in manifest["products"] if p["id"] == "TESS-S0099-QLP")
+    got = archives.fetch(qlp99["url"], tmp_path, qlp99["file"], expected_sha256=qlp99["sha256"])
+    assert got["sha256"] == qlp99["sha256"]
+
+
+@pytest.mark.live
+def test_the_archives_find_wise_0855():
+    from astrohunter import archives
+    found = archives.find_target("WISE J085510.83-071442.5")
+    assert found["status"] == "found"
+    frames = archives.wise_frames(found["target"]["ra_deg"], found["target"]["dec_deg"])
+    assert frames["status"] == "found" and len(frames["observations"]) > 36

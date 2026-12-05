@@ -193,3 +193,20 @@ def load(p: Project) -> dict:
     """The whole case, with every prediction checked against its seal."""
     return {"target": _read(_path(p, "target.json")), "observations": observations(p),
             "predictions": predictions(p), "reveals": reveals(p)}
+
+
+def target(p: Project) -> dict | None:
+    return _read(_path(p, "target.json"))
+
+
+def save_available(p: Project, survey: str, listed: dict) -> None:
+    """Keep what an archive said it holds for the target, so a later fetch can name an observation by its ID."""
+    _write(_path(p, f"available-{survey}.json"), {**listed, "listed": _now()})
+
+
+def available(p: Project, observation_id: str) -> dict | None:
+    for f in sorted(_path(p).glob("available-*.json")):
+        for o in (_read(f) or {}).get("observations", []):
+            if o["id"] == observation_id:
+                return o
+    return None

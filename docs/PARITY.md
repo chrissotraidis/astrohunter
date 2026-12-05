@@ -28,7 +28,7 @@ A goal that touches a row updates it in the same pull request. Before a goal is 
 | Slice heights, stretch and saved tables (STUDY_LOOP S1) | Light curve measurements with units and time system, and a table to save | Adapted | Not built | |
 | Your own points from a CSV (STUDY_LOOP S2) | Your own times or positions from a CSV, on the light curve or the images | Adapted | Not built | |
 | Follow a height (STUDY_LOOP S3) | No counterpart | Dropped: a height above ground has no meaning in the sky | | |
-| New project takes typed coordinates (STUDY_LOOP S5) | Takes a typed position in RA and Dec, or a name or ID, and lists the observations there | Adapted | Not built | |
+| New project takes typed coordinates (STUDY_LOOP S5) | Takes a typed position in RA and Dec, or a name or ID, and lists the observations there | Adapted | In the tools (find_target, list_observations, live tests). Not yet in New project | 2026-12-04 |
 | Export the ground and points (STUDY_LOOP S6) | Export light curves and images as FITS and CSV, finds as a table | Adapted | Not built | |
 | Slices open large with a stretch (DEMO_LOOP D2, D3) | Light curves and pixels open large, with a brightness stretch | Adapted | Not built | |
 | Follow a typed height (DEMO_LOOP D4) | No counterpart | Dropped: as for Follow a height | | |

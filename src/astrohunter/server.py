@@ -18,7 +18,7 @@ from pathlib import Path
 from mcp.server.mcpserver import Image, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
-from . import answers, checks, discover, ledger, national, record, report, section, sources, system, tiles
+from . import answers, archives, case, checks, discover, ledger, national, record, report, section, sources, system, tiles
 from . import terrain as T
 from .project import Project, commit
 
@@ -91,6 +91,71 @@ def _reply(info: dict, image=None) -> list:
 def find_place(query: str) -> list[dict]:
     """Look up a place name. Returns matching places with their centre and bounding box in degrees."""
     return discover.find_place(query)
+
+
+@tool
+def find_target(query: str) -> dict:
+    """Find a star or field: a position ("131.9658 -23.9895" or "08h47m51.8s -23d59m22s", ICRS J2000), a TIC number
+    ("TIC 1504460") or a name any catalogue in CDS Sesame knows. Needs no project.
+
+    status is found, empty (no catalogue knows it) or failed (the service did not answer). Catalogue numbers are text.
+    """
+    return archives.find_target(query)
+
+
+@tool
+def set_target(project: str, query: str) -> dict:
+    """Find a star or field as find_target does and make it the project's target, saved in its case record."""
+    p = Project(project).check()
+    found = archives.find_target(query)
+    if found["status"] != "found":
+        return found
+    t = found["target"]
+    return case.set_target(p, t["name"], t["ra_deg"], t["dec_deg"], t["ids"], t["frame"], t["epoch"], t["source"])
+
+
+@tool
+def list_observations(project: str, survey: str = "tess") -> dict:
+    """List what a survey holds for the project's target: survey "tess" for SPOC and QLP light curves, one per sector
+    and reduction, or "wise" for NEOWISE W2 exposures grouped into seasons.
+
+    status tells four answers apart: found; off_coverage (the survey never looked here); empty (it looked, but made
+    nothing usable, such as no light curve); failed (the archive did not answer, so nothing is known yet). Say which.
+    """
+    p = Project(project).check()
+    t = case.target(p)
+    if not t:
+        raise ValueError("The project has no target yet. Call set_target first.")
+    if survey == "tess":
+        tic = t["ids"].get("TIC")
+        if not tic:
+            raise ValueError("TESS light curves are listed by TIC number. Set the target by its TIC number, such as TIC 1504460.")
+        listed = archives.tess_light_curves(tic, t["ra_deg"], t["dec_deg"])
+    elif survey == "wise":
+        listed = archives.wise_frames(t["ra_deg"], t["dec_deg"])
+    else:
+        raise ValueError('survey is "tess" or "wise".')
+    if listed["status"] == "found":
+        case.save_available(p, survey, listed)
+    shown = [{k: o[k] for k in ("id", "sector", "reduction", "cadence_s", "season", "mjd") if k in o} for o in listed.get("observations", [])]
+    return {"status": listed["status"], "detail": listed["detail"], "observations": shown}
+
+
+@tool
+def fetch_observation(project: str, observation_id: str, held_back: bool = False) -> dict:
+    """Fetch one listed observation into the project's data folder and add it to the case with its file's SHA-256.
+
+    Set held_back for later observations that a prediction will be about: they stay unopened until the prediction is
+    revealed. Call list_observations first.
+    """
+    p = Project(project).check()
+    listed = case.available(p, observation_id)
+    if not listed:
+        raise ValueError(f"{observation_id} is not in what the archives listed for this target. Call list_observations first.")
+    known = next((o for o in case.observations(p) if o["id"] == observation_id), None)
+    got = archives.fetch(listed["url"], p.path("data", "archive"), listed["product"], expected_sha256=known["sha256"] if known else "")
+    entry = {**{k: v for k, v in listed.items() if k != "bytes"}, "sha256": got["sha256"], "bytes": got["bytes"], "held_back": held_back}
+    return case.add_observation(p, entry)
 
 
 @tool

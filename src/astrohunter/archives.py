@@ -1,0 +1,262 @@
+"""Public telescope archives: find a target, list what has observed it, and fetch files with their checksums.
+
+Every list answers with one of four statuses, so a person never mistakes one for another:
+
+- found: the archive holds observations of the target
+- off_coverage: the survey never looked at this part of the sky
+- empty: the survey looked, but made nothing that can be used here (for example, no light curve was made)
+- failed: the archive did not answer, so nothing is known yet
+
+Sources: MAST (the TESS Input Catalog, CAOM and TESScut) at STScI, IRSA's image search for NEOWISE at IPAC,
+and CDS Sesame for names.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import urllib.parse
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import httpx
+
+MAST = "https://mast.stsci.edu/api/v0/invoke"
+MAST_FILE = "https://mast.stsci.edu/api/v0.1/Download/file/?uri="
+TESSCUT = "https://mast.stsci.edu/tesscut/api/v0.1"
+SESAME = "https://cds.unistra.fr/cgi-bin/nph-sesame/-ox/SNV?"
+IBE_NEOWISE = "https://irsa.ipac.caltech.edu/ibe/search/wise/neowiser/p1bm_frm"
+NEOWISE_FILES = "https://nasa-irsa-wise.s3.us-west-2.amazonaws.com/wise/neowiser/images/p1bm_frm"
+# One sector of TESS lasts about 27 days; NEOWISE passes over a part of the sky about every six months.
+SEASON_GAP_DAYS = 60
+
+
+def _client() -> httpx.Client:
+    return httpx.Client(timeout=60, follow_redirects=True, headers={"User-Agent": "AstroHunter"})
+
+
+def _answer(status: str, detail: str, **more) -> dict:
+    return {"status": status, "detail": detail, **more}
+
+
+def _failed(service: str, exc: Exception) -> dict:
+    return _answer("failed", f"{service} did not answer ({type(exc).__name__}). Nothing is known yet; try again later.")
+
+
+def _mast(client: httpx.Client, request: dict) -> list[dict]:
+    r = client.post(MAST, data={"request": json.dumps(request)})
+    r.raise_for_status()
+    return r.json().get("data", [])
+
+
+# --- Finding a target -------------------------------------------------------------------------------------------
+
+SEXAGESIMAL = re.compile(r"^\s*(\d{1,2})[h: ]\s*(\d{1,2})[m: ]\s*([\d.]+)s?\s+([+-]?)(\d{1,2})[d°: ]\s*(\d{1,2})['m: ]\s*([\d.]+)\"?s?\s*$")
+DECIMAL = re.compile(r"^\s*([\d.]+)\s*[, ]\s*([+-]?[\d.]+)\s*$")
+TIC = re.compile(r"^\s*TIC\s*(\d+)\s*$", re.IGNORECASE)
+
+
+def parse_position(text: str) -> tuple[float, float] | None:
+    """RA and Dec in degrees from "131.9658 -23.9895" or "08h47m51.8s -23d59m22s", or None if it is neither."""
+    m = DECIMAL.match(text)
+    if m:
+        ra, dec = float(m.group(1)), float(m.group(2))
+    else:
+        m = SEXAGESIMAL.match(text)
+        if not m:
+            return None
+        h, mi, s, sign, d, dm, ds = m.groups()
+        ra = 15 * (int(h) + int(mi) / 60 + float(s) / 3600)
+        dec = (int(d) + int(dm) / 60 + float(ds) / 3600) * (-1 if sign == "-" else 1)
+    if not 0 <= ra < 360 or not -90 <= dec <= 90:
+        return None
+    return ra, dec
+
+
+def find_target(query: str) -> dict:
+    """Find a star or field by position, TIC number or name. Positions are ICRS, epoch J2000."""
+    position = parse_position(query)
+    if position:
+        ra, dec = position
+        return _answer("found", "A position, used as given.", target={"name": query.strip(), "ra_deg": ra, "dec_deg": dec,
+                                                                       "frame": "ICRS", "epoch": 2000.0, "ids": {}, "source": "typed"})
+    tic = TIC.match(query)
+    with _client() as client:
+        if tic:
+            try:
+                rows = _mast(client, {"service": "Mast.Catalogs.Filtered.Tic", "format": "json",
+                                      "params": {"columns": "ID,ra,dec,Tmag,GAIA,TWOMASS",
+                                                 "filters": [{"paramName": "ID", "values": [tic.group(1)]}]}})
+            except (httpx.HTTPError, ValueError) as exc:
+                return _failed("MAST's TESS Input Catalog", exc)
+            if not rows:
+                return _answer("empty", f"The TESS Input Catalog has no star TIC {tic.group(1)}.")
+            row = rows[0]
+            ids = {"TIC": str(row["ID"])}
+            if row.get("GAIA"):
+                ids["Gaia DR2"] = str(row["GAIA"])
+            if row.get("TWOMASS"):
+                ids["2MASS"] = str(row["TWOMASS"])
+            return _answer("found", "From the TESS Input Catalog.", target={
+                "name": f"TIC {row['ID']}", "ra_deg": row["ra"], "dec_deg": row["dec"], "frame": "ICRS", "epoch": 2000.0,
+                "ids": ids, "tess_mag": row.get("Tmag"), "source": "MAST TESS Input Catalog v8"})
+        try:
+            r = client.get(SESAME + urllib.parse.quote(query.strip()))
+            r.raise_for_status()
+            root = ET.fromstring(r.text)
+        except (httpx.HTTPError, ET.ParseError) as exc:
+            return _failed("CDS Sesame", exc)
+    resolver = next((res for res in root.iter("Resolver") if res.find("jradeg") is not None), None)
+    if resolver is None:
+        return _answer("empty", f"No catalogue Sesame reads knows a target called {query.strip()!r}.")
+    target = {"name": (resolver.findtext("oname") or query).strip(), "ra_deg": float(resolver.findtext("jradeg")),
+              "dec_deg": float(resolver.findtext("jdedeg")), "frame": "ICRS", "epoch": 2000.0, "ids": {},
+              "kind": resolver.findtext("otype") or "", "source": f"CDS Sesame ({resolver.get('name', '').split('=')[-1].strip()})"}
+    pm = resolver.find("pm")
+    if pm is not None and pm.findtext("pmRA") and pm.findtext("pmDE"):
+        target["proper_motion_mas_yr"] = {"ra_cosdec": float(pm.findtext("pmRA")), "dec": float(pm.findtext("pmDE"))}
+    return _answer("found", "From CDS Sesame.", target=target)
+
+
+# --- TESS ---------------------------------------------------------------------------------------------------------
+
+REDUCTIONS = {("TESS", "SPOC"): "SPOC", ("HLSP", "QLP"): "QLP"}
+SINGLE_SECTOR = re.compile(r"-s(\d{4})-")
+
+
+def tess_sectors(ra: float, dec: float) -> dict:
+    """The TESS sectors whose full-frame images cover a position, from TESScut."""
+    try:
+        with _client() as client:
+            r = client.get(f"{TESSCUT}/sector", params={"ra": ra, "dec": dec, "radius": "0m"})
+            r.raise_for_status()
+            rows = r.json().get("results", [])
+    except (httpx.HTTPError, ValueError) as exc:
+        return _failed("MAST TESScut", exc)
+    sectors = [{"sector": int(x["sector"]), "camera": int(x["camera"]), "ccd": int(x["ccd"])} for x in rows]
+    if not sectors:
+        return _answer("off_coverage", "TESS has not observed this position.", sectors=[])
+    return _answer("found", f"TESS observed this position in {len(sectors)} sector(s).", sectors=sectors)
+
+
+def tess_light_curves(tic: str, ra: float, dec: float) -> dict:
+    """The SPOC and QLP light curves of a TIC star, one observation per sector and reduction, newest last."""
+    coverage = tess_sectors(ra, dec)
+    if coverage["status"] in ("failed", "off_coverage"):
+        return {**coverage, "observations": []}
+    try:
+        with _client() as client:
+            rows = _mast(client, {"service": "Mast.Caom.Filtered", "format": "json",
+                                  "params": {"columns": "obsid,obs_collection,provenance_name,sequence_number,t_exptime,obs_id",
+                                             "filters": [{"paramName": "target_name", "values": [str(tic)]},
+                                                         {"paramName": "dataproduct_type", "values": ["timeseries"]}]}})
+            wanted = [r for r in rows if (r["obs_collection"], r["provenance_name"]) in REDUCTIONS]
+            # SPOC also files multi-sector validation reports as timeseries; only single-sector light curves are kept.
+            wanted = [r for r in wanted if r["obs_collection"] == "HLSP" or SINGLE_SECTOR.search(r["obs_id"] + "-")]
+            products = _mast(client, {"service": "Mast.Caom.Products", "format": "json",
+                                      "params": {"obsid": ",".join(str(r["obsid"]) for r in wanted)}}) if wanted else []
+    except (httpx.HTTPError, ValueError) as exc:
+        return _failed("MAST", exc) | {"observations": []}
+    by_obs = {}
+    for prod in products:
+        name = prod.get("productFilename", "")
+        if name.endswith("_lc.fits") or name.endswith("_llc.fits"):
+            by_obs[str(prod["obsID"])] = prod
+    observations = []
+    for r in sorted(wanted, key=lambda r: (int(r["sequence_number"]), REDUCTIONS[(r["obs_collection"], r["provenance_name"])])):
+        prod = by_obs.get(str(r["obsid"]))
+        if not prod:
+            continue
+        reduction = REDUCTIONS[(r["obs_collection"], r["provenance_name"])]
+        sector = int(r["sequence_number"])
+        observations.append({
+            "id": f"TESS-S{sector:04d}-{reduction}", "instrument": "TESS", "sector": str(sector), "reduction": reduction,
+            "product": prod["productFilename"], "url": MAST_FILE + prod["dataURI"], "time_system": "BTJD",
+            "flux_field": "PDCSAP_FLUX" if reduction == "SPOC" else "DET_FLUX", "cadence_s": int(round(float(r["t_exptime"]))),
+            "bytes": prod.get("size")})
+    if not observations:
+        sectors = ", ".join(str(s["sector"]) for s in coverage["sectors"])
+        return _answer("empty", f"TESS observed this position in sector(s) {sectors}, but no SPOC or QLP light curve was made "
+                                "for it. Its pixels can still be cut from the full-frame images.",
+                       sectors=coverage["sectors"], observations=[])
+    return _answer("found", f"{len(observations)} light curve(s) in {len({o['sector'] for o in observations})} sector(s).",
+                   sectors=coverage["sectors"], observations=observations)
+
+
+def tess_pixels(ra: float, dec: float, sector: int, size: int = 15) -> dict:
+    """Where to cut the pixels around a position from one sector's full-frame images (TESScut)."""
+    url = f"{TESSCUT}/astrocut?" + urllib.parse.urlencode({"ra": ra, "dec": dec, "x": size, "y": size, "sector": sector})
+    return {"id": f"TESS-S{sector:04d}-PIXELS", "instrument": "TESS", "sector": str(sector), "reduction": "TESScut",
+            "product": f"tesscut-s{sector:04d}-{size}x{size}.zip", "url": url, "time_system": "BTJD"}
+
+
+# --- WISE -----------------------------------------------------------------------------------------------------------
+
+def _ipac_table(text: str) -> list[dict]:
+    """Rows of an IPAC table: comment lines start with a backslash, then header lines between | marks, then data."""
+    lines = [l for l in text.splitlines() if l and not l.startswith("\\")]
+    headers = [l for l in lines if l.startswith("|")]
+    if not headers:
+        return []
+    bars = [i for i, ch in enumerate(headers[0]) if ch == "|"]
+    names = [headers[0][a + 1:b].strip() for a, b in zip(bars, bars[1:])]
+    rows = []
+    for line in lines:
+        if line.startswith("|"):
+            continue
+        rows.append({n: line[a + 1:b].strip() for n, a, b in zip(names, bars, bars[1:])})
+    return rows
+
+
+def wise_frames(ra: float, dec: float, band: int = 2) -> dict:
+    """NEOWISE single exposures covering a position, grouped into seasons, from IRSA's image search."""
+    try:
+        with _client() as client:
+            r = client.get(IBE_NEOWISE, params={"POS": f"{ra},{dec}"})
+            r.raise_for_status()
+            rows = _ipac_table(r.text)
+    except httpx.HTTPError as exc:
+        return _failed("IRSA", exc) | {"observations": []}
+    frames = [row for row in rows if row.get("band") == str(band) and row.get("qual_frame", "0") not in ("0", "")]
+    if not rows:
+        return _answer("off_coverage", "NEOWISE has no exposure covering this position.", observations=[])
+    if not frames:
+        return _answer("empty", f"NEOWISE covered this position, but no W{band} exposure passed its quality check.", observations=[])
+    frames.sort(key=lambda row: float(row["mjd_obs"]))
+    season, last = 0, None
+    observations = []
+    for row in frames:
+        mjd = float(row["mjd_obs"])
+        if last is not None and mjd - last > SEASON_GAP_DAYS:
+            season += 1
+        last = mjd
+        scan, frame = row["scan_id"], f"{int(row['frame_num']):03d}"
+        name = f"{scan}{frame}-w{band}-int-1b.fits"
+        observations.append({"id": f"NEOWISE-{scan}{frame}-W{band}", "instrument": "NEOWISE", "season": season,
+                             "mjd": mjd, "product": name, "url": f"{NEOWISE_FILES}/{scan[-2:]}/{scan}/{frame}/{name}",
+                             "time_system": "MJD", "band": f"W{band}"})
+    return _answer("found", f"{len(observations)} W{band} exposure(s) in {season + 1} season(s).", observations=observations)
+
+
+# --- Fetching -------------------------------------------------------------------------------------------------------
+
+def fetch(url: str, folder: Path, name: str, expected_sha256: str = "") -> dict:
+    """Download a file into folder once, and return its path, SHA-256 and size. A file already there is checked,
+    not fetched again. A file whose SHA-256 differs from the one expected is refused and set aside."""
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / name
+    if not path.exists():
+        part = path.with_name(path.name + ".part")
+        with _client() as client, client.stream("GET", url) as r:
+            r.raise_for_status()
+            with part.open("wb") as fh:
+                for chunk in r.iter_bytes(1 << 16):
+                    fh.write(chunk)
+        part.replace(path)
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    if expected_sha256 and digest != expected_sha256:
+        aside = path.with_name(path.name + ".mismatch")
+        path.replace(aside)
+        raise ValueError(f"{name} does not match its recorded SHA-256. The archive file may have changed. It was set aside as {aside.name}.")
+    return {"path": str(path), "sha256": digest, "bytes": path.stat().st_size}

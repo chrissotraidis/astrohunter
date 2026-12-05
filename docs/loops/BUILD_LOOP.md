@@ -184,3 +184,17 @@ Still Dighouse's until later goals: the welcome guide's words and Serpent Mound 
 The fixture `tests/fixtures/tic1504460.json` is the research manifest with the target's position from the SPOC header (RA 131.965775°, Dec −23.989528°, ICRS, J2000) and an ID, time system and cadence for each product.
 
 Not checked here: anything in the app. The case appears in the app in G5.
+
+### 2026-12-04 · G3, data tools
+
+`src/astrohunter/archives.py` finds a target by position (decimal or sexagesimal), TIC number (MAST's TESS Input Catalog) or name (CDS Sesame, with proper motion when known). It lists a TIC star's SPOC and QLP light curves from MAST, one per sector and reduction, with the sectors TESScut says cover the position; lists NEOWISE W2 exposures from IRSA, grouped into seasons; gives TESScut cut-out addresses for pixels; and fetches files once into the project's `data/archive`, checking each against its recorded SHA-256 and setting aside a file that differs. Four new tools on the server: `find_target`, `set_target`, `list_observations` and `fetch_observation`.
+
+| Check | Result | What was seen |
+|---|---|---|
+| Live: TIC 1504460 | Passed | `pytest -m live`: MAST lists 10 light curves in 8 sectors, among them the five the research replay used, at the same addresses. Sector 99's QLP file fetched with its recorded SHA-256 (`b220e659…`) |
+| Live: WISE 0855−0714 | Passed | Sesame resolves it as a brown dwarf with a proper motion of −8124 and +673 mas/yr. IRSA lists 333 W2 exposures in 21 seasons |
+| Off coverage, a failing service and an empty result | Passed | `tests/test_archives.py`: no TESS sector at a position gives "TESS has not observed this position"; sectors but no light curve gives "no SPOC or QLP light curve was made … Its pixels can still be cut"; a 503 gives "did not answer … Nothing is known yet". Each has its own status |
+| Offline tests on recorded answers | Passed | `scripts/record_archive_fixtures.py` recorded MAST, TESScut, Sesame and IRSA answers once. 7 tests run on them with no network |
+| End to end through the tools | Passed | In a new project: set_target "TIC 1504460", list_observations "tess" and "wise", fetch_observation TESS-S0099-QLP held back, with its checksum in the case |
+
+Not checked here: anything in the app (G5, G9, G10). An off-coverage position was only tested on a recorded answer, because TESS has now looked at nearly the whole sky.
