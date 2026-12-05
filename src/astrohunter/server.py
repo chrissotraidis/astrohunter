@@ -404,6 +404,14 @@ def ask_sky_opinion(project: str, models: str) -> dict:
 
 
 @tool
+def start_example(example: str) -> dict:
+    """Set up one of the stars to start with, "tic-1504460" or "wise-0855", in the projects folder: the target, the
+    later observations held back, and the prediction saved, ready to reveal. An example already set up is returned as it is."""
+    from . import examples
+    return examples.start(example)
+
+
+@tool
 def open_surveys(keyword: str = "") -> list[dict]:
     """List open lidar surveys on OpenTopography flown with archaeology in mind, or matching a keyword.
 

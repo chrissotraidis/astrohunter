@@ -278,3 +278,20 @@ Not checked: ExoFOP and the Transient Name Server (ExoFOP answered with an empty
 Found on the way: gpt-5.5 is listed by the router but refused for this ChatGPT account. The first two router opinions cited no observation IDs, because the question did not list them; it now lists each measurement with its observation ID.
 
 With a second opinion on the record, nothing now stands between TIC 1504460 and Worth a closer look.
+
+### 2026-12-05 · G9, Home and the ways to start (in part)
+
+Home's first visit is the sky's: the headline "Help find what changed in the sky.", a hero blink of WISE 0855−0714 made from the NEOWISE seasons of 2014, 2017, 2020 and 2024 by AstroHunter's own tools (it steps through the years, and its handle steps by hand), How it works in astronomy words, and **Stars to start with**: TIC 1504460 and WISE 0855−0714. **Start your first project** and each star's card call a new tool, `start_example`, which sets up the project in one press with its target, the later observations held back and the prediction saved, then opens it on Sky. 81 tools.
+
+| Check | Result | What was seen |
+|---|---|---|
+| A first-time path from Home to a decision on TIC 1504460 in under ten minutes | Passed | In the test copy (its own settings, no projects): Start your first project set up the project and opened Sky in 26 seconds; Reveal later data, Run the checks and Ask a second opinion followed; Worth a closer look with a reason was saved 2 minutes 12 seconds after the first press, with every condition of the G7 rule met. [First visit](build/g9-home-first-visit.png) · [Decided](build/g9-first-project-decided.png) · [Stars to start with](build/g9-stars-to-start-with.png) |
+| Every button on Home opens the right place | Not yet | Start your first project and the two star cards do. Pick a star still opens Dighouse's New project map (G10). Find something, Suggest a target and Test it blind still start Dighouse's archaeology workflows (G11, G12). What is this star? is not built. Waiting for you, for someone coming back, is still Dighouse's |
+| Home matches Dighouse's Home in layout and word count | In part | The same layout and sections at 1440 × 900. Words not counted |
+| Tests | Passed | `uv run pytest -q`: 108 passed. `swift test`: 32 passed |
+
+Found on the way: the first press in the test copy stopped with "TESS-S0088-SPOC is not in what the archives listed", because MAST's listing did not come back as found and `start_example` carried on; it now stops with the archive's own words, and a second press finishes the project. The reductions under a waiting window showed as raw lists; fixed. The star cards have no panel behind them yet.
+
+## Where the session stopped (2026-12-05)
+
+G0 to G8 are done, and G9 is in part. Next, in order: finish G9 by pointing Find something, Suggest a target and Test it blind at astronomy workflows; G10, New project on a sky map; G11, the Toolbox, Settings, first run, the agent skill and Find and report back; G12, blind tests and the scorecard; G13, handing a case to a second Mac and the full parity pass. Two things need Chris: signing Claude Code in on this Mac (for G8's Claude path), and a working GitHub Actions billing setting if CI should run on this private repository.

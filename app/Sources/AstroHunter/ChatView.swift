@@ -851,7 +851,7 @@ struct Composer: View {
 
     private var placeholder: String {
         if chat.running { return "Steer the run" }
-        return store.current == nil ? "Ask about a place, a survey, or what to search" : "Ask the agent to search, check or explain"
+        return store.current == nil ? "Ask about a star, a survey, or what to look for" : "Ask the agent to search, check or explain"
     }
 
     var body: some View {

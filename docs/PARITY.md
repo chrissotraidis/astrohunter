@@ -15,8 +15,8 @@ A goal that touches a row updates it in the same pull request. Before a goal is 
 | Welcome guide: the engine and tools set themselves up | The same, with the astronomy tools | Same | Not built | |
 | Sign in with ChatGPT, an OpenAI API key, or Claude through Claude Code | The same | Same | Not built | |
 | The engine's sandbox and approvals | The same settings, or tighter | Same | Not built | |
-| Home: Find something, Start your first project, Places to start, Test it blind, Waiting for you | Find something, Start your first project (TIC 1504460), Stars to start with, Test it blind, Waiting for you | Adapted | Not built | |
-| Home's slider that takes the trees off Serpent Mound | A blink between WISE dates of WISE 0855−0714, from the archive files | Adapted | Not built | |
+| Home: Find something, Start your first project, Places to start, Test it blind, Waiting for you | Find something, Start your first project (TIC 1504460), Stars to start with, Test it blind, Waiting for you | Adapted | In part: Start your first project and Stars to start with work, Home to a decision in 2 min 12 s. Find something, Test it blind and Waiting for you are still Dighouse's | 2026-12-05 |
+| Home's slider that takes the trees off Serpent Mound | A blink between WISE dates of WISE 0855−0714, from the archive files | Adapted | Works: four NEOWISE seasons, automatic and by the handle | 2026-12-05 |
 | What is this? | What is this star? A name or position gives its light curve, its images across the years and what is on record | Adapted | Not built | |
 | New project: the map of open lidar, surveys and searched areas | A map of the whole sky with TESS sectors, WISE coverage and the fields already searched | Adapted | Not built | |
 | A search shown live on the map, with the strongest leads | Observations light up as they are looked at, finds arrive, and the strongest leads stay at the top | Adapted | Not built | |
