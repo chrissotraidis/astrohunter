@@ -51,5 +51,5 @@ A goal that touches a row updates it in the same pull request. Before a goal is 
 | Staying awake while a search runs | The same | Same | Not built | |
 | Report a problem, with coordinates taken out | Report a problem, with keys and personal paths taken out | Adapted | Not built | |
 | Projects kept out of temporary and synced folders | The same | Same | Not built | |
-| A project's history in git | The same | Same | Not built | |
+| A project's history in git | The same, with each target, prediction, reveal and result as its own commit | Same | Works in the tools (tests/test_case.py). Not yet seen in the app | 2026-12-04 |
 | Locations kept under `private/` | Keys and sign-ins stay private. Positions are part of every record | Adapted | Not built | |

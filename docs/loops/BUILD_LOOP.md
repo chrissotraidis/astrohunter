@@ -169,3 +169,18 @@ Not checked: the Small, Large and Larger text sizes one by one (Standard and Lar
 Found on the way: the copied `.gitignore` lines `data/` and `private/` matched a test fixture's `private/` folder, so a fresh clone lost it and one Swift test failed. They now match only the top of the repository. `bundle.sh` clears Finder information before signing, because codesign refused files from the iCloud folder and the build fell back to an unsigned app.
 
 Still Dighouse's until later goals: the welcome guide's words and Serpent Mound slider (G9, G11), Home's headline and slider (G9), and the archaeology words across the chat and Toolbox (G3 to G11).
+
+### 2026-12-04 · G2, the case record
+
+`src/astrohunter/case.py` keeps a target's case in the project's `case/` folder, versioned with the project: the target with its position, frame, epoch and catalogue numbers as text; each observation with its file's SHA-256, time system, reduction and cadence; predictions sealed with a SHA-256 digest of their contents; reveals that open the held-back observations; and results recorded against a reveal, with the method that measured them. Each step is a commit in the project's own history.
+
+| Check | Result | What was seen |
+|---|---|---|
+| The TIC 1504460 case builds from its manifest, closes, reopens and reads the same | Passed | `tests/test_case.py`: a new reader of the folder gets an identical case, five observations with their checksums, and the prediction with its digest. The project's history runs Start, Target, Prediction P-001, then Reveal P-001 |
+| A prediction changed after its reveal is refused | Passed | Moving a window's centre in the saved file is caught when the case is read and when results are recorded: "P-001 was changed after it was saved" |
+| Order and identity | Passed | A second prediction about observations already opened is refused, a reveal happens once, results wait for the reveal, an observation cannot change its file, and a Gaia number given as a number is refused so it is never rounded |
+| Tests | Passed | `uv run pytest -q`: 83 passed |
+
+The fixture `tests/fixtures/tic1504460.json` is the research manifest with the target's position from the SPOC header (RA 131.965775°, Dec −23.989528°, ICRS, J2000) and an ID, time system and cadence for each product.
+
+Not checked here: anything in the app. The case appears in the app in G5.

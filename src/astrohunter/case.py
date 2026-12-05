@@ -1,0 +1,195 @@
+"""The case record of a target: what it is, which observations were used, what was predicted before the later
+observations were opened, and what they showed.
+
+The record lives in the project's case/ folder and is versioned with it. In astronomy a position is the target's
+identity, and a colleague replays a case from it, so nothing here is private. Keys and sign-ins never come here.
+
+A prediction is final once saved. It names the held-back observations it is about, and its contents are sealed with
+a SHA-256 digest, so a prediction changed by hand afterwards is caught when the case is read. Revealing a prediction
+opens its observations, and only then can results be recorded against it.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+import json
+import os
+import re
+import threading
+from pathlib import Path
+
+from . import system
+from .project import Project, commit
+
+FOLDER = "case"
+TIME_SYSTEMS = {
+    "BTJD": "Barycentric TESS Julian Date: BJD minus 2457000, in TDB",
+    "MJD": "Modified Julian Date, in UTC",
+}
+OBSERVATION_FIELDS = ("id", "instrument", "product", "url", "sha256", "time_system")
+SHA256 = re.compile(r"^[0-9a-f]{64}$")
+
+
+def _now() -> str:
+    return dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat()
+
+
+def _path(p: Project, *parts: str) -> Path:
+    return p.path(FOLDER, *parts)
+
+
+def _read(path: Path, default=None):
+    return json.loads(system.read_text(path)) if path.exists() else default
+
+
+def _write(path: Path, obj) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    tmp.write_text(json.dumps(obj, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    system.swap(tmp, path)
+
+
+def _digest(obj: dict) -> str:
+    """The SHA-256 of a prediction's contents, written the same way on every computer."""
+    sealed = {k: v for k, v in obj.items() if k != "digest"}
+    return hashlib.sha256(json.dumps(sealed, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def set_target(p: Project, name: str, ra_deg: float, dec_deg: float, ids: dict[str, str], frame: str = "ICRS",
+               epoch: float = 2000.0, source: str = "") -> dict:
+    """Name the star or field the project is about, with its position and the catalogue numbers people know it by.
+    Catalogue numbers are kept as text, so a long Gaia number is never rounded."""
+    if not 0 <= ra_deg < 360 or not -90 <= dec_deg <= 90:
+        raise ValueError("The position is out of range: RA runs from 0 to 360 degrees and Dec from -90 to 90.")
+    if any(not isinstance(v, str) for v in ids.values()):
+        raise ValueError("Catalogue numbers must be given as text, so none is rounded.")
+    target = {"name": name, "ra_deg": ra_deg, "dec_deg": dec_deg, "frame": frame, "epoch": epoch, "ids": ids,
+              "source": source, "set": _now()}
+    _write(_path(p, "target.json"), target)
+    commit(p.root, f"Target: {name}")
+    return target
+
+
+def observations(p: Project) -> list[dict]:
+    return _read(_path(p, "observations.json"), [])
+
+
+def add_observation(p: Project, observation: dict) -> dict:
+    """Add one dated product from one instrument, with the SHA-256 of the file it came from. A held-back observation
+    stays unopened until a prediction about it is revealed."""
+    missing = [k for k in OBSERVATION_FIELDS if not observation.get(k)]
+    if missing:
+        raise ValueError(f"An observation needs {', '.join(missing)}.")
+    if not SHA256.match(observation["sha256"]):
+        raise ValueError("sha256 must be 64 lowercase hexadecimal characters.")
+    if observation["time_system"] not in TIME_SYSTEMS:
+        raise ValueError(f"time_system must be one of {', '.join(TIME_SYSTEMS)}.")
+    entry = {**observation, "held_back": bool(observation.get("held_back", False))}
+    with p.locked("case-observations"):
+        listed = observations(p)
+        known = next((o for o in listed if o["id"] == entry["id"]), None)
+        if known and known["sha256"] != entry["sha256"]:
+            raise ValueError(f"{entry['id']} is already in the case with a different file. A changed file is a new observation.")
+        if not known:
+            listed.append(entry)
+            listed.sort(key=lambda o: o["id"])
+            _write(_path(p, "observations.json"), listed)
+    return known or entry
+
+
+def _opened(p: Project) -> dict[str, str]:
+    """Each opened held-back observation, with the prediction whose reveal opened it."""
+    opened = {}
+    for reveal in reveals(p):
+        for oid in reveal["opened"]:
+            opened[oid] = reveal["prediction"]
+    return opened
+
+
+def predictions(p: Project) -> list[dict]:
+    return [prediction(p, f.stem) for f in sorted(_path(p, "predictions").glob("P-*.json"))]
+
+
+def prediction(p: Project, pid: str) -> dict:
+    """A saved prediction, after checking that it is exactly as it was saved."""
+    saved = _read(_path(p, "predictions", f"{pid}.json"))
+    if saved is None:
+        raise ValueError(f"No prediction {pid}.")
+    if saved.get("digest") != _digest(saved):
+        raise ValueError(f"{pid} was changed after it was saved. A saved prediction is final: save a new one instead.")
+    return saved
+
+
+def save_prediction(p: Project, kind: str, basis: dict, windows: list[dict], by: str, note: str = "") -> dict:
+    """Write down, before the later observations are opened, when or where the next event should be.
+
+    Each window names the held-back observations it is about, its centre and its half width, in a time system the
+    case knows. The prediction is sealed and cannot be changed."""
+    if not by:
+        raise ValueError("A prediction needs the name of whoever saved it.")
+    if not windows:
+        raise ValueError("A prediction needs at least one window.")
+    known = {o["id"]: o for o in observations(p)}
+    opened = _opened(p)
+    for w in windows:
+        for oid in w.get("observation_ids", []):
+            if oid not in known:
+                raise ValueError(f"{oid} is not an observation in this case.")
+            if not known[oid]["held_back"]:
+                raise ValueError(f"{oid} is not held back, so it was available when the prediction was made.")
+            if oid in opened:
+                raise ValueError(f"{oid} was already opened by the reveal of {opened[oid]}. A prediction must come before the data it is about.")
+        if not w.get("observation_ids"):
+            raise ValueError("Each window must name the held-back observations it is about.")
+        if w.get("time_system") not in TIME_SYSTEMS:
+            raise ValueError(f"Each window needs a time_system, one of {', '.join(TIME_SYSTEMS)}.")
+    with p.locked("case-predictions"):
+        n = len(list(_path(p, "predictions").glob("P-*.json"))) + 1
+        saved = {"id": f"P-{n:03d}", "kind": kind, "basis": basis, "windows": windows, "note": note,
+                 "saved_by": by, "saved": _now()}
+        saved["digest"] = _digest(saved)
+        _write(_path(p, "predictions", f"{saved['id']}.json"), saved)
+    commit(p.root, f"Prediction {saved['id']}, saved before its observations were opened")
+    return saved
+
+
+def reveals(p: Project) -> list[dict]:
+    return [_read(f) for f in sorted(_path(p, "reveals").glob("P-*.json"))]
+
+
+def reveal(p: Project, pid: str, by: str) -> dict:
+    """Open the held-back observations a prediction is about. Only then can results be recorded against it."""
+    saved = prediction(p, pid)
+    f = _path(p, "reveals", f"{pid}.json")
+    if f.exists():
+        raise ValueError(f"{pid} has already been revealed.")
+    opened = sorted({oid for w in saved["windows"] for oid in w["observation_ids"]})
+    done = {"prediction": pid, "prediction_digest": saved["digest"], "opened": opened, "revealed_by": by,
+            "revealed": _now(), "results": []}
+    _write(f, done)
+    commit(p.root, f"Reveal {pid}: open {len(opened)} held-back observation(s)")
+    return done
+
+
+def record_results(p: Project, pid: str, results: list[dict], method: str) -> dict:
+    """Add what the code measured in each window of a revealed prediction, with the method that measured it."""
+    f = _path(p, "reveals", f"{pid}.json")
+    done = _read(f)
+    if done is None:
+        raise ValueError(f"{pid} has not been revealed. Reveal it before recording what its observations showed.")
+    prediction(p, pid)  # refuses a prediction changed since it was saved
+    opened = set(done["opened"])
+    for r in results:
+        if r.get("observation_id") not in opened:
+            raise ValueError(f"{r.get('observation_id')} was not opened by the reveal of {pid}.")
+    done["results"].extend({**r, "method": method, "recorded": _now()} for r in results)
+    _write(f, done)
+    commit(p.root, f"Results for {pid}: {len(results)} measurement(s)")
+    return done
+
+
+def load(p: Project) -> dict:
+    """The whole case, with every prediction checked against its seal."""
+    return {"target": _read(_path(p, "target.json")), "observations": observations(p),
+            "predictions": predictions(p), "reveals": reveals(p)}

@@ -1,0 +1,78 @@
+{
+ "target": {
+  "name": "TIC 1504460",
+  "ra_deg": 131.965775173441,
+  "dec_deg": -23.9895276581871,
+  "frame": "ICRS",
+  "epoch": 2000.0,
+  "ids": {
+   "TIC": "1504460"
+  },
+  "source": "RA_OBJ and DEC_OBJ in the TESS SPOC light curve header, sector 88"
+ },
+ "literature": "https://arxiv.org/html/2310.17268#A1.T2",
+ "original_centers_btjd": [
+  1528.39739,
+  2261.1199
+ ],
+ "elapsed_cycles": 24,
+ "duration_hours": 3.78,
+ "products": [
+  {
+   "file": "tess2025014115807-s0088-0000000001504460-0285-s_lc.fits",
+   "field": "PDCSAP_FLUX",
+   "url": "https://mast.stsci.edu/api/v0.1/Download/file/?uri=mast:TESS/product/tess2025014115807-s0088-0000000001504460-0285-s_lc.fits",
+   "sha256": "9c0f774e55a343e3b0b09ef8217b3d3da3cb35d7c814a2c4598de9441ca66ee0",
+   "pipeline": "SPOC",
+   "sector": "88",
+   "id": "TESS-S0088-SPOC",
+   "time_system": "BTJD",
+   "cadence_s": 120
+  },
+  {
+   "file": "tess2025042113628-s0089-0000000001504460-0286-s_lc.fits",
+   "field": "PDCSAP_FLUX",
+   "url": "https://mast.stsci.edu/api/v0.1/Download/file/?uri=mast:TESS/product/tess2025042113628-s0089-0000000001504460-0286-s_lc.fits",
+   "sha256": "c390f86c290d81515628abf4c5d7f421b456750809354f62f584236a5e9db0dc",
+   "pipeline": "SPOC",
+   "sector": "89",
+   "id": "TESS-S0089-SPOC",
+   "time_system": "BTJD",
+   "cadence_s": 120
+  },
+  {
+   "file": "hlsp_qlp_tess_ffi_s0088-0000000001504460_tess_v01_llc.fits",
+   "field": "DET_FLUX",
+   "url": "https://mast.stsci.edu/api/v0.1/Download/file/?uri=mast:HLSP/qlp/s0088/0000/0000/0150/4460/hlsp_qlp_tess_ffi_s0088-0000000001504460_tess_v01_llc.fits",
+   "sha256": "c146fb1a46454f0ecb733bd94326496c869187bde1b2a703e6fd61203a9a601e",
+   "pipeline": "QLP",
+   "sector": "88",
+   "id": "TESS-S0088-QLP",
+   "time_system": "BTJD",
+   "cadence_s": 200
+  },
+  {
+   "file": "hlsp_qlp_tess_ffi_s0089-0000000001504460_tess_v01_llc.fits",
+   "field": "DET_FLUX",
+   "url": "https://mast.stsci.edu/api/v0.1/Download/file/?uri=mast:HLSP/qlp/s0089/0000/0000/0150/4460/hlsp_qlp_tess_ffi_s0089-0000000001504460_tess_v01_llc.fits",
+   "sha256": "97564abc3f273e6ed59eb53ff22731827ccf45b58198e7b69dbc1a13f3604f6d",
+   "pipeline": "QLP",
+   "sector": "89",
+   "id": "TESS-S0089-QLP",
+   "time_system": "BTJD",
+   "cadence_s": 200
+  },
+  {
+   "file": "hlsp_qlp_tess_ffi_s0099-0000000001504460_tess_v01_llc.fits",
+   "field": "DET_FLUX",
+   "url": "https://mast.stsci.edu/api/v0.1/Download/file/?uri=mast:HLSP/qlp/s0099/0000/0000/0150/4460/hlsp_qlp_tess_ffi_s0099-0000000001504460_tess_v01_llc.fits",
+   "sha256": "b220e6598dc72a55b5716598948a140e9a51c7c5390e0e43f19083c887b0367e",
+   "pipeline": "QLP",
+   "sector": "99",
+   "id": "TESS-S0099-QLP",
+   "time_system": "BTJD",
+   "cadence_s": 200
+  }
+ ],
+ "literature_title": "Hawthorn et al. 2024, TESS duotransit candidates"
+}
