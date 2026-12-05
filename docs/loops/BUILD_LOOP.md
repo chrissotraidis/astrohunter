@@ -230,3 +230,18 @@ Parity with Dighouse: Dighouse here has no lidar project to open, so the compari
 Not checked: the pixels beside the light curve (cut-outs come with the checks in G7), and Sky at 1280 × 800.
 
 Found on the way: the first attempt to make the project ran twice, because a command kept running after its shell returned, and made two identical predictions. That project was moved aside to `/tmp` and made again once. The project's own overview page still describes a lidar search; it is rewritten with Home and New project (G9, G10).
+
+### 2026-12-04 · G6, blink
+
+`src/astrohunter/images.py` carries the research replay's image method: each NEOWISE W2 exposure resampled onto a 145 × 101 grid of 1.375″ pixels (north up, east left), a median per season, and the track finder, split so that tracks are proposed from three training seasons and the held-back season is searched only at the reveal. A new tool, `save_motion_prediction`, stacks the training seasons, fetches the held-back season without opening it, and saves each possible track's predicted position as a sealed prediction; `reveal_prediction` now handles that kind too. On the Sky page a motion prediction shows a blink (`Blink.swift`): one season at a time, the arrows or Play to step through them, the held-back season hidden until the reveal, an amber ring where it was predicted and a green ring where the point was found. 77 tools.
+
+| Check | Result | What was seen |
+|---|---|---|
+| WISE 0855−0714 in the running app | Passed | A project made by the tools: the target from Sesame, NEOWISE listed at the research's point (the same 36 exposures in seasons 0, 6, 12 and 20), and prediction P-001 from three seasons: one track at 8.1″ a year. In the app, season 4 (April 2024) said "Hidden until the reveal" under the amber ring; Reveal later data showed the brown dwarf inside the ring, "0.45 pixel (0.62″) from the prediction", "Lands where predicted". [Season 1](build/g6-season-1.png) · [Held back](build/g6-held-back-hidden.png) · [After the reveal](build/g6-after-reveal.png) |
+| Within the measured 0.45 pixel | Passed | Offline on the research's stacks, and live from the archive on its 36 exposures, each checked against its SHA-256: 0.447 pixel, the held-back peak at (113, 54) |
+| The wrong track in the neighbouring field fails its fourth-date check | Passed | `pytest -m live`: one field to the north-west, the same exposures give one possible track, and it misses the held-back season by more than 20 pixels (the research measured 23.7) |
+| Tests | Passed | `uv run pytest -q`: 98 passed. `swift test`: 32 passed |
+
+Parity with Dighouse: Compare two flights slid the older flight over the newer with a divider. The blink steps between seasons instead, which is how moving objects are looked for in astronomy, and hides the held-back season until the reveal. The person cannot yet mark their own guess on the picture; the code's prediction is the only one.
+
+Not checked: the blink at 1280 × 800 and the larger text sizes, and Play with Reduce Motion on.

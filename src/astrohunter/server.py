@@ -18,7 +18,7 @@ from pathlib import Path
 from mcp.server.mcpserver import Image, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
-from . import answers, archives, case, checks, discover, ledger, lightcurves, national, record, report, section, sources, system, tiles
+from . import answers, archives, case, checks, discover, images, ledger, lightcurves, national, record, report, section, sources, system, tiles
 from . import terrain as T
 from .project import Project, commit
 
@@ -115,9 +115,12 @@ def set_target(project: str, query: str) -> dict:
 
 
 @tool
-def list_observations(project: str, survey: str = "tess") -> dict:
+def list_observations(project: str, survey: str = "tess", ra: float = -1, dec: float = 99) -> dict:
     """List what a survey holds for the project's target: survey "tess" for SPOC and QLP light curves, one per sector
     and reduction, or "wise" for NEOWISE W2 exposures grouped into seasons.
+
+    For "wise", ra and dec (degrees) list the exposures covering another point, such as the middle of a moving
+    object's path; by default the target's position.
 
     status tells four answers apart: found; off_coverage (the survey never looked here); empty (it looked, but made
     nothing usable, such as no light curve); failed (the archive did not answer, so nothing is known yet). Say which.
@@ -132,7 +135,8 @@ def list_observations(project: str, survey: str = "tess") -> dict:
             raise ValueError("TESS light curves are listed by TIC number. Set the target by its TIC number, such as TIC 1504460.")
         listed = archives.tess_light_curves(tic, t["ra_deg"], t["dec_deg"])
     elif survey == "wise":
-        listed = archives.wise_frames(t["ra_deg"], t["dec_deg"])
+        where = (ra, dec) if 0 <= ra < 360 and -90 <= dec <= 90 else (t["ra_deg"], t["dec_deg"])
+        listed = archives.wise_frames(*where)
     else:
         raise ValueError('survey is "tess" or "wise".')
     if listed["status"] == "found":
@@ -204,6 +208,12 @@ def reveal_prediction(project: str, prediction_id: str, by: str) -> dict:
     p = Project(project).check()
     saved = case.prediction(p, prediction_id)
     done = case.reveal(p, prediction_id, by=by)
+    if saved["kind"] == "motion_track":
+        rows = _reveal_motion(p, saved)
+        case.record_results(p, prediction_id, rows, method="images.check_held_back (the research replay's track finder)")
+        states = case.save_window_states(p, prediction_id)
+        commit(p.root, f"Picture of the held-back season for {prediction_id}")
+        return {"prediction": prediction_id, "revealed": done["revealed"], "results": rows, "windows": states}
     duration = saved["basis"]["duration_hours"]
     known = {o["id"]: o for o in case.observations(p)}
     rows = []
@@ -224,6 +234,75 @@ def reveal_prediction(project: str, prediction_id: str, by: str) -> dict:
     states = case.save_window_states(p, prediction_id)
     commit(p.root, f"Light curves around the windows of {prediction_id}")
     return {"prediction": prediction_id, "revealed": done["revealed"], "results": rows, "windows": states}
+
+
+def _season_frames(p: Project, season: int) -> list[dict]:
+    listed = case._read(p.path("case", "available-wise.json")) or {}
+    return [o for o in listed.get("observations", []) if o.get("season") == season]
+
+
+@tool
+def save_motion_prediction(project: str, training_seasons: list[int], held_back_season: int, center_ra: float,
+                           center_dec: float, by: str, note: str = "") -> dict:
+    """Look for a point moving in a straight line through three NEOWISE seasons, and save, before opening it, where
+    each possible track should be in a later season.
+
+    Seasons are the numbers list_observations "wise" gave. center_ra and center_dec (degrees) centre the 145 by 101
+    pixel grid of 1.375 arcseconds. The held-back season's exposures are fetched but not opened. Each track found is
+    one prediction window; none found is a result too.
+    """
+    p = Project(project).check()
+    if len(training_seasons) != 3:
+        raise ValueError("Give three training seasons, oldest first.")
+    w, sky = images.grid(center_ra, center_dec)
+    stacks, mjd, used = [], [], []
+    for season in training_seasons:
+        frames = _season_frames(p, season)
+        if not frames:
+            raise ValueError(f"No listed exposure in season {season}. Call list_observations with survey wise first.")
+        paths = [fetch_observation(project, f["id"])["product"] for f in frames]
+        stacks.append(images.stack([p.path("data", "archive", name) for name in paths], sky))
+        mjd.append(float(np.mean([f["mjd"] for f in frames])))
+        used.append([f["id"] for f in frames])
+    held = _season_frames(p, held_back_season)
+    if not held:
+        raise ValueError(f"No listed exposure in season {held_back_season}.")
+    for f in held:
+        fetch_observation(project, f["id"], held_back=True)
+    held_mjd = float(np.mean([f["mjd"] for f in held]))
+    proposed = images.propose_tracks(np.asarray(stacks), mjd, held_mjd)
+    windows = [{"observation_ids": [f["id"] for f in held], "center": held_mjd, "time_system": "MJD",
+                "predicted_xy": prop["predicted_xy"], "match_pixels": images.MATCH_PIXELS, "track": prop}
+               for prop in proposed["proposals"]]
+    if not windows:
+        return {"proposals": 0, "peaks_by_season": proposed["peaks_by_season"],
+                "detail": "No point moves in a straight line through the three seasons, so there is nothing to predict."}
+    basis = {"grid": {"center_ra": center_ra, "center_dec": center_dec, "scale_arcsec": images.SCALE, "shape": list(images.SHAPE)},
+             "training_seasons": training_seasons, "training_mjd": mjd, "training_observations": used,
+             "held_back_season": held_back_season, "peaks_by_season": proposed["peaks_by_season"]}
+    saved = case.save_prediction(p, "motion_track", basis, windows, by=by, note=note)
+    folder = p.path("case", "blink", saved["id"])
+    folder.mkdir(parents=True, exist_ok=True)
+    for season, image in zip(training_seasons, stacks):
+        images.save_png(image, folder / f"season-{season:02d}.png")
+    np.save(p.path("data", f"stacks-{saved['id']}.npy"), np.asarray(stacks))
+    commit(p.root, f"Pictures of the training seasons for {saved['id']}")
+    return saved
+
+
+def _reveal_motion(p: Project, saved: dict) -> list[dict]:
+    """Stack the held-back season and see where its nearest peak lies from each predicted position."""
+    g = saved["basis"]["grid"]
+    _, sky = images.grid(g["center_ra"], g["center_dec"])
+    known = {o["id"]: o for o in case.observations(p)}
+    held_ids = saved["windows"][0]["observation_ids"]
+    held = images.stack([_archive_file(p, known[i]) for i in held_ids], sky)
+    training = np.load(p.path("data", f"stacks-{saved['id']}.npy"))
+    checked = images.check_held_back([w["track"] for w in saved["windows"]], training, held)
+    images.save_png(held, p.path("case", "blink", saved["id"], f"season-{saved['basis']['held_back_season']:02d}.png"))
+    return [{"observation_id": held_ids[0], "predicted_xy": c["predicted_xy"], "found_xy": c["found_xy"],
+             "offset_pixels": None if c["offset_pixels"] is None else round(c["offset_pixels"], 3), "lands": c["lands"]}
+            for c in checked]
 
 
 @tool
