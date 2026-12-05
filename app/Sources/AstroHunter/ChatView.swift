@@ -45,7 +45,7 @@ private struct GoalBar: View {
     var body: some View {
         let title = ToolGuide.workflow(sentAs: objective)?.title ?? objective
         HStack(spacing: 10) {
-            Glyph(name: "dig.trowel", size: 14 * Theme.scale).foregroundStyle(Theme.tan)
+            Glyph(name: "scope", size: 14 * Theme.scale).foregroundStyle(Theme.tan)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Goal: " + title).font(.system(size: 13 * Theme.scale, weight: .semibold)).lineLimit(1)
                 Text(chat.active.flatMap { chat.timed.status(for: $0) } ?? "The agent keeps working, turn after turn, until this is done or it needs you.")
@@ -873,7 +873,7 @@ struct Composer: View {
                         .help("A quick look at \(place) in about a minute: the ground in two views and what is on open record. No project is made.")
                     Button("Choose the area") { chat.draft = ""; app.startProject(at: place) }.buttonStyle(SecondaryButton())
                         .help("Open the New project page at \(place), to set the area and the question yourself.")
-                    Button { app.investigate(at: place) } label: { Label("Find and report back", glyph: "dig.trowel") }
+                    Button { app.investigate(at: place) } label: { Label("Find and report back", glyph: "scope") }
                         .buttonStyle(PrimaryButton())
                         .help("Starts a project at \(place) and runs the whole search: the ground, every tile, the checks and what is published. It ends with a report. Return asks the agent instead.")
                 }
@@ -1111,7 +1111,7 @@ struct Composer: View {
 
             Button { showFlows.toggle() } label: {
                 HStack(spacing: 4) {
-                    Glyph(name: "dig.trowel", size: 12.5 * Theme.scale)
+                    Glyph(name: "scope", size: 12.5 * Theme.scale)
                     if wide { Text("Workflows").font(.system(size: 12.5 * Theme.scale)) }
                 }
                 .foregroundStyle(Theme.dim).padding(.horizontal, 8).frame(height: 30).contentShape(Rectangle())
@@ -1228,7 +1228,7 @@ struct Composer: View {
     private var attachChoices: [MenuEntry] {
         var out = [MenuEntry(title: "Files from this Mac…", icon: "paperclip", action: attachFiles)]
         if let tile = store.selectedTile, let root = store.current?.path {
-            out.append(MenuEntry(title: "The selected tile", icon: "dig.grid") { chat.attach("\(root)/data/tiles/\(tile)-composite.png") })
+            out.append(MenuEntry(title: "The selected tile", icon: "square.grid.3x3") { chat.attach("\(root)/data/tiles/\(tile)-composite.png") })
         }
         if let c = store.candidate(store.selectedCandidate) {
             out.append(MenuEntry(title: "The slice through \(c.id)", icon: "chart.xyaxis.line") { chat.attach(c.section) })

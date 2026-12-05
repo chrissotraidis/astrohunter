@@ -96,7 +96,7 @@ struct DigShape: Shape {
     }
 }
 
-/// An icon by name: one of AstroHunter's drawings ("dig.trowel") or a system symbol. Size is a type size, as for a font,
+/// An icon by name: one of AstroHunter's drawings ("scope") or a system symbol. Size is a type size, as for a font,
 /// and the colour is whatever the text around it uses.
 struct Glyph: View {
     let name: String
@@ -142,50 +142,36 @@ struct DigIndicator: View {
         .accessibilityLabel("Working")
     }
 
-    /// One frame. The trowel crosses in the first three quarters of the phase, then lifts away and comes back to the start.
+    /// One frame: a planet crosses its star, and the light curve beside it dips while it does, with a dot at the
+    /// present moment. With Reduce Motion on it holds at mid-transit.
     static func draw(_ context: GraphicsContext, _ area: CGSize, phase: Double, still: Bool) {
         let w = area.width, h = area.height
-        let ground = h * 0.9, grain = h * 0.075
-        func ease(_ t: Double) -> Double { t * t * (3 - 2 * t) }
-        let crossing = 0.76
-        let across = ease(min(phase / crossing, 1))
-        let from = w * 0.06, to = w * 0.66
-        let tip = CGPoint(x: from + (to - from) * across, y: ground - grain * 1.6)
-
-        // Six grains of soil lie on the ground. Each hops as the blade passes over it, turning green at the top of its hop.
-        let count = 6
-        for i in 0..<count {
-            let x = w * 0.1 + (w * 0.8) * Double(i) / Double(count - 1)
-            // When the tip reaches this grain, as a share of the crossing.
-            let reach = min(max((x - from) / (to - from), 0), 1)
-            let since = still ? -1 : (phase - reach * crossing * 0.92) / 0.3
-            var y = ground - grain, lift = 0.0
-            if since > 0, since < 1, x <= to + w * 0.08 {
-                lift = sin(.pi * since)
-                y -= lift * h * (0.42 + 0.14 * Double((i * 7) % 3))
-            }
-            let dot = CGRect(x: x - grain, y: y - grain, width: grain * 2, height: grain * 2)
-            context.fill(Path(ellipseIn: dot), with: .color(Theme.tan.opacity(0.55 + 0.45 * lift)))
-            if lift > 0.05 { context.fill(Path(ellipseIn: dot), with: .color(Theme.green.opacity(lift))) }
+        let star = CGPoint(x: h * 0.5, y: h * 0.5), radius = h * 0.36
+        let at = still ? 0.5 : phase
+        context.fill(Path(ellipseIn: CGRect(x: star.x - radius * 1.25, y: star.y - radius * 1.25, width: radius * 2.5, height: radius * 2.5)),
+                     with: .color(Theme.primary.opacity(0.12)))
+        context.fill(Path(ellipseIn: CGRect(x: star.x - radius, y: star.y - radius, width: radius * 2, height: radius * 2)),
+                     with: .color(Theme.primary.opacity(0.92)))
+        // The planet crosses from left to right, a little below the middle of the star.
+        let planetRadius = radius * 0.34
+        let planet = CGPoint(x: star.x - radius * 1.5 + radius * 3 * at, y: star.y + radius * 0.2)
+        context.fill(Path(ellipseIn: CGRect(x: planet.x - planetRadius, y: planet.y - planetRadius, width: planetRadius * 2, height: planetRadius * 2)),
+                     with: .color(Theme.bg))
+        // The light curve: flat, then down while the planet is in front of the star, then flat again.
+        let left = h * 1.02, right = w * 0.98, top = h * 0.42, depth = h * 0.22
+        func brightness(_ t: Double) -> Double {
+            let x = -1.5 + 3 * t
+            return abs(x) < 0.85 ? 1 : abs(x) < 1.15 ? (abs(x) - 0.85) / 0.3 : 0
         }
-
-        // The trowel fades out at the end of its crossing and back in at the start.
-        let alpha = still || phase < crossing ? 1 : phase < crossing + 0.12 ? 1 - (phase - crossing) / 0.12 : (phase - crossing - 0.12) / 0.12
-        let at = phase < crossing + 0.12 || still ? tip : CGPoint(x: from, y: tip.y)
-        var trowel = context
-        trowel.opacity = max(0, min(1, alpha))
-        // Along the blade, up and to the right; and across it.
-        let u = CGPoint(x: 0.80, y: -0.60), v = CGPoint(x: 0.60, y: 0.80)
-        func along(_ a: Double, _ b: Double = 0) -> CGPoint { CGPoint(x: at.x + (u.x * a + v.x * b) * h, y: at.y + (u.y * a + v.y * b) * h) }
-        var blade = Path()
-        blade.move(to: at); blade.addLine(to: along(0.44, -0.14)); blade.addLine(to: along(0.44, 0.14)); blade.closeSubpath()
-        trowel.fill(blade, with: .color(Theme.tan))
-        var tang = Path()
-        tang.move(to: along(0.42)); tang.addLine(to: along(0.56, -0.07))
-        trowel.stroke(tang, with: .color(Theme.tan), style: StrokeStyle(lineWidth: max(1, h * 0.07), lineCap: .round))
-        var handle = Path()
-        handle.move(to: along(0.60, -0.07)); handle.addLine(to: along(0.90, -0.07))
-        trowel.stroke(handle, with: .color(Theme.text.opacity(0.85)), style: StrokeStyle(lineWidth: h * 0.15, lineCap: .round))
+        var curve = Path()
+        for step in 0...24 {
+            let t = Double(step) / 24
+            let point = CGPoint(x: left + (right - left) * t, y: top + depth * (1 - brightness(t)))
+            step == 0 ? curve.move(to: point) : curve.addLine(to: point)
+        }
+        context.stroke(curve, with: .color(Theme.amber.opacity(0.9)), style: StrokeStyle(lineWidth: max(1, h * 0.08), lineCap: .round, lineJoin: .round))
+        let now = CGPoint(x: left + (right - left) * at, y: top + depth * (1 - brightness(at)))
+        context.fill(Path(ellipseIn: CGRect(x: now.x - h * 0.08, y: now.y - h * 0.08, width: h * 0.16, height: h * 0.16)), with: .color(Theme.text))
     }
 }
 

@@ -273,7 +273,7 @@ struct UsageDial: View {
             if number {
                 Text("\(left)%").font(.system(size: size * 0.27, weight: .semibold)).monospacedDigit().foregroundStyle(Theme.text)
             } else {
-                Glyph(name: "dig.trowel", size: size * 0.4, weight: .medium).foregroundStyle(color)
+                Glyph(name: "scope", size: size * 0.4, weight: .medium).foregroundStyle(color)
             }
         }
         .frame(width: size, height: size)

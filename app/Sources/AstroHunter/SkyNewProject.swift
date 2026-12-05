@@ -260,7 +260,8 @@ struct NewSkyProjectView: View {
 
     private func legendRow(_ mark: some View, _ words: String) -> some View {
         HStack(spacing: 8) {
-            mark.frame(width: 12)
+            // The mark is a sample of what is drawn; the words say what it means.
+            mark.frame(width: 12).accessibilityHidden(true)
             Text(words).font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.text)
         }
     }

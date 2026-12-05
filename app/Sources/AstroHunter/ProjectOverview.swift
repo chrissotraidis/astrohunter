@@ -79,21 +79,21 @@ struct ProjectOverview: View {
         let finds = "\(all.count) find\(all.count == 1 ? "" : "s")"
         let none = "No finds yet"
         return [
-            Stage(id: "terrain", icon: "dig.mound", title: "Bare ground", plain: "The laser scans, with the trees taken away.",
+            Stage(id: "terrain", icon: "moon.stars", title: "Bare ground", plain: "The laser scans, with the trees taken away.",
                   done: !store.terrains.isEmpty || before != nil,
                   detail: before != nil ? "Done on the other Mac" : store.terrains.isEmpty ? "Not yet"
                     : (store.areaCount > 1 ? "\(store.areaCount) areas, " : "") + "\(s.tiles) tile\(s.tiles == 1 ? "" : "s")"),
-            Stage(id: "screen", icon: "dig.grid", title: "A first look", plain: "The agent looks at every tile for shapes people built.",
+            Stage(id: "screen", icon: "square.grid.3x3", title: "A first look", plain: "The agent looks at every tile for shapes people built.",
                   done: (s.tiles > 0 && s.unscreened == 0) || before != nil,
                   detail: before.map { "\($0) tile\($0 == 1 ? "" : "s") on the other Mac, \(finds)" }
                     ?? (s.tiles == 0 ? "Waiting for the ground" : "\(s.screened) of \(s.readable) tiles, \(finds)")),
-            Stage(id: "check", icon: "dig.layers", title: "Checks", plain: "Is each find in the ground, and is it a road or a building?",
+            Stage(id: "check", icon: "checklist", title: "Checks", plain: "Is each find in the ground, and is it a road or a building?",
                   done: !all.isEmpty && checked == all.count, detail: all.isEmpty ? none : "\(checked) of \(all.count) checked"),
             Stage(id: "second", icon: "person.2", title: "Second opinion", plain: "A different AI model looks at each find on its own.",
                   done: !all.isEmpty && second == all.count, detail: all.isEmpty ? none : "\(second) of \(all.count)"),
-            Stage(id: "prior", icon: "dig.sieve", title: "What is published", plain: "Books, papers and site records searched for each find.",
+            Stage(id: "prior", icon: "magnifyingglass", title: "What is published", plain: "Books, papers and site records searched for each find.",
                   done: !all.isEmpty && sourced == all.count, detail: all.isEmpty ? none : "\(sourced) of \(all.count) searched"),
-            Stage(id: "decide", icon: "dig.brush", title: "Your decisions", plain: "You decide what each find is.",
+            Stage(id: "decide", icon: "hand.raised", title: "Your decisions", plain: "You decide what each find is.",
                   done: !all.isEmpty && decided == all.count - store.onMap,
                   detail: all.isEmpty ? none : "\(decided) of \(all.count - store.onMap) decided" + (store.onMap > 0 ? ", \(store.onMap) on the map" : "")),
         ]
@@ -190,7 +190,7 @@ struct ProjectOverview: View {
             return Next(title: "Blind test scored: \(score["found"] as? Int ?? 0) of \(score["known"] as? Int ?? 0) found",
                         what: "It was \(site). Each find is scored against the published features, so none waits for your decision.",
                         after: "The scorecard shows what was missed, where it was lost, and what was found that the key does not list.",
-                        icon: "dig.grid", label: "See the scorecard",
+                        icon: "square.grid.3x3", label: "See the scorecard",
                         action: { if let report = app.latestReport { app.reportShown = report } else { app.showNotes("record") } },
                         other: ("Test another site", "Pick another known site to test on.", { app.testPicking = true }))
         }
@@ -200,7 +200,7 @@ struct ProjectOverview: View {
             return Next(title: "Pick up where it was left",
                         what: "This project was shared with you. The agent reads its research record, tells you what was done, and does what is left.",
                         after: "\(before) tile\(before == 1 ? " was" : "s were") looked at on the other Mac. Nothing needs downloading.",
-                        icon: "dig.layers", label: "Carry on") { app.ask(ToolGuide.carryOn.prompt, title: ToolGuide.carryOn.title) }
+                        icon: "checklist", label: "Carry on") { app.ask(ToolGuide.carryOn.prompt, title: ToolGuide.carryOn.title) }
         }
         let suggested = !open.isEmpty && open.allSatisfy { $0.likely != nil }
         let decide = Next(title: "Your turn\(app.firstName.isEmpty ? "" : ", " + app.firstName): \(store.decideWords.isEmpty ? "decide \(finds)" : store.decideWords)",
@@ -208,7 +208,7 @@ struct ProjectOverview: View {
                                           : "Look at each find and decide what it is.",
                           after: "About \(store.decideMinutes) minute\(store.decideMinutes == 1 ? "" : "s"). Nothing is final until you decide."
                             + (store.onMap > 0 ? " \(store.onMap) find\(store.onMap == 1 ? " stays" : "s stay") on the map." : ""),
-                          icon: "dig.brush", label: "Decide", action: { app.openDecide() },
+                          icon: "hand.raised", label: "Decide", action: { app.openDecide() },
                           other: store.needsYou.count > AppState.shortSession
                             ? ("The strongest \(AppState.shortSession)", "Decide only the \(AppState.shortSession) finds most checks agree on, then stop.",
                                { app.openDecide(limit: AppState.shortSession) })
@@ -255,11 +255,11 @@ struct ProjectOverview: View {
             ("Widen the search", "Fetch the ground around this area and look at it too.", { app.ask(ToolGuide.widen, title: "Widen the search") })
         if all.isEmpty {
             return Next(title: "Nothing here looked built", what: "The agent looked at every tile and marked nothing. That is a result too: it saves the next person the same search.",
-                        after: "", icon: "dig.grid", label: widen.label, action: widen.action)
+                        after: "", icon: "square.grid.3x3", label: widen.label, action: widen.action)
         }
         return Next(title: "This search is finished",
                     what: "Every find put to you is decided" + (store.onMap > 0 ? ", and \(store.onMap) find\(store.onMap == 1 ? " stays" : "s stay") on the map" : "") + ". The report says what was found, and the research record keeps the detail.",
-                    after: "", icon: "dig.trowel", label: app.latestReport == nil ? "Research record" : "Read the report",
+                    after: "", icon: "scope", label: app.latestReport == nil ? "Research record" : "Read the report",
                     action: { if let report = app.latestReport { app.reportShown = report } else { app.showNotes("record") } }, other: widen)
     }
 
@@ -308,6 +308,7 @@ struct ProjectOverview: View {
                     .arrives(1)
                 }
                 if !store.candidates.isEmpty { FoundStrip().arrives(2) }
+                if let root = store.current?.path, SkyCase.exists(root) { CaseTimeline(root: root).arrives(2) }
                 ProjectChats().arrives(2)
                 VStack(alignment: .leading, spacing: 8) {
                     Text("The search so far").font(.system(size: 14 * Theme.scale, weight: .semibold))
@@ -341,7 +342,7 @@ struct ProjectOverview: View {
                     .panel()
                     HStack(alignment: .center, spacing: 12) {
                         if let report = app.latestReport {
-                            Button { app.reportShown = report } label: { Label("Search report", glyph: "dig.trowel") }
+                            Button { app.reportShown = report } label: { Label("Search report", glyph: "scope") }
                                 .buttonStyle(SecondaryButton()).help("The short report of what the last whole search found.")
                         }
                         Button { app.showNotes("record") } label: { Label("Research record", systemImage: "book.closed") }
@@ -401,7 +402,7 @@ private struct FoundStrip: View {
                 if !needs.isEmpty {
                     let n = min(AppState.shortSession, needs.count)
                     Button { app.openDecide(limit: AppState.shortSession) } label: {
-                        Label { Text("Decide the strongest \(n)") } icon: { Glyph(name: "dig.brush", size: 12 * Theme.scale) }
+                        Label { Text("Decide the strongest \(n)") } icon: { Glyph(name: "hand.raised", size: 12 * Theme.scale) }
                     }
                         .buttonStyle(SecondaryButton())
                         .help("The \(n) finds most checks agree on, one at a time, then stop. Ten minutes or so.")
@@ -427,7 +428,7 @@ private struct FoundStrip: View {
                         if let image = Images.crop(c.relief, x: c.x, y: c.y, side: store.closeSide(c)) {
                             Image(nsImage: image).resizable().interpolation(.high).aspectRatio(1, contentMode: .fill)
                         } else {
-                            Rectangle().fill(Theme.ink.opacity(0.06)).overlay(Glyph(name: "dig.mound", size: 18).foregroundStyle(Theme.faint))
+                            Rectangle().fill(Theme.ink.opacity(0.06)).overlay(Glyph(name: "moon.stars", size: 18).foregroundStyle(Theme.faint))
                         }
                     }
                     .frame(maxWidth: .infinity).aspectRatio(1, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 9))

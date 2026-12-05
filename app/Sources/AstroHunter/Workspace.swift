@@ -225,7 +225,7 @@ struct MapView: View {
 
     var body: some View {
         if store.tiles.isEmpty, let ready = store.terrains.max(by: { $0.areaKm2 < $1.areaKm2 }) {
-            EmptyPane(icon: "dig.mound", title: "The ground is ready",
+            EmptyPane(icon: "moon.stars", title: "The ground is ready",
                       text: ready.groundPerM2 > 0
                         ? "The bare ground is built: \(String(format: "%.1f", ready.areaKm2)) sq km at \(String(format: "%.1f", ready.groundPerM2)) ground returns per square metre. Cut it into tiles to look at it here."
                         : "The bare ground is built: \(String(format: "%.1f", ready.areaKm2)) sq km from a national agency's ready-made ground model. Cut it into tiles to look at it here.") {
@@ -236,12 +236,12 @@ struct MapView: View {
             }
         } else if store.tiles.isEmpty, store.screenedBefore != nil {
             // A shared project: nothing to draw, and the record is the place to look.
-            EmptyPane(icon: "dig.mound", title: "The ground stayed on the other Mac",
+            EmptyPane(icon: "moon.stars", title: "The ground stayed on the other Mac",
                       text: "A shared project comes without its downloads and locations. The research record says what the ground showed, tile by tile. Get the ground again only if you want to look at it yourself.") {
                 Button("Research record") { app.showNotes("record") }.buttonStyle(PrimaryButton())
             }
         } else if store.tiles.isEmpty {
-            EmptyPane(icon: "dig.mound", title: "No ground yet",
+            EmptyPane(icon: "moon.stars", title: "No ground yet",
                       text: "Ask the agent to find open lidar for the project's area. The bare ground appears here as it is fetched.") {
                 Button("Get the ground") {
                     if let flow = ToolGuide.workflows.first(where: { $0.id == "terrain" }) { app.run(flow) }
@@ -255,7 +255,7 @@ struct MapView: View {
                 let tiles = shown
                 if tiles.isEmpty, let id = current {
                     // A terrain picked from the menu that has not been cut yet.
-                    EmptyPane(icon: "dig.grid", title: "Not cut into tiles yet",
+                    EmptyPane(icon: "square.grid.3x3", title: "Not cut into tiles yet",
                               text: "This ground is built but has no tiles, so there is nothing to show here yet.") {
                         Button("Cut into tiles") {
                             app.ask("Cut \(id) into tiles with make_tiles, then tell me how many tiles there are and how many have too little ground data to read.")
@@ -510,7 +510,7 @@ struct MapView: View {
     }
 
     @ViewBuilder private func overlays(short: Bool) -> some View {
-            Button { showTiles.toggle() } label: { Glyph(name: "dig.grid", size: 14 * Theme.scale) }
+            Button { showTiles.toggle() } label: { Glyph(name: "square.grid.3x3", size: 14 * Theme.scale) }
                 .buttonStyle(IconButton(size: 28, active: showTiles)).help(showTiles ? "Hide the tile outlines" : "Show the tile outlines")
             Button { showPins.toggle() } label: { Image(systemName: "mappin") }
                 .buttonStyle(IconButton(size: 28, active: showPins)).help(showPins ? "Hide the finds" : "Show the finds")
@@ -541,7 +541,7 @@ struct MapView: View {
             if all.count > 1 {
                 PillMenu(title: (short ? "" : "Show: ") + Self.shortName(currentArea?.name ?? "Ground"), quiet: true, width: 340) {
                     [.header("\(all.count) areas in this project")]
-                        + all.map { a in MenuEntry(title: label(a), icon: "dig.mound", checked: a.id == currentArea?.id) { areaChoice = a.id } }
+                        + all.map { a in MenuEntry(title: label(a), icon: "moon.stars", checked: a.id == currentArea?.id) { areaChoice = a.id } }
                 }
                 .help("Which area of the project the map shows")
             }
@@ -971,7 +971,7 @@ struct MapView: View {
                     if tile.status != "unreadable" {
                         Button {
                             app.ask("Look at tile \(tile.id) in two renderings and tell me what you see. Record your verdict.")
-                        } label: { Label("Ask the agent", glyph: "dig.trowel") }
+                        } label: { Label("Ask the agent", glyph: "scope") }
                         .buttonStyle(SecondaryButton())
                         .help("Starts a chat in which the agent looks at this tile in two renderings and records a verdict.")
                     }
@@ -1230,7 +1230,7 @@ struct RecordsView: View {
 
     var body: some View {
         if store.candidates.isEmpty {
-            EmptyPane(icon: "dig.brush", title: "No finds yet",
+            EmptyPane(icon: "hand.raised", title: "No finds yet",
                       text: "When the agent marks something that looks built, its record appears here with its pictures and checks.") {
                 if let next = app.nextStep {
                     Button(next.title) { app.run(next) }.buttonStyle(PrimaryButton())
@@ -1738,15 +1738,15 @@ struct NotesView: View {
                     if let file, FileManager.default.fileExists(atPath: root + "/" + file) {
                         FileMarkdown(path: root + "/" + file).id(root + "/" + file)
                     } else if part == "record" {
-                        EmptyLine(icon: "dig.layers", text: "The record is written the next time this project opens, when a run ends, or when a decision is recorded.")
+                        EmptyLine(icon: "checklist", text: "The record is written the next time this project opens, when a run ends, or when a decision is recorded.")
                     } else if part == "method" {
                         Text("This project was made before projects had a method file.").font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.dim)
                         Button { app.ask("Write METHODOLOGY.md for this project: the order of work AstroHunter follows (read, get the ground, look at the tiles, mark finds, check, search what is published, suggest decisions, summarise), the rules, and a Lessons section with anything the notes so far have taught. No coordinates.") } label: {
-                            Label("Ask the agent to write it", glyph: "dig.trowel")
+                            Label("Ask the agent to write it", glyph: "scope")
                         }
                         .buttonStyle(SecondaryButton())
                     } else {
-                        EmptyLine(icon: "dig.layers", text: part == "runs" ? "No run summaries yet. A run writes one when it ends." : "Nothing logged yet.")
+                        EmptyLine(icon: "checklist", text: part == "runs" ? "No run summaries yet. A run writes one when it ends." : "Nothing logged yet.")
                     }
                 }
                 .padding(24).frame(maxWidth: 720, alignment: .leading).frame(maxWidth: .infinity)
@@ -1891,7 +1891,7 @@ struct SourcesView: View {
             if app.browserURL != nil {
                 WebPage(url: app.browserURL, handle: web)
             } else if all.isEmpty {
-                EmptyPane(icon: "dig.sieve", title: "No sources yet",
+                EmptyPane(icon: "magnifyingglass", title: "No sources yet",
                           text: "Each source the agent logs appears here as read, could not open, or not relevant. You can also open a web address above and give the page to the agent.") {
                     if let flow = ToolGuide.workflows.first(where: { $0.id == "prior" }), app.state(of: flow).ready {
                         Button(flow.title) { app.run(flow) }.buttonStyle(PrimaryButton())

@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 typealias JSON = [String: Any]
 
 /// A colour scheme for the whole app.
+/// Each look's faint text keeps at least 4.6:1 contrast on every surface it sits on (bg, side, raised, pop).
 struct Palette {
     let bg, side, raised, pop, ink, text, dim, faint, accent, accentDeep, tan, green, amber, primary: Color
 
@@ -17,18 +18,18 @@ struct Palette {
     /// `tan` is the warm label colour and `green` means "passed" or "looks real", as in Dighouse.
     static let night = Palette(
         bg: rgb(0x111829), side: rgb(0x0B101D), raised: rgb(0x1B2439), pop: rgb(0x1F2940), ink: rgb(0xD6E4FF),
-        text: rgb(0xEEF1F7), dim: rgb(0xAEB8CC), faint: rgb(0x7D879E), accent: rgb(0x8FD3FF), accentDeep: rgb(0x2E6F97),
+        text: rgb(0xEEF1F7), dim: rgb(0xAEB8CC), faint: rgb(0x8892A8), accent: rgb(0x8FD3FF), accentDeep: rgb(0x2E6F97),
         tan: rgb(0xF0C987), green: rgb(0x72D6A0), amber: rgb(0xF2A33A), primary: rgb(0xF3E9D2))
     /// The sky just after sunset: violet and warm gold.
     static let dusk = Palette(
         bg: rgb(0x1A1630), side: rgb(0x120F23), raised: rgb(0x262140), pop: rgb(0x2A2447), ink: rgb(0xE8E0FF),
-        text: rgb(0xF1EEF8), dim: rgb(0xBDB4D2), faint: rgb(0x887F9F), accent: rgb(0xF0C987), accentDeep: rgb(0x8A6A35),
+        text: rgb(0xF1EEF8), dim: rgb(0xBDB4D2), faint: rgb(0x968DAC), accent: rgb(0xF0C987), accentDeep: rgb(0x8A6A35),
         tan: rgb(0xF0C987), green: rgb(0x72D6A0), amber: rgb(0xF2A33A), primary: rgb(0xF1ECF9))
     static let graphite = Palette(
         // Its own colour for menus. It used to borrow the theme's, which the theme was still working out when the app
         // started in this look, so the app stopped before its window opened.
         bg: Color(white: 0.129), side: Color(white: 0.09), raised: Color(white: 0.185), pop: Color(white: 0.2), ink: .white,
-        text: Color(white: 0.925), dim: Color(white: 0.7), faint: Color(white: 0.52), accent: rgb(0x5CA6FF), accentDeep: rgb(0x2B6EDB),
+        text: Color(white: 0.925), dim: Color(white: 0.7), faint: Color(white: 0.612), accent: rgb(0x5CA6FF), accentDeep: rgb(0x2B6EDB),
         tan: rgb(0xDBB075), green: rgb(0x5CC76B), amber: rgb(0xF5AD42), primary: .white)
 }
 

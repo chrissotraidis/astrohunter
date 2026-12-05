@@ -108,7 +108,7 @@ Stop when V1 to V8 are checked, or for a decision this file leaves open.
 
 ### V7 practice and share: done, 2026-12-05
 
-- Check passed in the running test copy. Practice spotting dips, from Home, made five windows of the scorecard's real TESS light curve (sector of the injection star), some with a dip added. All five were answered in the app and scored: 4 of 5 right. The miss was an 800 ppm dip that the code also measured as no dip (−0.45 ppt against noise of 0.65 ppt). The two 3,000 ppm dips were caught (2.37 ppt against 0.45 ppt of noise), and the two windows with nothing added were called right. The personal scorecard shows the set and the results by depth. Share card on TIC 1504460 2 wrote reports/share-card-P-005.png and opened it: sector 89 with both reductions dimming, the pixel grid with the loss 0.6 pixel from the target, and the reasons for and against.
+- Check passed in the running test copy. Practice spotting dips, from Home, made five windows of the scorecard's real TESS light curve, some with a dip added. All five were answered in the app and scored: 4 of 5 right. The miss was an 800 ppm dip that the code also measured as no dip (−0.45 ppt against noise of 0.65 ppt). The two 3,000 ppm dips were caught (2.37 ppt against 0.45 ppt of noise), and the two windows with nothing added were called right. The personal scorecard shows the set and the results by depth. Share card on TIC 1504460 2 wrote reports/share-card-P-005.png and opened it: sector 89 with both reductions dimming, the pixel grid with the loss 0.6 pixel from the target, and the reasons for and against.
 - The engine keeps the answers hidden until a window is answered (`new_practice`, `answer_practice`, `practice_history` in practice.py), writes its files atomically, and keeps history in the cache, away from any case record. The share card is drawn by the app from the case and pixel_grid, so it adds no new measurement.
 - Screens: `visual/v7-practice-answered.png`, `visual/v7-share-card-tic1504460.png`, `visual/v7-dusk-largest.png`, `visual/v7-graphite-largest.png`.
 - QA found and fixed four faults:
@@ -118,4 +118,16 @@ Stop when V1 to V8 are checked, or for a decision this file leaves open.
   - The share card rendered its title, headings and axis labels in black, because ImageRenderer used the light appearance. It is now drawn in the app's own appearance.
 - Night, Dusk and Graphite were checked at the largest text; the empty practice sheet now sits at the top. In the accessibility tree each practice window reads as a chart with its values by hour, and each result reads right or not, with what was added.
 - The practice answers from the first tries, made during the race above, were moved out of the history, so it starts with this set.
+
+### V8 polish and the visual pass: done, 2026-12-05
+
+- Every screen was captured at 1440 × 900 in Night, Dusk and Graphite (33 screens in `visual/v8/`) and checked as one sheet per look: Home, New project, the Sky page of TIC 1504460, Records, Notes, Sources, Data, the WISE 0855−0714 blink, a batch star's Sky page, Toolbox and Settings. The batch, practice and share-card screens were checked in all three looks under V5 and V7.
+- The capture is scripted: the app opens straight onto a screen with `-openPage` (now including `home`), `-openProject` with `-openTab`, and `-windowSize 1440x900`. Each look is captured from the app's own window. Two Dusk screens first caught the app still starting and were captured again with a longer wait.
+- No Dighouse glyph is left on an AstroHunter screen:
+  - the trowel, grid, layers, brush, mound and sieve drawings are now SF Symbols (scope, grid, checklist, raised hand, moon and stars, magnifying glass);
+  - the working indicator shown in 46 places is now a small transit: a planet crosses a star while a light curve beside it dips, and it holds at mid-transit with Reduce Motion on.
+- A case timeline on the overview: every step of a star's case from its project history, newest first, below the next step. Bookkeeping commits are left out. TIC 1504460 2 shows 23 steps, from the first prediction to the mark made in V1. Two first tries showed nothing: the history was read in a task on a view that is never drawn.
+- Contrast: the faint text of each look was under 4.5:1 on raised panels (3.42:1 at worst, Graphite on pop-ups). It is now #8892A8 in Night, #968DAC in Dusk and 61% white in Graphite, at least 4.6:1 on every surface.
+- Read aloud: every chart now has an accessibility label and value (light curve, window chart, pixels, blink, batch cards, practice windows). The sky map reads its controls, "Zoom in" and "Zoom out", which Aladin left unnamed. The legend's sample marks are hidden from VoiceOver, since its words say what they mean.
+- Keyboard: SwiftUI's sliders take the arrow keys. The blink steps with the arrow keys, practice answers with D and N, and the sky map pans with the arrow keys and zooms with + and −.
 

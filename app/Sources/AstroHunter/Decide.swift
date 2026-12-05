@@ -157,7 +157,7 @@ struct DecideView: View {
 
     private func message(_ text: String, button: (String, () -> Void)? = nil) -> some View {
         VStack(spacing: 12) {
-            EmptyDrawing(name: "dig.brush", size: 76)
+            EmptyDrawing(name: "hand.raised", size: 76)
             Text(text).font(.system(size: 15 * Theme.scale, weight: .semibold)).multilineTextAlignment(.center)
                 .frame(maxWidth: 460)
             if let button { Button(button.0, action: button.1).buttonStyle(PrimaryButton()).keyboardShortcut(.defaultAction) }

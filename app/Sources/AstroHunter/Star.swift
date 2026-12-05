@@ -582,6 +582,7 @@ struct WindowChart: View {
                 .chartXAxisLabel("Hours from the predicted centre")
                 .chartYAxisLabel("Brightness change (ppt)")
                 .frame(height: 260)
+                .accessibilityLabel("Light curve of sector \(sector) around the predicted window, \(points.count) points")
             }
             Text(String(format: "TESS sector %@, each reduction against its own median. Times in BTJD (TDB). Shaded: the predicted %.2f-hour window.", sector, duration))
                 .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint).fixedSize(horizontal: false, vertical: true)
