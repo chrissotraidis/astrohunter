@@ -198,3 +198,5 @@ Not checked here: anything in the app. The case appears in the app in G5.
 | End to end through the tools | Passed | In a new project: set_target "TIC 1504460", list_observations "tess" and "wise", fetch_observation TESS-S0099-QLP held back, with its checksum in the case |
 
 Not checked here: anything in the app (G5, G9, G10). An off-coverage position was only tested on a recorded answer, because TESS has now looked at nearly the whole sky.
+
+G3 landed on `main` as one commit without its own branch and pull request, against D5, because the branch was not made before committing. It was not rewritten, since AGENTS.md forbids force-pushing `main`. The people-only check and the offline tests were run on it first. `tests/test_fake_engine.py` now expects 72 tools.
