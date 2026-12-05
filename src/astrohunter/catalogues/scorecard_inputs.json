@@ -1,0 +1,199 @@
+{
+ "about": "Fixed inputs of AstroHunter's scorecard: the 36 NEOWISE W2 exposures of WISE 0855-0714 the research used, with their SHA-256 and season, the seasons' mean MJD, and the TESS light curve dips are injected into (TIC 1504460, sector 89, SPOC), outside its predicted window.",
+ "wise0855_frames": [
+  {
+   "epoch": 0,
+   "url": "https://nasa-irsa-wise.s3.us-west-2.amazonaws.com/wise/neowiser/images/p1bm_frm/6a/48526a/112/48526a112-w2-int-1b.fits",
+   "sha256": "46cc2b28430af18ee3667476c617726ba221ffba2b7db18ac543aa4bd06edf5a"
+  },
+  {
+   "epoch": 0,
+   "url": "https://nasa-irsa-wise.s3.us-west-2.amazonaws.com/wise/neowiser/images/p1bm_frm/4a/48534a/112/48534a112-w2-int-1b.fits",
+   "sha256": "6bd52dd3cd3a715ff8dbe527588bf34688fd4d4f69ea21f20e3ec21c6f2aa482"
+  },
+  {
+   "epoch": 0,
+   "url": "https://nasa-irsa-wise.s3.us-west-2.amazonaws.com/wise/neowiser/images/p1bm_frm/8a/48538a/112/48538a112-w2-int-1b.fits",
+   "sha256": "f82ddf1480843eca09c63cff237b72d28f848601149ef8f5c24bb66d1ab76a06"
+  },
+  {
+   "epoch": 0,
+   "url": "https://nasa-irsa-wise.s3.us-west-2.amazonaws.com/wise/neowiser/images/p1bm_frm/5a/48545a/022/48545a022-w2-int-1b.fits",
+   "sha256": "4cc0e0e6d27336a12336cd79015183f7485c6a26cba0b753d38352742da9e338"
+  },
+  {
+   "epoch": 0,
+   "url": "https://nasa-irsa-wise.s3.us-west-2.amazonaws.com/wise/neowiser/images/p1bm_frm/3a/48553a/087/48553a087-w2-int-1b.fits",
+   "sha256": "008214ff0693d7f6103d38a21584ff6c9c45c429100cf8008a777f721d9d68b1"
+  },
+  {
+   "epoch": 0,
+   "url": "https://nasa-irsa-wise.s3.us-west-2.amazonaws.com/wise/neowiser/images/p1bm_frm/4a/48614a/115/48614a115-w2-int-1b.fits",
+   "sha256": "d296cc1e4e7f345cacca8ffd2e19e860ca162fafb22bd795fbafca6758e2d344"
+  },
+  {
+   "epoch": 0,
+   "url": "https://nasa-irsa-wise.s3.us-west-2.amazonaws.com/wise/neowiser/images/p1bm_frm/9a/48629a/090/48629a090-w2-int-1b.fits",
+   "sha256": "84c2287b571f880b26976fe0b8de812c7da799356814fb02b607afd2ac05ec38"
+  },
+  {
+   "epoch": 0,
+   "url": "https://nasa-irsa-wise.s3.us-west-2.amazonaws.com/wise/neowiser/images/p1bm_frm/5a/48635a/023/48635a023-w2-int-1b.fits",
+   "sha256": "2399ce0c62158b032cefe6468ae3c089790486e780f614c81006f7810e8dd2fe"
+  },
+  {
+   "epoch": 0,
+   "url": "https://nasa-irsa-wise.s3.us-west-2.amazonaws.com/wise/neowiser/images/p1bm_frm/9a/48649a/091/48649a091-w2-int-1b.fits",
+   "sha256": "e80bf62279f38b3350c475a374e22eab0524274a9f83a7ed4b841999fb37eb47"
+  },
+  {
+   "epoch": 6,
+   "url": "https://nasa-irsa-wise.s3.us-west-2.amazonaws.com/wise/neowiser/images/p1bm_frm/1a/81491a/024/81491a024-w2-int-1b.fits",
+   "sha256": "a0a56d662ebd2a3786e1e9346dbcbe4172ad34192b6ee68a3a61a5b243d6f8fa"
+  },
+  {
+   "epoch": 6,
+   "url": "https://nasa-irsa-wise.s3.us-west-2.amazonaws.com/wise/neowiser/images/p1bm_frm/1a/81491a/025/81491a025-w2-int-1b.fits",
+   "sha256": "64fe476fe4ae0604b73a445aa6de94cf90dc03635d6730f084b2534a8a274ee0"
+  },
+  {
+   "epoch": 6,
+   "url": "https://nasa-irsa-wise.s3.us-west-2.amazonaws.com/wise/neowiser/images/p1bm_frm/9a/81499a/102/81499a102-w2-int-1b.fits",
+   "sha256": "2dea462096664dd9d78933fe5740ae9b6a97d7fb08ecf80cde818cee20ce4ba6"
+  },
+  {
+   "epoch": 6,
+   "url": "https://nasa-irsa-wise.s3.us-west-2.amazonaws.com/wise/neowiser/images/p1bm_frm/1a/81501a/054/81501a054-w2-int-1b.fits",
+   "sha256": "1a4247f8e71fe80b18b7cae4ad73213b1507743b33eb9d0939e6f7e3dbcfe9ce"
+  },
+  {
+   "epoch": 6,
+   "url": "https://nasa-irsa-wise.s3.us-west-2.amazonaws.com/wise/neowiser/images/p1bm_frm/3a/81503a/103/81503a103-w2-int-1b.fits",
+   "sha256": "0c6027b8cc38e7aac413446e10beba8b703a11e0fb4d52bb5971c5d7efd8918a"
+  },
+  {
+   "epoch": 6,
+   "url": "https://nasa-irsa-wise.s3.us-west-2.amazonaws.com/wise/neowiser/images/p1bm_frm/7a/81507a/102/81507a102-w2-int-1b.fits",
+   "sha256": "173c0244498e9fb035951cfda74b3537ba9626d54742220e3560f07a07440942"
+  },
+  {
+   "epoch": 6,
+   "url": "https://nasa-irsa-wise.s3.us-west-2.amazonaws.com/wise/neowiser/images/p1bm_frm/9a/81509a/078/81509a078-w2-int-1b.fits",
+   "sha256": "0d3889656eea16fd3b52351f802a3a6479feac874a7d044ae0c621ce9a01274b"
+  },
+  {
+   "epoch": 6,
+   "url": "https://nasa-irsa-wise.s3.us-west-2.amazonaws.com/wise/neowiser/images/p1bm_frm/3a/81513a/079/81513a079-w2-int-1b.fits",
+   "sha256": "14b92182d32505675a648ab459abae484e1c38387806e5cb0d252476638824c7"
+  },
+  {
+   "epoch": 6,
+   "url": "https://nasa-irsa-wise.s3.us-west-2.amazonaws.com/wise/neowiser/images/p1bm_frm/1a/81521a/049/81521a049-w2-int-1b.fits",
+   "sha256": "61f6aa38f1ca0ed518fcd4ffedfab9267b83440700b4c92dbb5a6763cf22a9b3"
+  },
+  {
+   "epoch": 12,
+   "url": "https://nasa-irsa-wise.s3.us-west-2.amazonaws.com/wise/neowiser/images/p1bm_frm/5r/16055r/101/16055r101-w2-int-1b.fits",
+   "sha256": "ad52a3b52274e8446910e6557f37e8bfb762a76cb9979a67ba81211a9f71105c"
+  },
+  {
+   "epoch": 12,
+   "url": "https://nasa-irsa-wise.s3.us-west-2.amazonaws.com/wise/neowiser/images/p1bm_frm/9r/16059r/101/16059r101-w2-int-1b.fits",
+   "sha256": "b1f20ac629a50db49102a59c4eec5b2595cbefd1cf7341f4dfa4f08eb8e3e19c"
+  },
+  {
+   "epoch": 12,
+   "url": "https://nasa-irsa-wise.s3.us-west-2.amazonaws.com/wise/neowiser/images/p1bm_frm/7r/16067r/025/16067r025-w2-int-1b.fits",
+   "sha256": "db7a3d2cafa68cc2442e12d7d96c000b3d6af94baa90a1692a6b5add389fb66a"
+  },
+  {
+   "epoch": 12,
+   "url": "https://nasa-irsa-wise.s3.us-west-2.amazonaws.com/wise/neowiser/images/p1bm_frm/1r/16071r/101/16071r101-w2-int-1b.fits",
+   "sha256": "6968c2eebe9c6d9ec86ecb6a95a09924131a7ad3a189930d52509968eb0bc23f"
+  },
+  {
+   "epoch": 12,
+   "url": "https://nasa-irsa-wise.s3.us-west-2.amazonaws.com/wise/neowiser/images/p1bm_frm/3r/16073r/076/16073r076-w2-int-1b.fits",
+   "sha256": "95db68daef8a175d056904174a38696ea3fd1064f9959f2df07f9922b72336a2"
+  },
+  {
+   "epoch": 12,
+   "url": "https://nasa-irsa-wise.s3.us-west-2.amazonaws.com/wise/neowiser/images/p1bm_frm/7r/16077r/065/16077r065-w2-int-1b.fits",
+   "sha256": "fc6bb382ee7c88d335b27677227728897664d94a6e208157390486d7ba0104f4"
+  },
+  {
+   "epoch": 12,
+   "url": "https://nasa-irsa-wise.s3.us-west-2.amazonaws.com/wise/neowiser/images/p1bm_frm/1r/16081r/076/16081r076-w2-int-1b.fits",
+   "sha256": "2de16dcdae920bb2d5ac9eeda00286e8089ada13c3da83a672808825d9cf1ea4"
+  },
+  {
+   "epoch": 12,
+   "url": "https://nasa-irsa-wise.s3.us-west-2.amazonaws.com/wise/neowiser/images/p1bm_frm/1r/16081r/077/16081r077-w2-int-1b.fits",
+   "sha256": "b3c82043d21652e9abfa71b6146579dae421d34680e58c91f2689e1aa3463e2b"
+  },
+  {
+   "epoch": 12,
+   "url": "https://nasa-irsa-wise.s3.us-west-2.amazonaws.com/wise/neowiser/images/p1bm_frm/9r/16089r/077/16089r077-w2-int-1b.fits",
+   "sha256": "dc897ab2984ad3879e5f344e661a3fc23d0a58c70ff1f51bd72ccce1d7e51616"
+  },
+  {
+   "epoch": 20,
+   "url": "https://nasa-irsa-wise.s3.us-west-2.amazonaws.com/wise/neowiser/images/p1bm_frm/1r/60871r/018/60871r018-w2-int-1b.fits",
+   "sha256": "65f615f054da1091fece8301c8b8219f72748a4242d839a086837fc7eecd515b"
+  },
+  {
+   "epoch": 20,
+   "url": "https://nasa-irsa-wise.s3.us-west-2.amazonaws.com/wise/neowiser/images/p1bm_frm/9r/60879r/099/60879r099-w2-int-1b.fits",
+   "sha256": "6be9750d4c3250a9dc9d422bc6b6afb273449185bba6aefa16878791b056abba"
+  },
+  {
+   "epoch": 20,
+   "url": "https://nasa-irsa-wise.s3.us-west-2.amazonaws.com/wise/neowiser/images/p1bm_frm/5r/60885r/074/60885r074-w2-int-1b.fits",
+   "sha256": "6c758d67efd298aad83786f1f7016f8aba0c58aaf5056817688d0a16dd860ccf"
+  },
+  {
+   "epoch": 20,
+   "url": "https://nasa-irsa-wise.s3.us-west-2.amazonaws.com/wise/neowiser/images/p1bm_frm/9r/60889r/075/60889r075-w2-int-1b.fits",
+   "sha256": "53b432aba6dff0280369509d4e1a9cf56142b1901379ab35520b20a80f99f19a"
+  },
+  {
+   "epoch": 20,
+   "url": "https://nasa-irsa-wise.s3.us-west-2.amazonaws.com/wise/neowiser/images/p1bm_frm/3r/60893r/034/60893r034-w2-int-1b.fits",
+   "sha256": "68c7f6368ce3fbdcdf8d09fcf42e1ce31e824a321c124a18aed26ed2fb4ffed5"
+  },
+  {
+   "epoch": 20,
+   "url": "https://nasa-irsa-wise.s3.us-west-2.amazonaws.com/wise/neowiser/images/p1bm_frm/1r/60901r/074/60901r074-w2-int-1b.fits",
+   "sha256": "d6d9cfb2e1e54aabc25bea80129a41f94fbc7a13ae52a8915a2a142f4619e0b6"
+  },
+  {
+   "epoch": 20,
+   "url": "https://nasa-irsa-wise.s3.us-west-2.amazonaws.com/wise/neowiser/images/p1bm_frm/3r/60983r/098/60983r098-w2-int-1b.fits",
+   "sha256": "66cb2b2080ef8eb0ec30a3c2dc974e536e60522b3741580544eb407fe4d6ebba"
+  },
+  {
+   "epoch": 20,
+   "url": "https://nasa-irsa-wise.s3.us-west-2.amazonaws.com/wise/neowiser/images/p1bm_frm/5r/60985r/036/60985r036-w2-int-1b.fits",
+   "sha256": "aaa63a1ad9b6ba8d83937a7b7d6a099e1a3073328463686560dea2a43972becd"
+  },
+  {
+   "epoch": 20,
+   "url": "https://nasa-irsa-wise.s3.us-west-2.amazonaws.com/wise/neowiser/images/p1bm_frm/7r/60997r/041/60997r041-w2-int-1b.fits",
+   "sha256": "d882af6c403de57260168e8ea10378ac37090560ca86cf71fdff8c4af3f0b14e"
+  }
+ ],
+ "wise0855_epochs_mjd": [
+  56783.64733884444,
+  57863.64095148889,
+  58955.392349689995,
+  60416.06213478555
+ ],
+ "injection_light_curve": {
+  "id": "TESS-S0089-SPOC",
+  "url": "https://mast.stsci.edu/api/v0.1/Download/file/?uri=mast:TESS/product/tess2025042113628-s0089-0000000001504460-0286-s_lc.fits",
+  "sha256": "c390f86c290d81515628abf4c5d7f421b456750809354f62f584236a5e9db0dc",
+  "file": "tess2025042113628-s0089-0000000001504460-0286-s_lc.fits",
+  "flux_field": "PDCSAP_FLUX",
+  "sector": "89"
+ }
+}

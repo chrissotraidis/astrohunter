@@ -211,10 +211,10 @@ struct HomeView: View {
                 }
                 .help("Shows what the agent will do, with Start.")
                 StartChoice(icon: "checkmark.seal", title: "Test it blind",
-                            text: "It searches a known object without being told which, then gets a score.", tint: Theme.amber) {
+                            text: "Twelve cases whose answers are known: you review them blind, then see the score.", tint: Theme.amber) {
                     app.testPicking = true
                 }
-                .help("Choose a known object; the agent's finds are scored against what is published.")
+                .help("Runs the scorecard: known planets, eclipsing binaries, injected dips, artefacts, missing coverage and a known mover.")
             }
             HStack(spacing: 16) {
                 // A project someone shared, or one from before: a folder, opened like any folder.

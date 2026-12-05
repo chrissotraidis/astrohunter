@@ -439,6 +439,37 @@ def suggest_two_dip_targets(count: int = 3, skip: str = "") -> dict:
 
 
 @tool
+def run_scorecard() -> dict:
+    """For the app: run AstroHunter's screen on the scorecard's twelve cases with known answers (known planets,
+    eclipsing binaries, dips injected at 500, 1,500 and 5,000 ppm, a quiet window, an artefact, missing coverage, a
+    known mover and a field with none), score each against its answer, and keep the run. Takes a few minutes."""
+    from . import scorecard
+    return scorecard.run()
+
+
+@tool
+def scorecard_runs() -> dict:
+    """Every scorecard run on this Mac, newest first, with the baseline kept."""
+    from . import scorecard
+    return scorecard.runs()
+
+
+@tool
+def review_scorecard_case(run: str, case_id: str, decision: str, seconds: float, by: str) -> dict:
+    """For the app: a person's review of a scorecard case the screen put to them (decision "closer_look" or "not"),
+    with the seconds it took. Returns the run's counts."""
+    from . import scorecard
+    return scorecard.review(run, case_id, decision, seconds, by)
+
+
+@tool
+def record_scorecard_baseline(run: str) -> dict:
+    """For the app: keep a scorecard run as the baseline later runs are compared with."""
+    from . import scorecard
+    return scorecard.record_baseline(run)
+
+
+@tool
 def target_coverage(query: str) -> dict:
     """Find a star or position and say which surveys cover it, without making a project: the TESS sectors whose images
     include it, and how many NEOWISE W2 exposures and seasons do. Each survey answers found, off_coverage, empty or failed."""
