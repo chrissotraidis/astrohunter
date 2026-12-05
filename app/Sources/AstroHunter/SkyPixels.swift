@@ -84,63 +84,20 @@ struct SkyPixels: View {
 
     // MARK: the picture
 
-    private var values: [[Double?]] { (grid["grid"] as? [[Any]] ?? []).map { $0.map { $0 as? Double } } }
-    private func point(_ key: String) -> CGPoint? {
-        guard let xy = grid[key] as? [Double], xy.count == 2 else { return nil }
-        return CGPoint(x: xy[0], y: xy[1])
-    }
-    private var neighbours: [JSON] { (grid["neighbours"] as? [JSON] ?? []).filter { ($0["arcsec"] as? Double ?? 0) > 2 } }
+    private var values: [[Double?]] { PixelPicture.values(grid) }
+    private var neighbours: [JSON] { PixelPicture.neighbours(grid) }
 
     private var picture: some View {
-        let rows = values
-        let size = max(rows.count, rows.first?.count ?? 0)
-        let largest = rows.flatMap { $0 }.compactMap { $0 }.map(abs).max() ?? 1
-        let target = point("target_xy"), dimmest = point("dimmest_xy")
-        return Canvas { context, canvas in
-            let cell = canvas.width / CGFloat(max(size, 1))
-            // TESS rows count up from the bottom of the image, so row 0 is drawn at the bottom, as the sky is.
-            func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: (x + 0.5) * cell, y: canvas.height - (y + 0.5) * cell) }
-            for (y, row) in rows.enumerated() {
-                for (x, value) in row.enumerated() {
-                    let rect = CGRect(x: CGFloat(x) * cell, y: canvas.height - CGFloat(y + 1) * cell, width: cell - 1, height: cell - 1)
-                    let share = (value ?? 0) / largest
-                    let colour = share >= 0 ? Theme.amber.opacity(0.08 + 0.92 * share) : Theme.accent.opacity(0.08 + 0.6 * -share)
-                    context.fill(Path(rect), with: .color(value == nil ? Theme.line : colour))
-                }
+        let size = max(values.count, values.first?.count ?? 0)
+        return PixelPicture(grid: grid, hovered: hovered)
+            .onContinuousHover { phase in
+                guard case .active(let location) = phase, size > 0 else { hovered = nil; return }
+                let cell = 330 / CGFloat(size)
+                hovered = (Int(location.x / cell), size - 1 - Int(location.y / cell))
             }
-            for n in neighbours {
-                guard let xy = n["xy"] as? [Double], xy.count == 2 else { continue }
-                let g = n["g"] as? Double ?? 18
-                let r = max(2, 7 - (g - 10) * 0.6)
-                let c = at(xy[0], xy[1])
-                context.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)), with: .color(Theme.text.opacity(0.85)))
-            }
-            if let dimmest {
-                let c = at(dimmest.x, dimmest.y)
-                context.stroke(Path(ellipseIn: CGRect(x: c.x - cell * 0.62, y: c.y - cell * 0.62, width: cell * 1.24, height: cell * 1.24)),
-                               with: .color(Theme.primary), lineWidth: 2.5)
-            }
-            if let target {
-                let c = at(target.x, target.y)
-                var cross = Path()
-                cross.move(to: CGPoint(x: c.x - cell * 0.45, y: c.y)); cross.addLine(to: CGPoint(x: c.x + cell * 0.45, y: c.y))
-                cross.move(to: CGPoint(x: c.x, y: c.y - cell * 0.45)); cross.addLine(to: CGPoint(x: c.x, y: c.y + cell * 0.45))
-                context.stroke(cross, with: .color(.black.opacity(0.7)), lineWidth: 5)
-                context.stroke(cross, with: .color(Theme.text), lineWidth: 2)
-            }
-            if let hovered {
-                context.stroke(Path(CGRect(x: CGFloat(hovered.x) * cell, y: canvas.height - CGFloat(hovered.y + 1) * cell, width: cell - 1, height: cell - 1)),
-                               with: .color(Theme.text), lineWidth: 1.5)
-            }
-        }
-        .onContinuousHover { phase in
-            guard case .active(let location) = phase, size > 0 else { hovered = nil; return }
-            let cell = 330 / CGFloat(size)
-            hovered = (Int(location.x / cell), size - 1 - Int(location.y / cell))
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Pixels of sector \(grid["sector"] ?? "") around the window")
-        .accessibilityValue(summary)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Pixels of sector \(grid["sector"] ?? "") around the window")
+            .accessibilityValue(summary)
     }
 
     private var summary: String {
@@ -179,5 +136,64 @@ struct SkyPixels: View {
     private func legend(_ symbol: String, _ words: String, _ colour: Color) -> some View {
         Label { Text(words).foregroundStyle(Theme.dim) } icon: { Image(systemName: symbol).foregroundStyle(colour) }
             .font(.system(size: 12.5 * Theme.scale))
+    }
+}
+
+/// The light each pixel lost, drawn from pixel_grid's answer: the grid coloured by light lost, the Gaia stars as dots,
+/// the pixel that lost most ringed and the target crossed. Used on the Sky page and on the share card.
+struct PixelPicture: View {
+    let grid: JSON
+    var hovered: (x: Int, y: Int)?
+
+    static func values(_ grid: JSON) -> [[Double?]] { (grid["grid"] as? [[Any]] ?? []).map { $0.map { $0 as? Double } } }
+    static func neighbours(_ grid: JSON) -> [JSON] { (grid["neighbours"] as? [JSON] ?? []).filter { ($0["arcsec"] as? Double ?? 0) > 2 } }
+    private func point(_ key: String) -> CGPoint? {
+        guard let xy = grid[key] as? [Double], xy.count == 2 else { return nil }
+        return CGPoint(x: xy[0], y: xy[1])
+    }
+
+    var body: some View {
+        let rows = Self.values(grid)
+        let neighbours = Self.neighbours(grid)
+        let size = max(rows.count, rows.first?.count ?? 0)
+        let largest = rows.flatMap { $0 }.compactMap { $0 }.map(abs).max() ?? 1
+        let target = point("target_xy"), dimmest = point("dimmest_xy")
+        return Canvas { context, canvas in
+                let cell = canvas.width / CGFloat(max(size, 1))
+                // TESS rows count up from the bottom of the image, so row 0 is drawn at the bottom, as the sky is.
+                func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: (x + 0.5) * cell, y: canvas.height - (y + 0.5) * cell) }
+                for (y, row) in rows.enumerated() {
+                    for (x, value) in row.enumerated() {
+                        let rect = CGRect(x: CGFloat(x) * cell, y: canvas.height - CGFloat(y + 1) * cell, width: cell - 1, height: cell - 1)
+                        let share = (value ?? 0) / largest
+                        let colour = share >= 0 ? Theme.amber.opacity(0.08 + 0.92 * share) : Theme.accent.opacity(0.08 + 0.6 * -share)
+                        context.fill(Path(rect), with: .color(value == nil ? Theme.line : colour))
+                    }
+                }
+                for n in neighbours {
+                    guard let xy = n["xy"] as? [Double], xy.count == 2 else { continue }
+                    let g = n["g"] as? Double ?? 18
+                    let r = max(2, 7 - (g - 10) * 0.6)
+                    let c = at(xy[0], xy[1])
+                    context.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)), with: .color(Theme.text.opacity(0.85)))
+                }
+                if let dimmest {
+                    let c = at(dimmest.x, dimmest.y)
+                    context.stroke(Path(ellipseIn: CGRect(x: c.x - cell * 0.62, y: c.y - cell * 0.62, width: cell * 1.24, height: cell * 1.24)),
+                                   with: .color(Theme.primary), lineWidth: 2.5)
+                }
+                if let target {
+                    let c = at(target.x, target.y)
+                    var cross = Path()
+                    cross.move(to: CGPoint(x: c.x - cell * 0.45, y: c.y)); cross.addLine(to: CGPoint(x: c.x + cell * 0.45, y: c.y))
+                    cross.move(to: CGPoint(x: c.x, y: c.y - cell * 0.45)); cross.addLine(to: CGPoint(x: c.x, y: c.y + cell * 0.45))
+                    context.stroke(cross, with: .color(.black.opacity(0.7)), lineWidth: 5)
+                    context.stroke(cross, with: .color(Theme.text), lineWidth: 2)
+                }
+                if let hovered {
+                    context.stroke(Path(CGRect(x: CGFloat(hovered.x) * cell, y: canvas.height - CGFloat(hovered.y + 1) * cell, width: cell - 1, height: cell - 1)),
+                                   with: .color(Theme.text), lineWidth: 1.5)
+                }
+            }
     }
 }

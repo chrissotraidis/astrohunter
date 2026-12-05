@@ -227,6 +227,8 @@ struct HomeView: View {
                 Button("Open a project folder…") { app.chooseProjectFolder() }
                     .help("A project is a folder of Markdown records, so it opens like any folder, yours or one someone shared.")
                 if !app.offersTutorial { Button("How a search works") { app.showHow() } }
+                Button("Practice spotting dips") { app.practicing = true }
+                    .help("Five real TESS windows, some with a dip added. Answer, then see what was there.")
             }
             .buttonStyle(.plain).font(.system(size: 12.5 * Theme.scale, weight: .medium)).foregroundStyle(Theme.tan)
         }

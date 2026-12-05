@@ -2298,6 +2298,29 @@ def gaia_neighbours(ra: float, dec: float, radius_arcsec: float = 42) -> dict:
     return {"status": "found" if stars else "empty", "detail": f"{len(stars)} Gaia DR3 star(s) within {radius_arcsec:g}″", "stars": stars}
 
 
+@tool
+def new_practice(count: int = 5) -> dict:
+    """For the app: a new set of practice windows from a real TESS light curve, some with a dip added. Only the points
+    to draw are returned; what was added stays hidden until answer_practice."""
+    from . import practice
+    return practice.new_set(count)
+
+
+@tool
+def answer_practice(set_id: str, case_id: str, saw_dip: bool, by: str) -> dict:
+    """For the app: score a person's answer on one practice window, say what was added and what the code measured
+    there, and keep it in their practice history."""
+    from . import practice
+    return practice.answer(set_id, case_id, saw_dip, by)
+
+
+@tool
+def practice_history() -> dict:
+    """For the app: a person's practice answers over time, set by set and by depth."""
+    from . import practice
+    return practice.scorecard_over_time()
+
+
 def main() -> None:
     mcp.run()
 

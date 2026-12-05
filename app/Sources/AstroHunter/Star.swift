@@ -45,6 +45,7 @@ struct StarView: View {
     @State private var decision = ""
     @State private var reason = ""
     @State private var busy = false
+    @State private var sharing = false
     @State private var problem = ""
     private let tick = Timer.publish(every: 3, on: .main, in: .common).autoconnect()
 
@@ -196,6 +197,12 @@ struct StarView: View {
                     }
                     if let center = chosen ?? firstDrawn(sky.drawn[pid] ?? []) ?? (reveal["windows"] as? [JSON])?.first?["center"] as? Double {
                         WindowChart(drawn: sky.drawn[pid] ?? [], center: center, duration: (p["basis"] as? JSON)?["duration_hours"] as? Double ?? 0)
+                    }
+                    HStack(spacing: 10) {
+                        Button { Task { await shareCard(p, sky) } } label: { Label(sharing ? "Drawing the card…" : "Share card", systemImage: "square.and.arrow.up") }
+                            .buttonStyle(SecondaryButton()).disabled(sharing)
+                        Text("The clearest window, its pixels and the reasons for and against, as one picture saved in the project's reports folder.")
+                            .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint).fixedSize(horizontal: false, vertical: true)
                     }
                     Text("Two reductions of one sector are one observation of the sky. Only the sign is read: no false-alarm probability is estimated.")
                         .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint).fixedSize(horizontal: false, vertical: true)
@@ -454,6 +461,41 @@ struct StarView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Draws the share card for a revealed prediction and opens it: the window that dimmed most clearly, the pixels
+    /// behind it when the case has them, and the reasons. Saved as reports/share-card-<prediction>.png.
+    private func shareCard(_ p: JSON, _ sky: SkyCase) async {
+        guard let root = store.current?.path, let pid = p["id"] as? String else { return }
+        sharing = true
+        defer { sharing = false }
+        let order = ["both_dim", "dims", "disagree", "within_noise", "no_dip", "too_little_data"]
+        let windows = ((sky.reveals[pid]?["windows"] as? [JSON]) ?? []).sorted {
+            (order.firstIndex(of: $0["state"] as? String ?? "") ?? 9) < (order.firstIndex(of: $1["state"] as? String ?? "") ?? 9)
+        }
+        guard let best = windows.first, let center = best["center"] as? Double else { return }
+        let sector = best["sector"] as? String ?? ""
+        var pixels: JSON = [:]
+        let pixelFile = "TESS-S" + String(format: "%04d", Int(sector) ?? 0) + "-SPOC-PIXELS"
+        if let text = try? await app.engine.callTool("pixel_grid", ["project": root, "observation_id": pixelFile, "center_btjd": center,
+                                                                    "duration_hours": (p["basis"] as? JSON)?["duration_hours"] as? Double ?? 0]) {
+            pixels = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? JSON ?? [:]
+        }
+        let card = ShareCard(target: sky.target, prediction: p, window: (center, sector, best["words"] as? String ?? ""),
+                             drawn: sky.drawn[pid] ?? [], pixels: pixels, reasons: sky.reasons)
+        let renderer = ImageRenderer(content: card)
+        renderer.scale = 2
+        guard let image = renderer.nsImage, let tiff = image.tiffRepresentation,
+              let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else { problem = "The share card could not be drawn."; return }
+        let folder = URL(fileURLWithPath: root).appendingPathComponent("reports")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appendingPathComponent("share-card-" + pid + ".png")
+        do {
+            try png.write(to: file)
+            NSWorkspace.shared.open(file)
+        } catch {
+            problem = error.localizedDescription
+        }
     }
 
     private func checkNow() async {
