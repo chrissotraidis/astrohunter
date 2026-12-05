@@ -268,6 +268,82 @@ def decisions(p: Project) -> list[dict]:
     return _read(_path(p, "decisions.json"), [])
 
 
+def checks(p: Project) -> list[dict]:
+    return _read(_path(p, "checks.json"), [])
+
+
+def add_checks(p: Project, results: list[dict]) -> list[dict]:
+    """Keep check results with the case. A later run of the same check on the same thing replaces the earlier one."""
+    with p.locked("case-checks"):
+        kept = {(c["check"], c.get("about", "")): c for c in checks(p)}
+        for r in results:
+            kept[(r["check"], r.get("about", ""))] = r
+        listed = sorted(kept.values(), key=lambda c: (c.get("about", ""), c["check"]))
+        _write(_path(p, "checks.json"), listed)
+    return listed
+
+
+def opinions(p: Project) -> list[dict]:
+    return _read(_path(p, "opinions.json"), [])
+
+
+CATALOGUES = ("simbad", "vsx", "tess_eb", "toi")
+
+
+def reasons(p: Project) -> dict:
+    """The reasons for and against the target's find, from what the reveals and checks recorded, and the checks still
+    open. Shown beside Decide, as Dighouse shows a find's For and Against."""
+    pro, con, open_ = [], [], []
+    for reveal in reveals(p):
+        for w in reveal.get("windows", []):
+            where = f"sector {w['sector']}" if w.get("sector") else "the held-back season"
+            if w["state"] in ("both_dim", "dims", "lands"):
+                pro.append(f"{w['words']} in {where}")
+            elif w["state"] in ("disagree", "no_dip", "misses"):
+                con.append(f"{w['words']} in {where}")
+            else:
+                open_.append(f"{w['words']} in {where}")
+    for c in checks(p):
+        about = c.get("about", "")
+        label = f"{c['words']} ({c['source']}{', ' + about if about and about != 'target' else ''})"
+        if c["status"] == "could_not_check":
+            open_.append(label)
+        elif c["check"] in CATALOGUES + ("skybot", "quality") and c["status"] == "matched":
+            con.append(label)
+        elif c["check"] == "pixels":
+            (pro if c["status"] == "matched" else con).append(label)
+        elif c["check"] == "literature" and c["status"] == "matched":
+            con.append(label)
+    for o in opinions(p):
+        (pro if o.get("agrees") else con).append(f"Second opinion from {o.get('model', 'a second model')}: {o.get('summary', '')}")
+    return {"for": pro, "against": con, "open": open_}
+
+
+def blockers(p: Project, decision: str) -> list[str]:
+    """What still stands between the target's find and a decision. Only Worth a closer look has conditions."""
+    if decision != "closer_look":
+        return []
+    done = {c["check"] for c in checks(p) if c["status"] != "could_not_check"}
+    kinds = {s["kind"] for s in predictions(p)}
+    missing = []
+    if "transit_windows" in kinds and "pixels" not in done:
+        missing.append("the pixels have not shown which star dimmed")
+    if "motion_track" in kinds and "skybot" not in done:
+        missing.append("known asteroids have not been checked")
+    if not done & set(CATALOGUES):
+        missing.append("no catalogue has been searched")
+    if not opinions(p):
+        missing.append("no second model has given its opinion")
+    return missing
+
+
+def save_reasons(p: Project) -> dict:
+    """Keep the reasons and what stands before Worth a closer look beside the case, for the app to show."""
+    out = {**reasons(p), "before_closer_look": blockers(p, "closer_look")}
+    _write(_path(p, "reasons.json"), out)
+    return out
+
+
 def decide(p: Project, decision: str, reason: str, by: str) -> dict:
     """A person's decision on what the target's find is, with their name and reason. The latest one stands; earlier
     ones stay in the record."""
@@ -277,6 +353,9 @@ def decide(p: Project, decision: str, reason: str, by: str) -> dict:
         raise ValueError("A decision needs a reason.")
     if not by.strip():
         raise ValueError("A decision needs the name of the person making it.")
+    missing = blockers(p, decision)
+    if missing:
+        raise ValueError(f"Not yet {DECISIONS[decision]}: " + "; ".join(missing) + ".")
     entry = {"decision": decision, "words": DECISIONS[decision], "reason": reason.strip(), "by": by.strip(), "decided": _now()}
     with p.locked("case-decisions"):
         listed = decisions(p)

@@ -22,9 +22,9 @@ A goal that touches a row updates it in the same pull request. Before a goal is 
 | A search shown live on the map, with the strongest leads | Observations light up as they are looked at, finds arrive, and the strongest leads stay at the top | Adapted | Not built | |
 | Find and report back, and timed sessions | The same | Same | Not built | |
 | Calibration and blind tests with a scorecard | Known planets, double stars, injected dips, artefacts, missing coverage and known movers | Adapted | Not built | |
-| Slices | Pixels: the image behind a light curve, showing which star dimmed | Adapted | Not built | |
+| Slices | Pixels: the image behind a light curve, showing which star dimmed | Adapted | In part: the SPOC target pixels name the pixel that lost most light and its distance from the target, in the tools and in For and Against. No picture of the pixels on screen yet | 2026-12-04 |
 | Second opinions | The same, with the same evidence packet sent to each model | Same | Not built | |
-| Map checks and old maps | Artefact checks: quality flags, spacecraft events, scattered light, known asteroids at that place and time | Adapted | Not built | |
+| Map checks and old maps | Artefact checks: quality flags, spacecraft events, scattered light, known asteroids at that place and time | Adapted | Works: quality flags and momentum dumps per window, SkyBoT for movers, SIMBAD, VSX, the TESS eclipsing binary catalogue and TOIs, each matched, no match or open, in the running app | 2026-12-04 |
 | Slice heights, stretch and saved tables (STUDY_LOOP S1) | Light curve measurements with units and time system, and a table to save | Adapted | In the tools: each window's depth in ppt, BTJD centres, kept in the case record. Not yet on screen | 2026-12-04 |
 | Your own points from a CSV (STUDY_LOOP S2) | Your own times or positions from a CSV, on the light curve or the images | Adapted | Not built | |
 | Follow a height (STUDY_LOOP S3) | No counterpart | Dropped: a height above ground has no meaning in the sky | | |
@@ -34,7 +34,7 @@ A goal that touches a row updates it in the same pull request. Before a goal is 
 | Follow a typed height (DEMO_LOOP D4) | No counterpart | Dropped: as for Follow a height | | |
 | The window reopens where it was closed (DEMO_LOOP D1) | The same | Same | Not built | |
 | Full screen | The same | Same | Not built | |
-| The literature search and the Sources tab | The same, with ADS, arXiv and OpenAlex among the sources | Same | Not built | |
+| The literature search and the Sources tab | The same, with ADS, arXiv and OpenAlex among the sources | Same | In part: arXiv titles and abstracts in check_target. The Sources tab and reading a paper are still Dighouse's | 2026-12-04 |
 | Decide: close views, ranks, For and Against, keys, Agree in bulk, Done with Undo | The same, with the light curve, the pixels or the blink as the close views, and keys Artefact, Known object, Other star, Worth a closer look | Adapted | In part: the four keys with a reason on the Sky page, saved with a name and kept after a restart. No close views, For and Against, bulk or Undo yet (G7) | 2026-12-04 |
 | Compare two flights | Blink between seasons, with the held-back season hidden until the reveal | Adapted | Works: WISE 0855−0714 lands 0.45 pixel from the prediction in the running app. A person cannot mark their own guess yet | 2026-12-04 |
 | Turn it in 3D | No counterpart in the first app | Dropped: a 3D view adds nothing to a light curve or a point source | | |

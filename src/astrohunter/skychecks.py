@@ -1,0 +1,200 @@
+"""Checks on a target and its finds: what the catalogues already know, known asteroids at a place and time, the
+quality flags around a predicted window, and which star in the pixels dimmed.
+
+Every check answers with one of three statuses, kept with the date, the source and what was asked:
+
+- matched: the source knows something here, or the check found what it looks for
+- no_match: the source was read and holds nothing here, or the check found nothing wrong
+- could_not_check: the source did not answer, or the data to check is missing. The check stays open.
+
+CDS (SIMBAD and VizieR) is asked first at Strasbourg and then at its Harvard mirror.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import math
+
+import httpx
+import numpy as np
+from astropy.io import fits
+from astropy.wcs import WCS
+
+SIMBAD_TAP = ["https://simbad.cds.unistra.fr/simbad/sim-tap/sync", "https://simbad.cfa.harvard.edu/simbad/sim-tap/sync"]
+VIZIER_ASU = ["https://vizier.cds.unistra.fr/viz-bin/asu-tsv", "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv"]
+EXOPLANET_TAP = "https://exoplanetarchive.ipac.caltech.edu/TAP/sync"
+SKYBOT = "https://ssp.imcce.fr/webservices/skybot/api/conesearch.php"
+ARXIV = "https://export.arxiv.org/api/query"
+TESS_PIXEL_ARCSEC = 21.0
+MOMENTUM_DUMP = 32          # TESS QUALITY bit 6: reaction wheel desaturation
+
+
+def _client() -> httpx.Client:
+    return httpx.Client(timeout=30, follow_redirects=True, headers={"User-Agent": "AstroHunter"})
+
+
+def _result(check: str, status: str, words: str, source: str, **more) -> dict:
+    return {"check": check, "status": status, "words": words, "source": source,
+            "checked": dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat(), **more}
+
+
+def _first_answer(urls: list[str], params: dict) -> tuple[httpx.Response | None, str]:
+    """The first mirror that answers with 200, and which one it was."""
+    with _client() as client:
+        for url in urls:
+            try:
+                r = client.get(url, params=params)
+            except httpx.HTTPError:
+                continue
+            if r.status_code == 200:
+                return r, url
+    return None, ""
+
+
+def _tsv(text: str) -> list[dict]:
+    """Rows of a VizieR tab-separated answer: comments start with #, then a header, units and dashes, then data."""
+    lines = [l for l in text.splitlines() if l and not l.startswith("#")]
+    if len(lines) < 3:
+        return []
+    names = lines[0].split("\t")
+    return [dict(zip(names, (v.strip() for v in l.split("\t")))) for l in lines[3:] if l.strip()]
+
+
+def simbad(ra: float, dec: float, radius_arcsec: float = 10) -> dict:
+    """What SIMBAD records within a radius: the nearest objects with their types."""
+    q = (f"SELECT TOP 5 main_id, otype, DISTANCE(POINT('ICRS', ra, dec), POINT('ICRS', {ra}, {dec}))*3600 AS sep "
+         f"FROM basic WHERE CONTAINS(POINT('ICRS', ra, dec), CIRCLE('ICRS', {ra}, {dec}, {radius_arcsec / 3600}))=1 ORDER BY sep")
+    r, url = _first_answer(SIMBAD_TAP, {"REQUEST": "doQuery", "LANG": "ADQL", "FORMAT": "json", "QUERY": q})
+    if r is None:
+        return _result("simbad", "could_not_check", "SIMBAD did not answer", "SIMBAD")
+    rows = [dict(zip([m["name"] for m in r.json()["metadata"]], row)) for row in r.json().get("data", [])]
+    if not rows:
+        return _result("simbad", "no_match", f"Nothing in SIMBAD within {radius_arcsec:g}″", "SIMBAD", url=url)
+    near = rows[0]
+    return _result("simbad", "matched", f"{near['main_id']} ({near['otype']}) at {near['sep']:.1f}″", "SIMBAD", url=url,
+                   objects=[{"name": x["main_id"], "type": x["otype"], "arcsec": round(float(x["sep"]), 2)} for x in rows])
+
+
+def variable_stars(ra: float, dec: float, radius_arcsec: float = 10) -> dict:
+    """The AAVSO Variable Star Index (VSX, VizieR B/vsx/vsx) within a radius."""
+    r, url = _first_answer(VIZIER_ASU, {"-source": "B/vsx/vsx", "-c": f"{ra} {dec}", "-c.rs": radius_arcsec, "-out": "Name,Type,Period"})
+    if r is None:
+        return _result("vsx", "could_not_check", "The variable star index did not answer", "VSX via VizieR")
+    rows = _tsv(r.text)
+    if not rows:
+        return _result("vsx", "no_match", f"No known variable star within {radius_arcsec:g}″", "VSX via VizieR", url=url)
+    v = rows[0]
+    period = f", period {v['Period']} d" if v.get("Period") else ""
+    return _result("vsx", "matched", f"{v['Name']}, type {v['Type']}{period}", "VSX via VizieR", url=url, rows=rows)
+
+
+def tess_eclipsing_binaries(tic: str) -> dict:
+    """The TESS eclipsing binary catalogue (Prša et al. 2022, VizieR J/ApJS/258/16)."""
+    r, url = _first_answer(VIZIER_ASU, {"-source": "J/ApJS/258/16/tess-ebs", "TIC": tic, "-out": "TIC,Per,Morph"})
+    if r is None:
+        return _result("tess_eb", "could_not_check", "The TESS eclipsing binary catalogue did not answer", "Prša et al. 2022 via VizieR")
+    rows = [row for row in _tsv(r.text) if row.get("TIC", "").lstrip("0") == str(tic).lstrip("0")]
+    if not rows:
+        return _result("tess_eb", "no_match", f"TIC {tic} is not in the TESS eclipsing binary catalogue", "Prša et al. 2022 via VizieR", url=url)
+    return _result("tess_eb", "matched", f"A known eclipsing binary, period {rows[0].get('Per', '?')} days", "Prša et al. 2022 via VizieR",
+                   url=url, rows=rows)
+
+
+def tess_objects_of_interest(tic: str) -> dict:
+    """TESS Objects of Interest for a TIC star, with what became of them, from the NASA Exoplanet Archive."""
+    try:
+        with _client() as client:
+            r = client.get(EXOPLANET_TAP, params={"query": f"select toi,tfopwg_disp,pl_orbper from toi where tid={int(tic)}", "format": "json"})
+            r.raise_for_status()
+            rows = r.json()
+    except (httpx.HTTPError, ValueError):
+        return _result("toi", "could_not_check", "The NASA Exoplanet Archive did not answer", "NASA Exoplanet Archive")
+    if not rows:
+        return _result("toi", "no_match", f"TIC {tic} has no TESS Object of Interest", "NASA Exoplanet Archive")
+    words = "; ".join(f"TOI-{x['toi']} ({x.get('tfopwg_disp') or 'no disposition'}, {x.get('pl_orbper') or '?'} d)" for x in rows)
+    return _result("toi", "matched", words, "NASA Exoplanet Archive", rows=rows)
+
+
+def known_asteroids(ra: float, dec: float, mjd: float, radius_deg: float = 0.01) -> dict:
+    """Known solar system objects at a place and time, from IMCCE's SkyBoT."""
+    try:
+        with _client() as client:
+            r = client.get(SKYBOT, params={"-ep": mjd + 2400000.5, "-ra": ra, "-dec": dec, "-rd": radius_deg, "-mime": "json",
+                                           "-output": "basic", "-loc": "500"})
+    except httpx.HTTPError:
+        return _result("skybot", "could_not_check", "SkyBoT did not answer", "IMCCE SkyBoT")
+    if r.status_code == 204 or not r.text.strip():
+        return _result("skybot", "no_match", f"No known asteroid or comet within {radius_deg * 3600:.0f}″ then", "IMCCE SkyBoT")
+    if r.status_code != 200:
+        return _result("skybot", "could_not_check", f"SkyBoT answered {r.status_code}", "IMCCE SkyBoT")
+    try:
+        rows = r.json()
+    except ValueError:
+        return _result("skybot", "could_not_check", "SkyBoT's answer could not be read", "IMCCE SkyBoT")
+    names = [str(x.get("Name") or x.get("name") or "?") for x in (rows if isinstance(rows, list) else rows.get("data", []))]
+    if not names:
+        return _result("skybot", "no_match", f"No known asteroid or comet within {radius_deg * 3600:.0f}″ then", "IMCCE SkyBoT")
+    return _result("skybot", "matched", f"Known solar system object(s) there: {', '.join(names[:5])}", "IMCCE SkyBoT", names=names)
+
+
+def quality(path, center: float, duration_hours: float) -> dict:
+    """Flagged cadences around a predicted window in a TESS light curve, and any momentum dump inside it."""
+    with fits.open(path) as h:
+        time = np.asarray(h[1].data["TIME"], dtype=float)
+        flags = np.asarray(h[1].data["QUALITY"])
+    near = np.abs(time - center) <= 1.5 * duration_hours / 24
+    inside = np.abs(time - center) <= 0.5 * duration_hours / 24
+    if not near.any():
+        return _result("quality", "could_not_check", "No cadences near the window", "the light curve's QUALITY flags")
+    flagged = int(np.count_nonzero(flags[near] != 0))
+    dumps = int(np.count_nonzero(flags[inside] & MOMENTUM_DUMP))
+    share = flagged / int(np.count_nonzero(near))
+    if dumps or share > 0.2:
+        return _result("quality", "matched", f"{dumps} momentum dump(s) in the window; {share:.0%} of nearby cadences flagged",
+                       "the light curve's QUALITY flags", flagged=flagged, momentum_dumps=dumps)
+    return _result("quality", "no_match", f"No momentum dump in the window; {share:.0%} of nearby cadences flagged",
+                   "the light curve's QUALITY flags", flagged=flagged, momentum_dumps=dumps)
+
+
+def pixels(path, center: float, duration_hours: float) -> dict:
+    """Which pixel lost the most light during a window, from a SPOC target pixel file, against where the target is.
+
+    matched means the dimming is centred on the target's pixel, within one pixel (21″); no_match means it is centred
+    somewhere else, so a neighbouring star may be the one that dimmed."""
+    with fits.open(path) as h:
+        data = h[1].data
+        flux = np.asarray(data["FLUX"], dtype=float)
+        time = np.asarray(data["TIME"], dtype=float)
+        good = np.isfinite(time) & (np.asarray(data["QUALITY"]) == 0)
+        ra, dec = h[0].header["RA_OBJ"], h[0].header["DEC_OBJ"]
+        tx, ty = WCS(h[2].header).all_world2pix([[ra, dec]], 0)[0]
+    half = duration_hours / 48
+    inside = good & (np.abs(time - center) < 0.8 * half)
+    outside = good & (np.abs(time - center) > 1.5 * half) & (np.abs(time - center) < 3.5 * half)
+    if inside.sum() < 5 or outside.sum() < 10:
+        return _result("pixels", "could_not_check", "Too few good cadences in and around the window", "SPOC target pixels")
+    loss = np.nanmedian(flux[outside], axis=0) - np.nanmedian(flux[inside], axis=0)
+    y, x = np.unravel_index(np.nanargmax(loss), loss.shape)
+    off = math.hypot(x - tx, y - ty)
+    words = f"Most light lost {off:.1f} pixel ({off * TESS_PIXEL_ARCSEC:.0f}″) from the target"
+    return _result("pixels", "matched" if off <= 1 else "no_match", words, "SPOC target pixels",
+                   offset_pixels=round(off, 2), target_xy=[round(float(tx), 2), round(float(ty), 2)], dimmest_xy=[int(x), int(y)])
+
+
+def literature(names: list[str]) -> dict:
+    """Papers on arXiv whose title or abstract names the target. Tables inside papers are not searched, so no match
+    here does not mean no paper lists the star."""
+    query = " OR ".join(f'abs:"{n}" OR ti:"{n}"' for n in names if n)
+    try:
+        with _client() as client:
+            r = client.get(ARXIV, params={"search_query": query, "max_results": 5})
+            r.raise_for_status()
+    except httpx.HTTPError:
+        return _result("literature", "could_not_check", "arXiv did not answer", "arXiv")
+    import xml.etree.ElementTree as ET
+    ns = {"a": "http://www.w3.org/2005/Atom"}
+    entries = [{"title": " ".join((e.findtext("a:title", "", ns)).split()), "link": e.findtext("a:id", "", ns)}
+               for e in ET.fromstring(r.text).findall("a:entry", ns)]
+    if not entries:
+        return _result("literature", "no_match", "No arXiv title or abstract names it (tables inside papers are not searched)", "arXiv")
+    return _result("literature", "matched", f"{len(entries)} paper(s) on arXiv name it, first: {entries[0]['title']}", "arXiv", papers=entries)

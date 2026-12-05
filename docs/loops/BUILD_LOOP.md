@@ -245,3 +245,19 @@ Found on the way: the first attempt to make the project ran twice, because a com
 Parity with Dighouse: Compare two flights slid the older flight over the newer with a divider. The blink steps between seasons instead, which is how moving objects are looked for in astronomy, and hides the held-back season until the reveal. The person cannot yet mark their own guess on the picture; the code's prediction is the only one.
 
 Not checked: the blink at 1280 × 800 and the larger text sizes, and Play with Reduce Motion on.
+
+### 2026-12-04 · G7, checks
+
+`src/astrohunter/skychecks.py` checks a target and its revealed finds, each answer matched, no match or could not check, with the date and source: SIMBAD, the variable star index (VSX) and the TESS eclipsing binary catalogue (Prša et al. 2022), asked at CDS and then at its Harvard mirror; TESS Objects of Interest at the NASA Exoplanet Archive; arXiv titles and abstracts; the QUALITY flags and momentum dumps around each predicted window; the SPOC target pixels, for which pixel lost the most light against where the target is; and IMCCE's SkyBoT for known asteroids where a track was found. Two tools: `check_target` and `reasons_for_target`. The case now sorts what the reveals and checks found into For, Against and Still open, and Worth a closer look waits for the pixels (or known asteroids, for a mover), a catalogue search and a second opinion. The Sky page shows the three lists, Run the checks, and why Save decision is greyed out. 79 tools.
+
+| Check | Result | What was seen |
+|---|---|---|
+| A failed archive call leaves its check open | Passed | CDS's own servers were down during this goal ("Page unavailable — CDS"), and SIMBAD and VizieR answered from the Harvard mirror. With every mirror refusing, each check says could not check (`tests/test_skychecks.py`). In the running app, arXiv did not answer once, and Still open listed it |
+| The research's known eclipsing binary is flagged | Passed | TIC 38586438, live: SIMBAD "UCAC3 56-8629 (EB*)", VSX "type EA", and the TESS eclipsing binary catalogue "period 1.1112853 days". All three count Against |
+| Worth a closer look needs pixels, a second opinion and a catalogue search | Passed | Offline: refused with each missing item named, until each is on the record. In the running app on TIC 1504460, after Run the checks: For lists sector 89 dimming in both reductions and the light lost 0.4 and 0.6 pixel from the target in sectors 88 and 89; Against lists sector 88's disagreement; choosing Worth a closer look greys out Save decision with "Not yet: no second model has given its opinion". [The page](build/g7-checks-and-rule.png) |
+| Live on both projects | Passed | TIC 1504460: nothing in SIMBAD, VSX, the eclipsing binary catalogue or the TOI list; no momentum dump in any window; sector 99's QLP window has no cadences and stays open. WISE 0855−0714: SIMBAD knows it as a brown dwarf; SkyBoT has no known asteroid where the track was found in 2024 |
+| Tests | Passed | `uv run pytest -q`: 104 passed. `swift test`: 32 passed |
+
+The pixel check names the pixel that lost the most light and nothing more: it estimates no significance, and in a sector where the dip is in the noise it still names a pixel. The Worth a closer look decision on TIC 1504460 from G5 was made before this rule existed, and stays in the record as it was made.
+
+Not checked: ExoFOP and the Transient Name Server (ExoFOP answered with an empty page, and TNS needs an account), pixels for QLP-only sectors (they need full-frame cut-outs), and the literature beyond arXiv titles and abstracts.

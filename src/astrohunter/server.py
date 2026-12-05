@@ -18,7 +18,7 @@ from pathlib import Path
 from mcp.server.mcpserver import Image, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
-from . import answers, archives, case, checks, discover, images, ledger, lightcurves, national, record, report, section, sources, system, tiles
+from . import answers, archives, case, checks, discover, images, ledger, lightcurves, national, record, report, section, skychecks, sources, system, tiles
 from . import terrain as T
 from .project import Project, commit
 
@@ -212,6 +212,7 @@ def reveal_prediction(project: str, prediction_id: str, by: str) -> dict:
         rows = _reveal_motion(p, saved)
         case.record_results(p, prediction_id, rows, method="images.check_held_back (the research replay's track finder)")
         states = case.save_window_states(p, prediction_id)
+        case.save_reasons(p)
         commit(p.root, f"Picture of the held-back season for {prediction_id}")
         return {"prediction": prediction_id, "revealed": done["revealed"], "results": rows, "windows": states}
     duration = saved["basis"]["duration_hours"]
@@ -233,6 +234,7 @@ def reveal_prediction(project: str, prediction_id: str, by: str) -> dict:
             case._write(p.path("case", "windows", prediction_id, f"{oid}.json"), drawn)
     states = case.save_window_states(p, prediction_id)
     commit(p.root, f"Light curves around the windows of {prediction_id}")
+    case.save_reasons(p)
     return {"prediction": prediction_id, "revealed": done["revealed"], "results": rows, "windows": states}
 
 
@@ -308,8 +310,86 @@ def _reveal_motion(p: Project, saved: dict) -> list[dict]:
 @tool
 def decide_target(project: str, decision: str, reason: str, by: str) -> dict:
     """Record a person's decision on the target's find: artefact, known_object, other_star or closer_look (Worth a
-    closer look), with their reason. Only a person decides; the agent may suggest, never call this on its own."""
+    closer look), with their reason. Only a person decides; the agent may suggest, never call this on its own.
+
+    Worth a closer look needs the pixels (for a dip) or known asteroids (for a mover) checked, a catalogue searched and
+    a second opinion on the record; call reasons_for_target to see what is missing."""
     return case.decide(Project(project).check(), decision, reason, by)
+
+
+@tool
+def check_target(project: str) -> dict:
+    """Check the target and each revealed find: SIMBAD, the variable star index, the TESS eclipsing binary catalogue,
+    TESS Objects of Interest and arXiv for what is already known; the quality flags and the pixels (which star dimmed)
+    for each revealed dip; known asteroids for each revealed mover. Each check is matched, no_match or could_not_check,
+    and a check that could not be done stays open. Say which."""
+    p = Project(project).check()
+    t = case.target(p)
+    if not t:
+        raise ValueError("The project has no target yet. Call set_target first.")
+    ra, dec, tic = t["ra_deg"], t["dec_deg"], t["ids"].get("TIC")
+    names = [t["name"], (p.load("project", {}) or {}).get("name", "")] + [f"{k} {v}" for k, v in t["ids"].items()]
+    results = [{**skychecks.simbad(ra, dec), "about": "target"}, {**skychecks.variable_stars(ra, dec), "about": "target"},
+               {**skychecks.literature(sorted({n for n in names if n})), "about": "target"}]
+    if tic:
+        results += [{**skychecks.tess_eclipsing_binaries(tic), "about": "target"}, {**skychecks.tess_objects_of_interest(tic), "about": "target"}]
+    known = {o["id"]: o for o in case.observations(p)}
+    for saved in case.predictions(p):
+        reveal = next((r for r in case.reveals(p) if r["prediction"] == saved["id"]), None)
+        if not reveal:
+            continue
+        if saved["kind"] == "transit_windows":
+            results += _check_windows(p, saved, known)
+        elif saved["kind"] == "motion_track":
+            results += _check_movers(saved, reveal)
+    listed = case.add_checks(p, results)
+    reasons = case.save_reasons(p)
+    commit(p.root, f"Checks: {sum(r['status'] == 'matched' for r in results)} matched, "
+                   f"{sum(r['status'] == 'no_match' for r in results)} no match, {sum(r['status'] == 'could_not_check' for r in results)} open")
+    return {"checks": [{k: r[k] for k in ("check", "about", "status", "words", "source")} for r in listed], "reasons": reasons}
+
+
+def _check_windows(p: Project, saved: dict, known: dict) -> list[dict]:
+    """Quality flags in every revealed window, and the pixels of each sector with a SPOC target pixel file."""
+    duration = saved["basis"]["duration_hours"]
+    out = []
+    for w in saved["windows"]:
+        for oid in w["observation_ids"]:
+            o = known[oid]
+            about = f"sector {o.get('sector')} {o.get('reduction')}"
+            out.append({**skychecks.quality(_archive_file(p, o), w["center"], duration), "about": about})
+            if o.get("reduction") != "SPOC":
+                continue
+            tp = {**o, "id": oid + "-PIXELS", "product": o["product"].replace("_lc.fits", "_tp.fits"),
+                  "url": o["url"].replace("_lc.fits", "_tp.fits"), "reduction": "SPOC target pixels", "held_back": False}
+            try:
+                got = archives.fetch(tp["url"], p.path("data", "archive"), tp["product"])
+            except httpx.HTTPError:
+                out.append({**skychecks._result("pixels", "could_not_check", "The target pixel file could not be fetched", "SPOC target pixels"), "about": about})
+                continue
+            case.add_observation(p, {**{k: v for k, v in tp.items() if k not in ("sha256", "bytes")}, "sha256": got["sha256"], "bytes": got["bytes"]})
+            out.append({**skychecks.pixels(_archive_file(p, tp), w["center"], duration), "about": f"sector {o.get('sector')}"})
+    return out
+
+
+def _check_movers(saved: dict, reveal: dict) -> list[dict]:
+    """Known asteroids where each revealed track was found, at the held-back season's date."""
+    g = saved["basis"]["grid"]
+    w, _ = images.grid(g["center_ra"], g["center_dec"])
+    out = []
+    for i, (window, result) in enumerate(zip(saved["windows"], reveal["results"])):
+        xy = result.get("found_xy") or result["predicted_xy"]
+        ra, dec = (float(v) for v in w.all_pix2world([xy], 0)[0])
+        out.append({**skychecks.known_asteroids(ra, dec, window["center"]), "about": f"track {i + 1}"})
+    return out
+
+
+@tool
+def reasons_for_target(project: str) -> dict:
+    """The reasons for and against the target's find, the checks still open, and what stands between it and Worth a
+    closer look."""
+    p = Project(project).check()
+    return {**case.reasons(p), "before_closer_look": case.blockers(p, "closer_look")}
 
 
 @tool

@@ -91,8 +91,8 @@ def test_a_decision_needs_a_known_key_a_reason_and_a_name(tmp_path):
     with pytest.raises(ValueError, match="reason"):
         server.decide_target(str(p.root), "closer_look", " ", "Test Reviewer")
     server.decide_target(str(p.root), "other_star", "Looks like a blend", "Test Reviewer")
-    latest = server.decide_target(str(p.root), "closer_look", "Sector 89 dims in both reductions", "Test Reviewer")
-    assert [d["words"] for d in case.decisions(Project(p.root))] == ["Other star", "Worth a closer look"]
+    latest = server.decide_target(str(p.root), "known_object", "Already a TOI", "Test Reviewer")
+    assert [d["words"] for d in case.decisions(Project(p.root))] == ["Other star", "Known object"]
     assert latest["by"] == "Test Reviewer"
 
 
