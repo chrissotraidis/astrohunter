@@ -345,8 +345,13 @@ struct ProjectOverview: View {
                             Button { app.reportShown = report } label: { Label("Search report", glyph: "sky.transit") }
                                 .buttonStyle(SecondaryButton()).help("The short report of what the last whole search found.")
                         }
-                        Button { app.showNotes("record") } label: { Label("Research record", systemImage: "book.closed") }
-                            .buttonStyle(SecondaryButton()).help("Everything looked at, read and decided in this project.")
+                        if store.current.map({ SkyCase.exists($0.path) }) ?? false {
+                            Button { app.showRecords() } label: { Label("Case record", systemImage: "book.closed") }
+                                .buttonStyle(SecondaryButton()).help("Every file fetched, each prediction and its seal, every reveal, check and decision.")
+                        } else {
+                            Button { app.showNotes("record") } label: { Label("Research record", systemImage: "book.closed") }
+                                .buttonStyle(SecondaryButton()).help("Everything looked at, read and decided in this project.")
+                        }
                         Spacer(minLength: 0)
                     }
                     .padding(.top, 4)
@@ -486,6 +491,27 @@ private struct ProjectHistory: View {
         // A file written a moment ago can carry a time a little ahead of the clock; it reads "just now", never "in 0 seconds".
         let updated = recordUpdated.map { Date().timeIntervalSince($0) < 60 ? "updated just now"
             : "updated " + RelativeDateTimeFormatter().localizedString(for: $0, relativeTo: Date()) } ?? "not written yet"
+        let showTab = { (tab: WorkTab) in
+            app.tab = tab
+            app.route = .chat
+            if app.layout == .chat { app.layout = .split }
+        }
+        if SkyCase.exists(root) {
+            return [
+                Doc(name: "PROJECT.md", what: "The question, and the rules the agent keeps", detail: "") { app.showNotes("method", file: "PROJECT.md") },
+                Doc(name: "METHODOLOGY.md", what: "The order of work for a star. The agent follows it", detail: "") { app.showNotes("method", file: "METHODOLOGY.md") },
+                Doc(name: "case/", what: "The case record: each observation, prediction, reveal, check and decision",
+                    detail: n("predictions", "prediction", "predictions")) { app.showRecords() },
+                Doc(name: "data/archive/", what: "The files as the archives serve them, each with its SHA-256",
+                    detail: n("archive", "file", "files")) { showTab(.data) },
+                Doc(name: "notes/", what: "A summary of each run, and a dated log of every step", detail: n("runs", "run", "runs")) { app.showNotes("runs") },
+                // The Sources tab's count: the papers and pages read, and the catalogues the checks searched.
+                Doc(name: "sources/", what: "Every paper and page read", detail: store.allSources.isEmpty ? "none yet" : counted(store.allSources.count, "source")) { showTab(.sources) },
+                Doc(name: "reports/", what: "The search report, share cards and drafts only you send", detail: n("reports", "report", "reports")) {
+                    if let report = app.latestReport { app.reportShown = report } else { app.showNotes("log") }
+                },
+            ]
+        }
         return [
             Doc(name: "PROJECT.md", what: "The question, why this area, and how the folder is kept", detail: "") { app.showNotes("method", file: "PROJECT.md") },
             Doc(name: "METHODOLOGY.md", what: "How searches are done here. The agent follows it", detail: "") { app.showNotes("method", file: "METHODOLOGY.md") },
@@ -511,7 +537,7 @@ private struct ProjectHistory: View {
                         // Name, what it holds and its count in a row; in a narrow chat the name sits above the rest.
                         ViewThatFits(in: .horizontal) {
                             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                                docName(doc).frame(width: 128, alignment: .leading)
+                                docName(doc).frame(width: 150, alignment: .leading)
                                 docWhat(doc).frame(minWidth: 160, alignment: .leading)
                                 Spacer(minLength: 8)
                                 docDetail(doc)
@@ -557,8 +583,12 @@ private struct ProjectHistory: View {
     private var step: AppState.PublishStep? { app.publishing?.path == root ? app.publishing?.step : nil }
 
     private func docName(_ doc: Doc) -> some View {
-        Text(doc.name).font(.system(size: 12.5 * Theme.scale, design: .monospaced)).foregroundStyle(Theme.tan)
-            .fixedSize()
+        HStack(spacing: 6) {
+            Image(systemName: doc.name.hasSuffix("/") ? "folder" : "doc.text").font(.system(size: 11 * Theme.scale)).foregroundStyle(Theme.faint)
+                .frame(width: 14)
+            Text(doc.name).font(.system(size: 12.5 * Theme.scale, design: .monospaced)).foregroundStyle(Theme.tan)
+        }
+        .fixedSize()
     }
 
     private func docWhat(_ doc: Doc) -> some View {
@@ -656,6 +686,8 @@ private struct ProjectHistory: View {
                       return parts.count > 3 ? parts[3] : String(line)
                   }).count,
                   "reports": list("reports").filter { $0.hasSuffix(".md") }.count]
+        counts["predictions"] = list("case/predictions").filter { $0.hasSuffix(".json") }.count
+        counts["archive"] = list("data/archive").filter { !$0.hasPrefix(".") }.count
         recordUpdated = FileInfo.modified(root + "/RESEARCH.md")
         let log = await Shell.run("/usr/bin/git", ["-C", root, "log", "-5", "--format=%s%x1f%cr"])
         changes = log.code == 0 ? log.out.split(separator: "\n").compactMap { line in

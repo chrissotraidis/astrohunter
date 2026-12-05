@@ -47,6 +47,8 @@ struct StarView: View {
     @State private var busy = false
     @State private var sharing = false
     @State private var problem = ""
+    /// The windows with too little data to measure, folded away under the ones that were measured until asked for.
+    @State private var showThin = false
     private let tick = Timer.publish(every: 3, on: .main, in: .common).autoconnect()
 
     private static let keys: [(id: String, words: String, key: String)] = [
@@ -160,7 +162,24 @@ struct StarView: View {
                             Text(pid).font(.system(size: 13.5 * Theme.scale, weight: .semibold))
                             Text(summary(p)).font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.dim).lineLimit(1)
                             Spacer()
-                            Text(revealWords(sky.reveals[pid])).font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint).lineLimit(1)
+                            if let windows = sky.reveals[pid]?["windows"] as? [JSON] {
+                                // One small cell per window, coloured by what it showed, as in the strip under the prediction.
+                                HStack(spacing: 4) {
+                                    ForEach(Array(windows.enumerated()), id: \.offset) { _, w in
+                                        let state = w["state"] as? String ?? ""
+                                        let style = Self.style(state)
+                                        RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                            .fill(state == "too_little_data" ? Color.clear : style.color.opacity(0.7))
+                                            .overlay(RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                                .strokeBorder(state == "too_little_data" ? Theme.faint.opacity(0.6) : .clear, style: StrokeStyle(lineWidth: 1, dash: [2, 2])))
+                                            .frame(width: 12, height: 14)
+                                    }
+                                }
+                                .help(revealWords(sky.reveals[pid]))
+                                .accessibilityLabel(revealWords(sky.reveals[pid]))
+                            } else {
+                                Text("Not revealed").font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint)
+                            }
                         }
                         .padding(.horizontal, 14).padding(.vertical, 10)
                         .background(open == pid ? Theme.ink.opacity(0.07) : .clear).contentShape(Rectangle())
@@ -288,29 +307,69 @@ struct StarView: View {
     }
 
     private func windowsRevealed(_ reveal: JSON) -> some View {
-        VStack(spacing: 0) {
-            ForEach(Array((reveal["windows"] as? [JSON] ?? []).enumerated()), id: \.offset) { i, w in
-                if i > 0 { Hairline() }
-                let center = w["center"] as? Double ?? 0
-                Button { chosen = center } label: {
-                    VStack(alignment: .leading, spacing: 6) {
+        let all = reveal["windows"] as? [JSON] ?? []
+        let measured = all.filter { $0["state"] as? String != "too_little_data" }
+        let selected = chosen ?? (measured.first ?? all.first)?["center"] as? Double
+        let thin = all.filter { $0["state"] as? String == "too_little_data" }
+        let thinSectors = Array(Set(thin.compactMap { $0["sector"] as? String })).sorted { (Int($0) ?? 0) < (Int($1) ?? 0) }
+        return VStack(alignment: .leading, spacing: 12) {
+            WindowStrip(windows: all, selected: selected) { chosen = $0 }
+            if !measured.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(Array(measured.enumerated()), id: \.offset) { i, w in
+                        if i > 0 { Hairline() }
+                        windowRow(w, reveal, selected: selected)
+                    }
+                }
+                .panel()
+            }
+            if !thin.isEmpty {
+                VStack(spacing: 0) {
+                    Button { withAnimation(Motion.ease(0.2)) { showThin.toggle() } } label: {
                         HStack(spacing: 10) {
-                            Text("Sector \(w["sector"] as? String ?? "?")").font(.system(size: 13.5 * Theme.scale, weight: .semibold))
-                            Text(String(format: "BTJD %.3f", center)).font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint)
+                            Image(systemName: "circle.dashed").foregroundStyle(Theme.faint)
+                            Text("\(thin.count) window\(thin.count == 1 ? "" : "s") with too little data")
+                                .font(.system(size: 13 * Theme.scale, weight: .medium))
+                            Text("sector\(thinSectors.count == 1 ? "" : "s") " + thinSectors.joined(separator: ", "))
+                                .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint)
                             Spacer()
-                            state(w["state"] as? String ?? "", w["words"] as? String ?? "")
+                            Image(systemName: "chevron.right").font(.system(size: 10 * Theme.scale, weight: .semibold)).foregroundStyle(Theme.faint)
+                                .rotationEffect(.degrees(showThin ? 90 : 0))
                         }
-                        ForEach(rows(reveal, center: center), id: \.self) { line in
-                            Text(line).font(.system(size: 12.5 * Theme.scale).monospacedDigit()).foregroundStyle(Theme.dim)
+                        .padding(.horizontal, 14).padding(.vertical, 10).contentShape(Rectangle())
+                    }
+                    .buttonStyle(RowButton())
+                    .help("TESS was not watching, or watched too little, during these windows. They are not counted for or against.")
+                    if showThin {
+                        ForEach(Array(thin.enumerated()), id: \.offset) { _, w in
+                            Hairline()
+                            windowRow(w, reveal, selected: selected)
                         }
                     }
-                    .padding(.horizontal, 14).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                 }
-                .buttonStyle(RowButton(selected: (chosen ?? (reveal["windows"] as? [JSON])?.first?["center"] as? Double) == center))
-                .accessibilityLabel("Sector \(w["sector"] as? String ?? ""), \(w["words"] as? String ?? "")")
+                .panel()
             }
         }
-        .panel()
+    }
+
+    private func windowRow(_ w: JSON, _ reveal: JSON, selected: Double?) -> some View {
+        let center = w["center"] as? Double ?? 0
+        return Button { chosen = center } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 10) {
+                    Text("Sector \(w["sector"] as? String ?? "?")").font(.system(size: 13.5 * Theme.scale, weight: .semibold))
+                    Text(String(format: "BTJD %.3f", center)).font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint)
+                    Spacer()
+                    state(w["state"] as? String ?? "", w["words"] as? String ?? "")
+                }
+                ForEach(rows(reveal, center: center), id: \.self) { line in
+                    Text(line).font(.system(size: 12.5 * Theme.scale).monospacedDigit()).foregroundStyle(Theme.dim)
+                }
+            }
+            .padding(.horizontal, 14).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+        }
+        .buttonStyle(RowButton(selected: selected == center))
+        .accessibilityLabel("Sector \(w["sector"] as? String ?? ""), \(w["words"] as? String ?? "")")
     }
 
     /// One line per reduction: the light lost at the centre and an hour either side, or that there was too little data.
@@ -330,12 +389,18 @@ struct StarView: View {
     }
 
     private func state(_ id: String, _ words: String) -> some View {
+        let style = Self.style(id)
+        return Label(words, systemImage: style.icon).font(.system(size: 12.5 * Theme.scale, weight: .semibold)).foregroundStyle(style.color)
+    }
+
+    /// The drawing and colour of a window's result, the same on its row and in the strip of windows.
+    static func style(_ id: String) -> (icon: String, color: Color) {
         let icon = ["both_dim": "arrow.down.circle.fill", "dims": "arrow.down.circle", "disagree": "arrow.up.arrow.down.circle",
                     "no_dip": "minus.circle", "too_little_data": "circle.dashed", "lands": "sky.transit", "misses": "xmark.circle",
                     "nothing_there": "circle.dashed", "within_noise": "waveform.path"][id] ?? "questionmark.circle"
         let color = ["both_dim": Theme.green, "dims": Theme.green, "disagree": Theme.amber, "no_dip": Theme.dim, "too_little_data": Theme.faint,
                      "lands": Theme.green, "misses": Theme.amber, "nothing_there": Theme.faint, "within_noise": Theme.dim][id] ?? Theme.dim
-        return Label(words, systemImage: icon).font(.system(size: 12.5 * Theme.scale, weight: .semibold)).foregroundStyle(color)
+        return (icon, color)
     }
 
     // MARK: a blink between seasons

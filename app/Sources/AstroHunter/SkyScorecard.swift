@@ -13,6 +13,12 @@ struct SkyScorecardSheet: View {
     @State private var skipped = false
     @State private var shownAt = Date()
     @State private var saving = false
+    @State private var showCases = false
+
+    /// The twelve cases, as the run names them, in a few words each.
+    private static let caseKinds = ["2 known planets", "2 eclipsing binaries", "dips added at 500, 1,500 and 5,000 ppm",
+                                    "a window with nothing in it", "a window on a momentum dump", "a position TESS never observed",
+                                    "a known mover", "a field with no mover"]
 
     private var cases: [JSON] { run?["cases"] as? [JSON] ?? [] }
     private var reviews: JSON { run?["reviews"] as? JSON ?? [:] }
@@ -32,26 +38,43 @@ struct SkyScorecardSheet: View {
                 Spacer()
                 Button("Close") { dismiss() }.buttonStyle(SecondaryButton()).keyboardShortcut(.cancelAction)
             }
-            Text("AstroHunter's screen runs on twelve cases whose answers are known: two known planets, two eclipsing binaries, dips injected at 500, 1,500 and 5,000 ppm, a window with nothing in it, a window on a momentum dump, a position TESS never observed, a known mover and a field with none. You review the cases it would send to you without their answers, then see the score.")
-                .font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    if running {
-                        HStack(spacing: 8) { TransitIndicator(); Text("Running the twelve cases. About three minutes, longer the first time while the files download.") }
-                            .font(.system(size: 13 * Theme.scale))
-                    } else if run == nil {
-                        Button("Run the scorecard") { Task { await start() } }.buttonStyle(PrimaryButton()).disabled(!app.engine.ready)
-                    } else if let next = toReview.first, !skipped {
-                        reviewCard(next)
-                    } else {
-                        score
+            VStack(alignment: .leading, spacing: 8) {
+                Text("The screen runs on twelve cases whose answers are known. You judge the ones it would send to you, without their answers, then see how it did.")
+                    .font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+                Button { withAnimation(Motion.ease(0.2)) { showCases.toggle() } } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "chevron.right").font(.system(size: 9 * Theme.scale, weight: .bold)).rotationEffect(.degrees(showCases ? 90 : 0))
+                        Text("The twelve cases").font(.system(size: 12.5 * Theme.scale, weight: .medium))
                     }
-                    if !problem.isEmpty { Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.amber).font(.system(size: 13 * Theme.scale)) }
+                    .foregroundStyle(Theme.accent)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .buttonStyle(.plain)
+                if showCases {
+                    Flow(spacing: 6) {
+                        ForEach(Self.caseKinds, id: \.self) { kind in
+                            Text(kind).font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.dim)
+                                .padding(.horizontal, 10).frame(height: 26).background(Capsule().fill(Theme.ink.opacity(0.06)))
+                        }
+                    }
+                }
             }
-            // Tall enough for a case and its light curve; a sheet does not grow with what scrolls inside it.
-            .frame(height: run == nil && !running ? 60 : max(420, min(620, app.windowSize.height - 240)))
+            Hairline()
+            Group {
+                if running {
+                    HStack(spacing: 8) { TransitIndicator(); Text("Running the twelve cases. About three minutes, longer the first time while the files download.") }
+                        .font(.system(size: 13 * Theme.scale))
+                } else if run == nil {
+                    Button("Run the scorecard") { Task { await start() } }.buttonStyle(PrimaryButton()).disabled(!app.engine.ready)
+                } else if let next = toReview.first, !skipped {
+                    reviewCard(next)
+                } else {
+                    // The score lists every case, so it scrolls; a sheet does not grow with what scrolls inside it.
+                    ScrollView { score.frame(maxWidth: .infinity, alignment: .leading) }
+                        .frame(height: max(420, min(620, app.windowSize.height - 260)))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if !problem.isEmpty { Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.amber).font(.system(size: 13 * Theme.scale)) }
         }
         .padding(24)
         .frame(width: min(900, max(560, app.windowSize.width - 40)))
@@ -63,10 +86,21 @@ struct SkyScorecardSheet: View {
 
     private func reviewCard(_ c: JSON) -> some View {
         let window = c["window"] as? JSON ?? [:]
-        let done = (cases.filter { $0["outcome"] as? String == "promoted" }.count) - toReview.count
+        let total = cases.filter { $0["outcome"] as? String == "promoted" }.count
+        let done = total - toReview.count
         return VStack(alignment: .leading, spacing: 12) {
-            Text("Case \(done + 1) of \(done + toReview.count) put to you").font(.system(size: 15 * Theme.scale, weight: .semibold))
-            Text("The screen saw something in this window and found nothing on record to explain it. Is it worth a closer look? What it is stays hidden until you answer.")
+            HStack(spacing: 12) {
+                Text("Case \(done + 1) of \(total)").font(.system(size: 15 * Theme.scale, weight: .semibold))
+                HStack(spacing: 6) {
+                    ForEach(0..<total, id: \.self) { i in
+                        Capsule().fill(i < done ? Theme.tan : i == done ? Theme.text : Theme.line)
+                            .frame(width: i == done ? 18 : 8, height: 8)
+                    }
+                }
+                .animation(Motion.ease(0.25), value: done)
+                .accessibilityHidden(true)
+            }
+            Text("The screen saw something here and found nothing on record to explain it. Would you look closer? What it is stays hidden until you answer.")
                 .font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
             if let points = window["points"] as? [[Double]], !points.isEmpty {
                 WindowChart(drawn: [window], center: window["center"] as? Double ?? 0, duration: window["duration_hours"] as? Double ?? 3)
@@ -77,9 +111,13 @@ struct SkyScorecardSheet: View {
                             window["speed_arcsec_yr"] as? Double ?? 0))
                     .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint).fixedSize(horizontal: false, vertical: true)
             } else if let offset = window["offset_pixels"] as? Double {
-                Text(String(format: "A point moving %.1f arcseconds a year through three NEOWISE seasons lands %.2f pixel from where it was predicted in the fourth.",
-                            window["speed_arcsec_yr"] as? Double ?? 0, offset))
-                    .font(.system(size: 13.5 * Theme.scale)).padding(14).frame(maxWidth: .infinity, alignment: .leading).panel()
+                VStack(alignment: .leading, spacing: 10) {
+                    TrackSketch(offset: offset)
+                    Text(String(format: "A point moving %.1f arcseconds a year through three NEOWISE seasons lands %.2f pixel from where it was predicted in the fourth.",
+                                window["speed_arcsec_yr"] as? Double ?? 0, offset))
+                        .font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(14).frame(maxWidth: .infinity, alignment: .leading).panel()
             }
             HStack(spacing: 8) {
                 Button("Worth a closer look") { Task { await answer(c, "closer_look") } }.buttonStyle(PrimaryButton()).disabled(saving)
@@ -244,3 +282,50 @@ private struct SeasonStrip: View {
         .frame(maxWidth: 640)
     }
 }
+
+
+/// A moving point's track drawn from its numbers, for a case saved before its season pictures were kept: three seasons
+/// along a line, the ring where the fourth was predicted, and where the point was found, the offset drawn to scale.
+struct TrackSketch: View {
+    let offset: Double
+    /// Points on screen for one NEOWISE pixel, so an offset of half a pixel reads at a glance.
+    private let pixel: CGFloat = 22
+
+    var body: some View {
+        Canvas { context, size in
+            context.fill(Path(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 10), with: .color(.black.opacity(0.35)))
+            // A fixed scatter of faint stars, the same each time.
+            var seed: UInt64 = 7
+            for _ in 0..<40 {
+                seed = seed &* 6364136223846793005 &+ 1442695040888963407
+                let x = CGFloat(seed >> 33 % 1000) / 1000 * size.width
+                seed = seed &* 6364136223846793005 &+ 1442695040888963407
+                let y = CGFloat(seed >> 33 % 1000) / 1000 * size.height
+                context.fill(Path(ellipseIn: CGRect(x: x, y: y, width: 1.6, height: 1.6)), with: .color(.white.opacity(0.25)))
+            }
+            let start = CGPoint(x: size.width * 0.12, y: size.height * 0.72)
+            let step = CGSize(width: size.width * 0.2, height: -size.height * 0.14)
+            let seasons = (0..<4).map { CGPoint(x: start.x + step.width * CGFloat($0), y: start.y + step.height * CGFloat($0)) }
+            var line = Path()
+            line.move(to: seasons[0])
+            line.addLine(to: seasons[3])
+            context.stroke(line, with: .color(Theme.tan.opacity(0.5)), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+            for (i, p) in seasons.prefix(3).enumerated() {
+                context.fill(Path(ellipseIn: CGRect(x: p.x - 4, y: p.y - 4, width: 8, height: 8)), with: .color(Theme.tan))
+                context.draw(Text("season \(i + 1)").font(.system(size: 10.5 * Theme.scale)).foregroundStyle(Theme.dim), at: CGPoint(x: p.x, y: p.y + 16))
+            }
+            let predicted = seasons[3]
+            context.stroke(Path(ellipseIn: CGRect(x: predicted.x - pixel, y: predicted.y - pixel, width: pixel * 2, height: pixel * 2)),
+                           with: .color(Theme.accent), lineWidth: 1.5)
+            context.draw(Text("predicted").font(.system(size: 10.5 * Theme.scale)).foregroundStyle(Theme.accent),
+                         at: CGPoint(x: predicted.x, y: predicted.y - pixel - 10))
+            let found = CGPoint(x: predicted.x + CGFloat(offset) * pixel * 0.8, y: predicted.y + CGFloat(offset) * pixel * 0.6)
+            context.fill(Path(ellipseIn: CGRect(x: found.x - 4.5, y: found.y - 4.5, width: 9, height: 9)), with: .color(offset < 1 ? Theme.green : Theme.amber))
+            context.draw(Text(String(format: "found, %.2f px off", offset)).font(.system(size: 10.5 * Theme.scale)).foregroundStyle(Theme.text),
+                         at: CGPoint(x: found.x + 8, y: found.y + 14), anchor: .leading)
+        }
+        .frame(height: 150)
+        .accessibilityLabel(String(format: "Three seasons along a line, and the point found %.2f pixel from the predicted fourth position", offset))
+    }
+}
+

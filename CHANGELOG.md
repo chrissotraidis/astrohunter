@@ -8,6 +8,13 @@ What changed in each version of AstroHunter, newest first. Versions follow [Sema
 - Issue and pull request templates for astronomy.
 - The agent is offered 48 tools in place of 105. The 57 tools left from Dighouse's search of the ground are no longer sent with every turn.
 - About 1,100 lines of unused screens and 44 unused pictures from Dighouse are gone, so the app is 4 MB smaller.
+- **Start here,** a new first part of the Toolbox: five steps from practising on light curves to a search of your own, ticked off as you go, then where a find goes and who else looks at the same data.
+- **Tools,** a new part of the Toolbox listing every tool by stage of a search, with a filter.
+- **The Sky page** shows every window of a prediction in one strip, coloured by what it showed and grouped by sector. Windows with too little data fold away under the measured ones, and the list of predictions shows a cell per window.
+- **The Records tab** opens with a chain of the case's steps and their counts, groups the observations by sector, shortens each SHA-256 with a button to copy it, and gathers the steps still to come at the end.
+- **Test it blind** fits its sheet to the case, shows progress through the cases, lists the twelve cases on request, and draws a moving point's track when a run has no season pictures.
+- **A star's project folder** has its own layout: rules and a method for a star, case/README.md describing every file of the case record, and no folders from Dighouse's ground searches. Older star projects get it the next time the tools open them, keeping their lessons. The project overview lists the folder this way.
+- A rewritten README: who AstroHunter is for, your first hour, inside a project folder, where a find goes, and a diagram of how the app, the engine and the tools fit together.
 
 ## 0.3.0, 5 December 2026
 
