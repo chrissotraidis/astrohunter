@@ -1,0 +1,55 @@
+# Parity with Dighouse
+
+AstroHunter is built from Dighouse and should be as good as Dighouse wherever the two do the same job. This list holds every feature of Dighouse for Mac at the copied commit, what AstroHunter does with it, and what was seen when both apps were run side by side.
+
+- **Same** means AstroHunter keeps the feature as it is, renamed and themed.
+- **Adapted** means the same job done for the sky. The row says how.
+- **Dropped** means it has no counterpart in astronomy. The row says why.
+- **Works (date)** means seen working in the running AstroHunter, next to the same screen in the running Dighouse, at 1440 × 900. **Not built** and **Not checked** mean what they say.
+
+A goal that touches a row updates it in the same pull request. Before a goal is called done, every row it touched is checked side by side with screenshots of both apps.
+
+| Dighouse feature | AstroHunter | Plan | AstroHunter status | Last checked |
+|---|---|---|---|---|
+| Install, open, and the update check | The same, reading this repository's releases | Same | Not built | |
+| Welcome guide: the engine and tools set themselves up | The same, with the astronomy tools | Same | Not built | |
+| Sign in with ChatGPT, an OpenAI API key, or Claude through Claude Code | The same | Same | Not built | |
+| The engine's sandbox and approvals | The same settings, or tighter | Same | Not built | |
+| Home: Find something, Start your first project, Places to start, Test it blind, Waiting for you | Find something, Start your first project (TIC 1504460), Stars to start with, Test it blind, Waiting for you | Adapted | Not built | |
+| Home's slider that takes the trees off Serpent Mound | A blink between WISE dates of WISE 0855−0714, from the archive files | Adapted | Not built | |
+| What is this? | What is this star? A name or position gives its light curve, its images across the years and what is on record | Adapted | Not built | |
+| New project: the map of open lidar, surveys and searched areas | A map of the whole sky with TESS sectors, WISE coverage and the fields already searched | Adapted | Not built | |
+| A search shown live on the map, with the strongest leads | Observations light up as they are looked at, finds arrive, and the strongest leads stay at the top | Adapted | Not built | |
+| Find and report back, and timed sessions | The same | Same | Not built | |
+| Calibration and blind tests with a scorecard | Known planets, double stars, injected dips, artefacts, missing coverage and known movers | Adapted | Not built | |
+| Slices | Pixels: the image behind a light curve, showing which star dimmed | Adapted | Not built | |
+| Second opinions | The same, with the same evidence packet sent to each model | Same | Not built | |
+| Map checks and old maps | Artefact checks: quality flags, spacecraft events, scattered light, known asteroids at that place and time | Adapted | Not built | |
+| Slice heights, stretch and saved tables (STUDY_LOOP S1) | Light curve measurements with units and time system, and a table to save | Adapted | Not built | |
+| Your own points from a CSV (STUDY_LOOP S2) | Your own times or positions from a CSV, on the light curve or the images | Adapted | Not built | |
+| Follow a height (STUDY_LOOP S3) | No counterpart | Dropped: a height above ground has no meaning in the sky | | |
+| New project takes typed coordinates (STUDY_LOOP S5) | Takes a typed position in RA and Dec, or a name or ID, and lists the observations there | Adapted | Not built | |
+| Export the ground and points (STUDY_LOOP S6) | Export light curves and images as FITS and CSV, finds as a table | Adapted | Not built | |
+| Slices open large with a stretch (DEMO_LOOP D2, D3) | Light curves and pixels open large, with a brightness stretch | Adapted | Not built | |
+| Follow a typed height (DEMO_LOOP D4) | No counterpart | Dropped: as for Follow a height | | |
+| The window reopens where it was closed (DEMO_LOOP D1) | The same | Same | Not built | |
+| Full screen | The same | Same | Not built | |
+| The literature search and the Sources tab | The same, with ADS, arXiv and OpenAlex among the sources | Same | Not built | |
+| Decide: close views, ranks, For and Against, keys, Agree in bulk, Done with Undo | The same, with the light curve, the pixels or the blink as the close views, and keys Artefact, Known object, Other star, Worth a closer look | Adapted | Not built | |
+| Compare two flights | Blink two dates | Adapted | Not built | |
+| Turn it in 3D | No counterpart in the first app | Dropped: a 3D view adds nothing to a light curve or a point source | | |
+| Mark a spot, and Ask the agent about it | Mark a dip on a light curve or a point on an image, and ask the agent about it | Adapted | Not built | |
+| A project's Map, Records, Notes, Sources and Data tabs | Sky, Records, Notes, Sources and Data | Adapted | Not built | |
+| Publishing a project to GitHub | The same | Same | Not built | |
+| A lead's progress, and the letter to the records office | A lead's progress, and a draft for ExoFOP, the Transient Name Server or the Minor Planet Center | Adapted | Not built | |
+| Export finds as GeoJSON, under `private/` | Export finds as a table with positions, which are not private in astronomy | Adapted | Not built | |
+| Chat: `/` commands, `@` mentions, ⌘K, the usage dial, Stop | The same | Same | Not built | |
+| The Toolbox | The same, with the astronomy tools by stage and the archives with their live status | Same | Not built | |
+| Settings: accounts, models, How it runs, keys, Space used with Clear | The same | Same | Not built | |
+| Three looks and five text sizes | The same, with night looks | Same | Not built | |
+| Notifications when a search is done | The same | Same | Not built | |
+| Staying awake while a search runs | The same | Same | Not built | |
+| Report a problem, with coordinates taken out | Report a problem, with keys and personal paths taken out | Adapted | Not built | |
+| Projects kept out of temporary and synced folders | The same | Same | Not built | |
+| A project's history in git | The same | Same | Not built | |
+| Locations kept under `private/` | Keys and sign-ins stay private. Positions are part of every record | Adapted | Not built | |
