@@ -18,7 +18,7 @@ from pathlib import Path
 from mcp.server.mcpserver import Image, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
-from . import answers, archives, case, checks, discover, ledger, national, record, report, section, sources, system, tiles
+from . import answers, archives, case, checks, discover, ledger, lightcurves, national, record, report, section, sources, system, tiles
 from . import terrain as T
 from .project import Project, commit
 
@@ -156,6 +156,64 @@ def fetch_observation(project: str, observation_id: str, held_back: bool = False
     got = archives.fetch(listed["url"], p.path("data", "archive"), listed["product"], expected_sha256=known["sha256"] if known else "")
     entry = {**{k: v for k, v in listed.items() if k != "bytes"}, "sha256": got["sha256"], "bytes": got["bytes"], "held_back": held_back}
     return case.add_observation(p, entry)
+
+
+@tool
+def two_dip_orbits(first_dip_btjd: float, second_dip_btjd: float, min_period_days: float = 1.0, max_period_days: float = 0.0) -> dict:
+    """List every orbit that fits a whole number of cycles between two dips, in BTJD. A star with two dips allows many
+    orbits; each makes its own prediction. Needs no project."""
+    found = lightcurves.orbits(first_dip_btjd, second_dip_btjd, min_period_days, max_period_days)
+    return {"orbits": found, "count": len(found), "gap_days": second_dip_btjd - first_dip_btjd}
+
+
+def _archive_file(p: Project, observation: dict):
+    return p.path("data", "archive", observation["product"])
+
+
+@tool
+def save_transit_prediction(project: str, first_dip_btjd: float, second_dip_btjd: float, cycles: int, duration_hours: float,
+                            by: str, note: str = "") -> dict:
+    """Save, before opening them, when the held-back TESS light curves should dim if the star has one orbit: the two
+    dips (BTJD), the whole number of cycles between them, and the dip's duration.
+
+    Only each held-back file's start and stop times are read, from its header. The prediction is sealed and final.
+    A window in a file with too little data will be reported as such after the reveal."""
+    p = Project(project).check()
+    windows = []
+    for o in case.observations(p):
+        if not o["held_back"] or o["instrument"] != "TESS":
+            continue
+        start, stop = lightcurves.time_span(_archive_file(p, o))
+        for center in lightcurves.windows_in(first_dip_btjd, second_dip_btjd, cycles, start, stop):
+            windows.append({"observation_ids": [o["id"]], "center": round(center, 5), "half_width_days": duration_hours / 48,
+                            "time_system": "BTJD"})
+    if not windows:
+        raise ValueError("No held-back TESS light curve covers a predicted dip. Fetch later sectors with held_back first.")
+    period = (second_dip_btjd - first_dip_btjd) / cycles
+    basis = {"dips_btjd": [first_dip_btjd, second_dip_btjd], "cycles": cycles, "period_days": period,
+             "duration_hours": duration_hours, "windows_from": "TSTART and TSTOP in each held-back file's header"}
+    return case.save_prediction(p, "transit_windows", basis, windows, by=by, note=note)
+
+
+@tool
+def reveal_prediction(project: str, prediction_id: str, by: str) -> dict:
+    """Open the held-back observations of a saved prediction and measure every predicted window in them by code, at
+    its centre and an hour either side. Each row says the light lost in parts per thousand, or too little data.
+
+    Two reductions of the same sector are one observation of the sky: say so when they agree or disagree."""
+    p = Project(project).check()
+    saved = case.prediction(p, prediction_id)
+    done = case.reveal(p, prediction_id, by=by)
+    duration = saved["basis"]["duration_hours"]
+    known = {o["id"]: o for o in case.observations(p)}
+    rows = []
+    for w in saved["windows"]:
+        for oid in w["observation_ids"]:
+            o = known[oid]
+            for row in lightcurves.measure(_archive_file(p, o), o["flux_field"], [w["center"]], duration):
+                rows.append({"observation_id": oid, "sector": o.get("sector"), "reduction": o.get("reduction"), **row})
+    case.record_results(p, prediction_id, rows, method="lightcurves.measure (the research replay's window check)")
+    return {"prediction": prediction_id, "revealed": done["revealed"], "results": rows}
 
 
 @tool

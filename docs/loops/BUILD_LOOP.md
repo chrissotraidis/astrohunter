@@ -200,3 +200,16 @@ Not checked here: anything in the app. The case appears in the app in G5.
 Not checked here: anything in the app (G5, G9, G10). An off-coverage position was only tested on a recorded answer, because TESS has now looked at nearly the whole sky.
 
 G3 landed on `main` as one commit without its own branch and pull request, against D5, because the branch was not made before committing. It was not rewritten, since AGENTS.md forbids force-pushing `main`. The people-only check and the offline tests were run on it first. `tests/test_fake_engine.py` now expects 72 tools.
+
+### 2026-12-04 · G4, measure and predict
+
+`src/astrohunter/lightcurves.py` carries the research replay's window check unchanged: good cadences only, the median in the event against the mean of the medians either side, 75% coverage in each part, depth in parts per thousand. It also lists the orbits two dips allow, and finds the predicted centres inside a file from the header's TSTART and TSTOP alone. Three new tools: `two_dip_orbits`, `save_transit_prediction` (windows from held-back files' headers, sealed by the case record) and `reveal_prediction` (opens the files and measures every window by code, at the centre and an hour either side, recorded against the reveal). 75 tools in all.
+
+| Check | Result | What was seen |
+|---|---|---|
+| The tools reproduce all 15 rows of research/window_check.csv | Passed | `tests/test_lightcurves.py`: save_transit_prediction for 24 cycles gives five windows, one per file; reveal_prediction returns 15 rows equal to the reference to three decimals, sector 99's three as "too little data". Run on the cached files offline, and from MAST with checksums in `pytest -m live` |
+| A reveal before a saved prediction is refused | Passed | reveal_prediction on a project with no prediction: "No prediction P-001" |
+| Orbits and windows | Passed | TIC 1504460's dips allow 37 orbits of 20 days or more, among them 24 cycles at 30.53010 days. A file that does not reach a predicted dip gets no window |
+| Tests | Passed | `uv run pytest -q`: 95 passed |
+
+Not checked here: the screen that shows these rows (G5).
