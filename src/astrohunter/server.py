@@ -328,8 +328,9 @@ def check_target(project: str) -> dict:
     if not t:
         raise ValueError("The project has no target yet. Call set_target first.")
     ra, dec, tic = t["ra_deg"], t["dec_deg"], t["ids"].get("TIC")
+    radius = t.get("radius_arcsec", 10)   # set when the project was made; projects made before G10 have none
     names = [t["name"], (p.load("project", {}) or {}).get("name", "")] + [f"{k} {v}" for k, v in t["ids"].items()]
-    results = [{**skychecks.simbad(ra, dec), "about": "target"}, {**skychecks.variable_stars(ra, dec), "about": "target"},
+    results = [{**skychecks.simbad(ra, dec, radius), "about": "target"}, {**skychecks.variable_stars(ra, dec, radius), "about": "target"},
                {**skychecks.literature(sorted({n for n in names if n})), "about": "target"}]
     if tic:
         results += [{**skychecks.tess_eclipsing_binaries(tic), "about": "target"}, {**skychecks.tess_objects_of_interest(tic), "about": "target"}]
@@ -412,18 +413,19 @@ def start_example(example: str) -> dict:
 
 
 @tool
-def start_target(query: str, question: str, name: str = "") -> dict:
+def start_target(query: str, question: str, name: str = "", radius_arcsec: float = 10, folder: str = "") -> dict:
     """Make a new project about a star or field: a position, a TIC number or a name, as find_target reads it. The project
     goes in the projects folder, in its own folder and history, with the target in its case record. Returns its folder.
-    If the target is not found, nothing is made."""
+    radius_arcsec is how far around the target SIMBAD and the variable star index are searched (check_target). folder
+    is where to make it, when not the projects folder. If the target is not found, nothing is made."""
     from .project import new_folder
     found = archives.find_target(query)
     if found["status"] != "found":
         return found
     t = found["target"]
     title = name.strip() or t["name"]
-    p = Project.create(new_folder(slug(title)), title, question.strip() or f"What has changed at {title}?", [])
-    case.set_target(p, t["name"], t["ra_deg"], t["dec_deg"], t["ids"], t["frame"], t["epoch"], t["source"])
+    p = Project.create(new_folder(folder.strip() or slug(title)), title, question.strip() or f"What has changed at {title}?", [])
+    case.set_target(p, t["name"], t["ra_deg"], t["dec_deg"], t["ids"], t["frame"], t["epoch"], t["source"], radius_arcsec)
     known = targets.duotransit(t["ids"].get("TIC", ""))
     return {"project": str(p.root), "target": t, "published_two_dips": known}
 
@@ -434,6 +436,22 @@ def suggest_two_dip_targets(count: int = 3, skip: str = "") -> dict:
     twice about two years apart, so many orbits fit, and has later TESS sectors that can test them. skip is TIC numbers
     separated by commas. Check each against TESS Objects of Interest (check_target) before calling it unstudied."""
     return {"targets": targets.two_dip_targets(count, [s.strip() for s in skip.split(",") if s.strip()]), "source": targets.SOURCE}
+
+
+@tool
+def target_coverage(query: str) -> dict:
+    """Find a star or position and say which surveys cover it, without making a project: the TESS sectors whose images
+    include it, and how many NEOWISE W2 exposures and seasons do. Each survey answers found, off_coverage, empty or failed."""
+    found = archives.find_target(query)
+    if found["status"] != "found":
+        return found
+    t = found["target"]
+    tess = archives.tess_sectors(t["ra_deg"], t["dec_deg"])
+    wise = archives.wise_frames(t["ra_deg"], t["dec_deg"])
+    seasons = sorted({o["season"] for o in wise.get("observations", [])})
+    return {"status": "found", "target": t, "published_two_dips": targets.duotransit(t["ids"].get("TIC", "")),
+            "tess": {"status": tess["status"], "detail": tess["detail"], "sectors": [s["sector"] for s in tess.get("sectors", [])]},
+            "neowise": {"status": wise["status"], "detail": wise["detail"], "exposures": len(wise.get("observations", [])), "seasons": len(seasons)}}
 
 
 @tool

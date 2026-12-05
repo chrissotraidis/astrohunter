@@ -106,6 +106,20 @@ def test_off_coverage_empty_and_failed_are_three_answers(archive):
     assert archives.wise_frames(10.0, 10.0)["status"] == "failed"
 
 
+def test_coverage_names_the_survey_that_misses_a_position(archive):
+    """New project shows one row per survey, so a position TESS never looked at says so while NEOWISE is found."""
+    from astrohunter import server
+
+    def tess_never_looked(request):
+        if "tesscut" in str(request.url):
+            return httpx.Response(200, json={"results": []})
+        return recorded(request)
+    archive(tess_never_looked)
+    covered = server.target_coverage("133.8189 -7.2470")
+    assert covered["tess"] == {"status": "off_coverage", "detail": "TESS has not observed this position.", "sectors": []}
+    assert covered["neowise"]["status"] == "found" and covered["neowise"]["exposures"] > 0
+
+
 def test_a_fetched_file_keeps_its_checksum(tmp_path, archive):
     archive(lambda r: httpx.Response(200, content=b"SIMPLE  = T"))
     got = archives.fetch("https://example.org/a.fits", tmp_path, "a.fits")

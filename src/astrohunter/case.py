@@ -57,15 +57,16 @@ def _digest(obj: dict) -> str:
 
 
 def set_target(p: Project, name: str, ra_deg: float, dec_deg: float, ids: dict[str, str], frame: str = "ICRS",
-               epoch: float = 2000.0, source: str = "") -> dict:
+               epoch: float = 2000.0, source: str = "", radius_arcsec: float = 10.0) -> dict:
     """Name the star or field the project is about, with its position and the catalogue numbers people know it by.
-    Catalogue numbers are kept as text, so a long Gaia number is never rounded."""
+    Catalogue numbers are kept as text, so a long Gaia number is never rounded. radius_arcsec is how far around the
+    target catalogues are searched."""
     if not 0 <= ra_deg < 360 or not -90 <= dec_deg <= 90:
         raise ValueError("The position is out of range: RA runs from 0 to 360 degrees and Dec from -90 to 90.")
     if any(not isinstance(v, str) for v in ids.values()):
         raise ValueError("Catalogue numbers must be given as text, so none is rounded.")
     target = {"name": name, "ra_deg": ra_deg, "dec_deg": dec_deg, "frame": frame, "epoch": epoch, "ids": ids,
-              "source": source, "set": _now()}
+              "source": source, "radius_arcsec": radius_arcsec, "set": _now()}
     _write(_path(p, "target.json"), target)
     commit(p.root, f"Target: {name}")
     return target
