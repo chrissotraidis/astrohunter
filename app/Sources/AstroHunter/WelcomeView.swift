@@ -35,7 +35,7 @@ struct WelcomeView: View {
                 if page > 0 { Button("Back") { page -= 1 }.buttonStyle(SecondaryButton()) }
                 // The fetching starts on the first page, so the first page says what is being fetched, and from where.
                 if page == 0, setup.engineBusy || setup.toolsBusy {
-                    DigIndicator(size: 13)
+                    TransitIndicator(size: 13)
                     Text(setup.engineBusy ? "Getting ready: downloading the Codex engine from OpenAI's releases on GitHub."
                          : "Getting ready: preparing the astronomy tools, a few minutes.")
                         .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
@@ -269,7 +269,7 @@ struct SetupChecklist: View {
 
             HStack(spacing: 12) {
                 Button("Check again") { Task { await app.boot() } }.buttonStyle(SecondaryButton()).disabled(app.starting)
-                if app.starting { DigIndicator() }
+                if app.starting { TransitIndicator() }
                 if app.modelReady {
                     Text("Second opinions need a model that reads images. You can change the model at any time from the chat.")
                         .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint).fixedSize(horizontal: false, vertical: true)
@@ -290,7 +290,7 @@ struct SetupChecklist: View {
                     .foregroundStyle(claudeProblem == nil ? Theme.dim : Theme.amber).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
-            if claudeBusy { DigIndicator() } else if let claude = setup.claude {
+            if claudeBusy { TransitIndicator() } else if let claude = setup.claude {
                 Button("Use Claude Code") {
                     claudeBusy = true
                     claudeProblem = nil
@@ -349,7 +349,7 @@ struct SetupChecklist: View {
                 if done {
                     Image(systemName: "checkmark.circle.fill").font(.system(size: 18 * Theme.scale)).foregroundStyle(Theme.green)
                 } else if busy {
-                    DigIndicator(size: 13)
+                    TransitIndicator(size: 13)
                 } else {
                     Text("\(index + 1)").font(.system(size: 11.5 * Theme.scale, weight: .bold)).foregroundStyle(current == index ? .black : Theme.dim)
                         .frame(width: 20, height: 20).background(Circle().fill(current == index ? Theme.primary : Theme.ink.opacity(0.1)))
@@ -411,7 +411,7 @@ struct APIKeySignIn: View {
                         .padding(.horizontal, 10).frame(height: 30).frame(maxWidth: 260)
                         .background(RoundedRectangle(cornerRadius: 8).fill(Theme.ink.opacity(0.06)))
                         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.line))
-                    if busy { DigIndicator() } else {
+                    if busy { TransitIndicator() } else {
                         Button("Sign in") {
                             busy = true
                             problem = nil

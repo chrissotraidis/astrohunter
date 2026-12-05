@@ -16,7 +16,7 @@ struct SkyRecordsView: View {
                         .font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
                 }
                 section("Observations", list("observations"), empty: "None fetched yet.") { o in
-                    row(o["id"] as? String ?? "", [o["held_back"] as? Bool == true ? "held back until a reveal" : "open",
+                    row(o["id"] as? String ?? "", [heldWords(o),
                                                     (o["bytes"] as? Int).map { ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file) } ?? ""],
                         mono: "SHA-256 " + (o["sha256"] as? String ?? ""))
                 }
@@ -25,7 +25,7 @@ struct SkyRecordsView: View {
                         mono: "Seal " + (p["digest"] as? String ?? ""))
                 }
                 section("Reveals", list("reveals"), empty: "Nothing revealed yet.") { r in
-                    row(r["prediction"] as? String ?? "", ["revealed by \(r["revealed_by"] as? String ?? "?")", "opened \((r["opened"] as? [String] ?? []).count) file(s)"],
+                    row(r["prediction"] as? String ?? "", ["revealed by \(r["revealed_by"] as? String ?? "?")", "opened " + counted((r["opened"] as? [String] ?? []).count, "file")],
                         mono: "Opened against seal " + (r["prediction_digest"] as? String ?? ""))
                 }
                 section("Checks", list("checks"), empty: "No checks run yet.") { c in
@@ -51,6 +51,14 @@ struct SkyRecordsView: View {
     private static let status = ["matched": "Matched", "no_match": "No match", "could_not_check": "Could not check"]
 
     private func list(_ key: String) -> [JSON] { record[key] as? [JSON] ?? [] }
+
+    /// Whether a file was open from the start, is still held back, or was opened by a reveal, and which.
+    private func heldWords(_ o: JSON) -> String {
+        guard o["held_back"] as? Bool == true else { return "open" }
+        let id = o["id"] as? String ?? ""
+        let opener = list("reveals").first { ($0["opened"] as? [String] ?? []).contains(id) }
+        return opener.map { "held back, opened by the reveal of \($0["prediction"] as? String ?? "?")" } ?? "held back until a reveal"
+    }
 
     private func load() {
         guard let root = store.current?.path else { return }

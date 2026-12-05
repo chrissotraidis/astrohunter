@@ -506,7 +506,7 @@ struct NewProjectView: View {
                     Button("Find", action: search).buttonStyle(SecondaryButton())
                         .disabled(searching || query.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
-                if searching { DigIndicator() }
+                if searching { TransitIndicator() }
                 if let searchProblem { Text(searchProblem).font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.amber) }
                 if !places.isEmpty {
                     VStack(spacing: 0) {
@@ -585,7 +585,7 @@ struct NewProjectView: View {
             HStack(spacing: 8) {
                 Button("Cancel") { app.goHome() }.buttonStyle(SecondaryButton())
                 Spacer()
-                if busy { DigIndicator() }
+                if busy { TransitIndicator() }
                 Button(point.searchNow ? "Create and search" : "Create project", action: create).buttonStyle(PrimaryButton()).disabled(busy || !valid || !engine.ready)
                     .help("Creates the project and starts fetching its open lidar straight away.")
                     .coach(.create)
@@ -654,7 +654,7 @@ struct NewProjectView: View {
             }
         } else {
             HStack(spacing: 8) {
-                DigIndicator()
+                TransitIndicator()
                 Text("Checking the open catalogs").font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.dim)
             }
         }

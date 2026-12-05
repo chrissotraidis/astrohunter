@@ -104,7 +104,7 @@ struct SkyPixels: View {
         let offset = grid["offset_pixels"] as? Double ?? 0
         let close = neighbours.filter { ($0["arcsec"] as? Double ?? 99) <= 21 }.count
         return String(format: "Most light lost %.1f pixel (%.0f″) from the target. ", offset, offset * 21)
-            + "\(neighbours.count) Gaia star(s) on the grid, \(close) within one pixel of the target."
+            + "\(counted(neighbours.count, "Gaia star")) on the grid, \(close) within one pixel of the target."
     }
 
     // MARK: beside it

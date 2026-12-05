@@ -888,7 +888,7 @@ struct FindCard: View {
                 }
                 .buttonStyle(SecondaryButton()).disabled(comparing || !app.engine.ready)
                 .help("Where two dated flights cover this find: was it there in both, or did it appear or go between them? About ten seconds.")
-                if comparing { DigIndicator(size: 12) }
+                if comparing { TransitIndicator(size: 12) }
             }
         }
     }
@@ -909,7 +909,7 @@ struct FindCard: View {
                 }
                 .buttonStyle(SecondaryButton()).disabled(cuttingMaps || !app.engine.ready)
                 .help("The oldest USGS sheets here (in France, the État-major map and the 1950s photographs), cut to the same 240 m as the ground, with a divider to slide between them.")
-                if cuttingMaps { DigIndicator(size: 12) }
+                if cuttingMaps { TransitIndicator(size: 12) }
             }
         }
     }

@@ -60,6 +60,8 @@ final class AppState: ObservableObject {
     /// The list of known sites for a blind test is open.
     @Published var testPicking = false
     @Published var batchPicking = false
+    /// Raised to scroll a star's Sky page to its decision.
+    @Published var scrollToDecision = 0
     @Published var practicing = false
     /// A place typed on Home that is being looked up for a whole search, and what went wrong if it could not be found.
     @Published var placeBusy: String?
@@ -142,7 +144,9 @@ final class AppState: ObservableObject {
     @Published var secondModelID: String? = UserDefaults.standard.string(forKey: "secondModel") {
         didSet {
             UserDefaults.standard.set(secondModelID, forKey: "secondModel")
-            if secondModelID != oldValue { secondModelRefusal = nil }
+            // A notice about the last change no longer holds once the model changes again; reconcileModels sets a
+            // new one after this when it made the change itself.
+            if secondModelID != oldValue { secondModelRefusal = nil; modelNotice = nil }
         }
     }
     /// The second model's provider refused the last request (an account or access problem, not a passing one): the model
@@ -1147,7 +1151,7 @@ final class AppState: ObservableObject {
                     } else if data.contains(where: { $0["needs_token"] as? Bool == true }) {
                         placeProblem = "\(place) is covered only by data that needs a free token. Paste it in Settings, Data and keys, then try again."
                     } else {
-                        placeProblem = "No open lidar or sonar AstroHunter reads covers \(place). How it works, on Home, shows where it can look; you can also give the agent your own ground model."
+                        placeProblem = "AstroHunter has no open data for \(place)."
                     }
                     return
                 }
@@ -1315,9 +1319,24 @@ final class AppState: ObservableObject {
 
     /// Open Decide, on one find when it is given.
     func openDecide(on id: String? = nil, limit: Int? = nil) {
+        // A star is decided on its Sky page, with its windows, pixels and reasons in view; Decide holds Dighouse's
+        // finds, which a star's project does not have.
+        if let root = store.current?.path, SkyCase.exists(root) {
+            showDecision()
+            return
+        }
         decideFocus = id
         decideLimit = limit
         reviewing = true
+    }
+
+    /// The open star's Sky page, scrolled to its decision.
+    func showDecision() {
+        reviewing = false
+        route = .chat
+        tab = .map
+        if layout == .chat { layout = .split }
+        scrollToDecision += 1
     }
 
     /// A short Decide session: the strongest twenty finds that need a person.
@@ -1329,8 +1348,7 @@ final class AppState: ObservableObject {
         open(project)
         // A star is decided on its Sky page.
         if SkyCase.exists(project.path) {
-            tab = .map
-            if layout == .chat { layout = .split }
+            showDecision()
             return
         }
         Task { @MainActor in
@@ -1733,7 +1751,8 @@ struct AstroHunterApp: App {
             CommandMenu("Project") { ProjectMenu(app: app, store: app.store, chat: app.chat) }
             CommandGroup(replacing: .help) {
                 Button("Welcome Guide") { app.showWelcome = true }
-                Button("First Project Tutorial") { app.startTutorial() }
+                // The first project is TIC 1504460, set up and ready to reveal, as Home's first-visit tile offers.
+                Button("Start Your First Project") { app.goHome(); Task { await app.startExample("tic-1504460") } }
                 Button("Commands and Shortcuts") { app.route = .chat; app.chat.note(SlashCommands.help) }.keyboardShortcut("/")
                 Button("How a Search Works") { UserDefaults.standard.set(ToolboxView.Tab.how.rawValue, forKey: "toolboxPart"); app.show(.toolbox) }
                 Divider()

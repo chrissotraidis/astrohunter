@@ -169,7 +169,7 @@ def reveal(p: Project, pid: str, by: str) -> dict:
     done = {"prediction": pid, "prediction_digest": saved["digest"], "opened": opened, "revealed_by": by,
             "revealed": _now(), "results": []}
     _write(f, done)
-    commit(p.root, f"Reveal {pid}: open {len(opened)} held-back observation(s)")
+    commit(p.root, f"Reveal {pid}: open {len(opened)} held-back observation{'' if len(opened) == 1 else 's'}")
     return done
 
 
@@ -186,7 +186,7 @@ def record_results(p: Project, pid: str, results: list[dict], method: str) -> di
             raise ValueError(f"{r.get('observation_id')} was not opened by the reveal of {pid}.")
     done["results"].extend({**r, "method": method, "recorded": _now()} for r in results)
     _write(f, done)
-    commit(p.root, f"Results for {pid}: {len(results)} measurement(s)")
+    commit(p.root, f"Results for {pid}: {len(results)} measurement{'' if len(results) == 1 else 's'}")
     return done
 
 
@@ -311,11 +311,16 @@ def reasons(p: Project, windows: bool = True) -> dict:
     opinions are listed, for a page that lists each window already."""
     pro, con, open_ = [], [], []
     revealed = reveals(p) if windows else []
+    # The sectors whose windows dimmed: flagged cadences there could have made the dip, so they count against it.
+    dimmed = {str(w.get("sector")) for r in reveals(p) for w in r.get("windows", []) if w["state"] in ("both_dim", "dims", "lands")}
     for reveal in revealed:
         # With more than one prediction, each window says which prediction it tested.
         which = f" ({reveal['prediction']})" if len(revealed) > 1 else ""
+        sectors = [w.get("sector") for w in reveal.get("windows", [])]
         for w in reveal.get("windows", []):
-            where = (f"sector {w['sector']}" if w.get("sector") else "the held-back season") + which
+            # A sector with several windows names each by its time, so two reasons never read the same.
+            when = f", BTJD {w['center']:.1f}" if w.get("sector") and sectors.count(w.get("sector")) > 1 else ""
+            where = (f"sector {w['sector']}{when}" if w.get("sector") else "the held-back season") + which
             if w["state"] in ("both_dim", "dims", "lands"):
                 pro.append(f"{w['words']} in {where}")
             elif w["state"] in ("disagree", "no_dip", "misses"):
@@ -327,7 +332,11 @@ def reasons(p: Project, windows: bool = True) -> dict:
         label = f"{c['words']} ({c['source']}{', ' + about if about and about != 'target' else ''})"
         if c["status"] == "could_not_check":
             open_.append(label)
-        elif c["check"] in CATALOGUES + ("skybot", "quality") and c["status"] == "matched":
+        elif c["check"] == "quality" and c["status"] == "matched":
+            # Flags on a window that did not dim explain nothing about a dip; they say why it could not be read.
+            sector = about.split(" ")[1] if about.startswith("sector ") else ""
+            (con if sector in dimmed else open_).append(label)
+        elif c["check"] in CATALOGUES + ("skybot",) and c["status"] == "matched":
             con.append(label)
         elif c["check"] == "pixels":
             (pro if c["status"] == "matched" else con).append(label)

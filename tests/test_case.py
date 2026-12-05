@@ -63,7 +63,7 @@ def test_the_case_reopens_as_it_was_saved(tmp_path):
     history = subprocess.run(["git", "-C", str(tmp_path / "tic"), "log", "--format=%s"], capture_output=True, text=True).stdout
     order = [line for line in history.splitlines()][::-1]
     assert order[:2] == ["Start the project: TIC 1504460", "Target: TIC 1504460"]
-    assert order.index("Prediction P-001, saved before its observations were opened") < order.index("Reveal P-001: open 5 held-back observation(s)")
+    assert order.index("Prediction P-001, saved before its observations were opened") < order.index("Reveal P-001: open 5 held-back observations")
 
 
 def test_a_prediction_changed_after_its_reveal_is_refused(tmp_path):

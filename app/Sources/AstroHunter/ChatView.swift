@@ -9,7 +9,7 @@ struct ChatView: View {
         VStack(spacing: 0) {
             if chat.loading {
                 HStack(spacing: 8) {
-                    DigIndicator()
+                    TransitIndicator()
                     Text("Opening the chat").font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.faint)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -229,7 +229,7 @@ private struct Messages: View {
                     }
                     if chat.running {
                         HStack(spacing: 8) {
-                            DigIndicator()
+                            TransitIndicator()
                             Text(working).font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.faint).lineLimit(1)
                         }
                         .padding(.top, 2)
@@ -535,7 +535,7 @@ private struct StepRow: View {
             Button { if expandable { open.toggle() } } label: {
                 HStack(spacing: 8) {
                     Group {
-                        if item.state == .running { DigIndicator(size: 12) } else { Glyph(name: item.icon, size: 13 * Theme.scale) }
+                        if item.state == .running { TransitIndicator(size: 12) } else { Glyph(name: item.icon, size: 13 * Theme.scale) }
                     }
                     .frame(width: 22)
                     Text(item.text).lineLimit(open ? 3 : 1).multilineTextAlignment(.leading)
@@ -634,7 +634,7 @@ private struct EmptyChat: View {
             ScrollView {
                 VStack(spacing: 24) {
                     VStack(spacing: 8) {
-                        if store.current == nil { TransitMark(lively: true).frame(width: 64, height: 28).padding(.bottom, 4) }
+                        if store.current == nil { TransitMark(lively: true).frame(width: 50, height: 36).padding(.bottom, 4) }
                         Text(heading.0).font(.system(size: 26 * Theme.scale, weight: .semibold))
                         Text(heading.1).font(.system(size: 14 * Theme.scale)).foregroundStyle(Theme.dim).multilineTextAlignment(.center).lineSpacing(2)
                             .fixedSize(horizontal: false, vertical: true).frame(maxWidth: 520)
@@ -860,22 +860,20 @@ struct Composer: View {
             if !commands.isEmpty { commandList }
             else if !mentions.isEmpty { mentionList }
             else if let place = typedPlace {
-                // On Home, short text that looks like a place can be searched in one press, or set up by hand first.
+                // On Home, a short name or position can be looked up in one press, or opened as a project.
                 HStack(spacing: 8) {
-                    if app.placeBusy != nil { DigIndicator(size: 13) } else {
-                        Image(systemName: "mappin.and.ellipse").font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.tan)
+                    if app.placeBusy != nil { TransitIndicator(size: 13) } else {
+                        Image(systemName: "sparkle").font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.tan)
                     }
                     Text(app.placeBusy.map { "Looking up \($0)" } ?? app.placeProblem ?? place)
                         .font(.system(size: 13 * Theme.scale, weight: .medium)).foregroundStyle(app.placeProblem == nil ? Theme.text : Theme.amber)
                         .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
-                    Button { app.whatIs(place) } label: { Label("What is this?", systemImage: "eye") }.buttonStyle(SecondaryButton())
-                        .help("A quick look at \(place) in about a minute: the ground in two views and what is on open record. No project is made.")
-                    Button("Choose the area") { chat.draft = ""; app.startProject(at: place) }.buttonStyle(SecondaryButton())
-                        .help("Open the New project page at \(place), to set the area and the question yourself.")
-                    Button { app.investigate(at: place) } label: { Label("Find and report back", glyph: "scope") }
+                    Button { app.whatIs(place) } label: { Label("What is this star?", systemImage: "eye") }.buttonStyle(SecondaryButton())
+                        .help("The agent looks \(place) up: what the catalogues call it, which surveys observed it and whether it is already known. No project is made.")
+                    Button { chat.draft = ""; app.startProject(at: place) } label: { Label("Start a project", systemImage: "scope") }
                         .buttonStyle(PrimaryButton())
-                        .help("Starts a project at \(place) and runs the whole search: the ground, every tile, the checks and what is published. It ends with a report. Return asks the agent instead.")
+                        .help("Opens New project with \(place) looked up, to make its project. Return asks the agent instead.")
                 }
                 .disabled(app.placeBusy != nil)
                 .padding(.leading, 10).padding(.trailing, 4).padding(.vertical, 4)
@@ -1144,7 +1142,7 @@ struct Composer: View {
             Spacer(minLength: 4)
 
             if chat.preparing {
-                DigIndicator().padding(.trailing, 4).help("Reading the attachments")
+                TransitIndicator().padding(.trailing, 4).help("Reading the attachments")
             }
             if let left = chat.usageLeft {
                 // How much of the plan is left, as a dial in the box rather than a line of its own under it.

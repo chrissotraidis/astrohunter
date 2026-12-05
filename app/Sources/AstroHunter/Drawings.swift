@@ -115,7 +115,7 @@ struct Glyph: View {
     }
 }
 
-/// The sign that the agent is at work: a trowel scraping along the ground and throwing up grains of soil.
+/// A label whose icon may be a system symbol or one of the drawings above.
 extension Label where Title == Text, Icon == Glyph {
     /// A label whose icon may be one of AstroHunter's drawings as well as a system symbol.
     init(_ title: String, glyph: String, size: CGFloat = 12) {
@@ -123,18 +123,19 @@ extension Label where Title == Text, Icon == Glyph {
     }
 }
 
-/// It takes the place of the system spinner everywhere. With Reduce Motion on it holds still.
-struct DigIndicator: View {
+/// The sign that the agent is at work, in place of the system spinner everywhere: a planet crossing its star while
+/// a light curve dips. With Reduce Motion on it holds still.
+struct TransitIndicator: View {
     /// Its height in points. It is a little under twice as wide.
     var size: CGFloat = 16
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private static let period = 1.5
+    private static let period = 1.8
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { timeline in
             let now = timeline.date.timeIntervalSinceReferenceDate
-            let phase = reduceMotion ? 0.36 : now.truncatingRemainder(dividingBy: Self.period) / Self.period
+            let phase = reduceMotion ? 0.5 : now.truncatingRemainder(dividingBy: Self.period) / Self.period
             Canvas { context, area in Self.draw(context, area, phase: phase, still: reduceMotion) }
         }
         .frame(width: size * 1.8, height: size)
@@ -142,36 +143,35 @@ struct DigIndicator: View {
         .accessibilityLabel("Working")
     }
 
-    /// One frame: a planet crosses its star, and the light curve beside it dips while it does, with a dot at the
-    /// present moment. With Reduce Motion on it holds at mid-transit.
+    /// One frame, the app's mark in motion: a planet crosses its star, and the line beside it dips while the planet is
+    /// in front of the star, with a dot moving along it at the present moment. Reduce Motion holds it at mid-transit.
     static func draw(_ context: GraphicsContext, _ area: CGSize, phase: Double, still: Bool) {
         let w = area.width, h = area.height
-        let star = CGPoint(x: h * 0.5, y: h * 0.5), radius = h * 0.36
+        let radius = h * 0.32, star = CGPoint(x: radius * 1.15, y: h * 0.5)
         let at = still ? 0.5 : phase
-        context.fill(Path(ellipseIn: CGRect(x: star.x - radius * 1.25, y: star.y - radius * 1.25, width: radius * 2.5, height: radius * 2.5)),
-                     with: .color(Theme.primary.opacity(0.12)))
-        context.fill(Path(ellipseIn: CGRect(x: star.x - radius, y: star.y - radius, width: radius * 2, height: radius * 2)),
-                     with: .color(Theme.primary.opacity(0.92)))
-        // The planet crosses from left to right, a little below the middle of the star.
-        let planetRadius = radius * 0.34
-        let planet = CGPoint(x: star.x - radius * 1.5 + radius * 3 * at, y: star.y + radius * 0.2)
-        context.fill(Path(ellipseIn: CGRect(x: planet.x - planetRadius, y: planet.y - planetRadius, width: planetRadius * 2, height: planetRadius * 2)),
-                     with: .color(Theme.bg))
-        // The light curve: flat, then down while the planet is in front of the star, then flat again.
-        let left = h * 1.02, right = w * 0.98, top = h * 0.42, depth = h * 0.22
-        func brightness(_ t: Double) -> Double {
-            let x = -1.5 + 3 * t
-            return abs(x) < 0.85 ? 1 : abs(x) < 1.15 ? (abs(x) - 0.85) / 0.3 : 0
+        let planetRadius = radius * 0.38
+        let planetX = star.x + CGFloat(at - 0.5) * (radius + planetRadius) * 2.6
+        // How far the planet is in front of the star: 1 at the centre, 0 off the disc.
+        let cover = max(0, 1 - abs(planetX - star.x) / (radius + planetRadius))
+        let disc = Path(ellipseIn: CGRect(x: star.x - radius, y: star.y - radius, width: radius * 2, height: radius * 2))
+        context.fill(Path(ellipseIn: CGRect(x: star.x - radius * 1.6, y: star.y - radius * 1.6, width: radius * 3.2, height: radius * 3.2)),
+                     with: .radialGradient(Gradient(colors: [Theme.amber.opacity(0.32), .clear]), center: star, startRadius: radius * 0.5, endRadius: radius * 1.6))
+        context.fill(disc, with: .color(Color(red: 1, green: 0.84, blue: 0.56)))
+        var front = context
+        front.clip(to: disc)
+        front.fill(Path(ellipseIn: CGRect(x: planetX - planetRadius, y: star.y + radius * 0.25 - planetRadius, width: planetRadius * 2, height: planetRadius * 2)),
+                   with: .color(Theme.bg))
+        // The light curve beside it: brightness falls (the line drops) by as much as the planet covers the star.
+        let left = star.x + radius * 1.9, right = w - h * 0.08, level = h * 0.42, depth = h * 0.3
+        var line = Path()
+        for i in 0...30 {
+            let t = Double(i) / 30
+            let x = left + (right - left) * t
+            // A transit's shape: a flat floor with soft shoulders, as wide as half the line.
+            let point = CGPoint(x: x, y: level + depth * min(1, cover * 1.4) * exp(-pow((t - 0.5) / 0.24, 4)))
+            i == 0 ? line.move(to: point) : line.addLine(to: point)
         }
-        var curve = Path()
-        for step in 0...24 {
-            let t = Double(step) / 24
-            let point = CGPoint(x: left + (right - left) * t, y: top + depth * (1 - brightness(t)))
-            step == 0 ? curve.move(to: point) : curve.addLine(to: point)
-        }
-        context.stroke(curve, with: .color(Theme.amber.opacity(0.9)), style: StrokeStyle(lineWidth: max(1, h * 0.08), lineCap: .round, lineJoin: .round))
-        let now = CGPoint(x: left + (right - left) * at, y: top + depth * (1 - brightness(at)))
-        context.fill(Path(ellipseIn: CGRect(x: now.x - h * 0.08, y: now.y - h * 0.08, width: h * 0.16, height: h * 0.16)), with: .color(Theme.text))
+        context.stroke(line, with: .color(Theme.amber), style: StrokeStyle(lineWidth: max(1, h * 0.1), lineCap: .round, lineJoin: .round))
     }
 }
 

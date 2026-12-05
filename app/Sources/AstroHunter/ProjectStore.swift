@@ -580,11 +580,30 @@ final class ProjectStore: ObservableObject {
     nonisolated static func readProjectSources(_ root: String) -> [Source] {
         let log = (try? String(contentsOfFile: root + "/sources/read-log.md", encoding: .utf8)) ?? ""
         var seen = Set<String>()
-        return log.split(separator: "\n").compactMap { line -> Source? in
+        let logged = log.split(separator: "\n").compactMap { line -> Source? in
             guard line.hasPrefix("- ") else { return nil }
             let parts = line.dropFirst(2).components(separatedBy: " · ")
             guard parts.count >= 5, parts[1] == "project", seen.insert(parts[3]).inserted else { return nil }
             return Source(title: parts[3], status: parts[2], finding: parts.dropFirst(5).joined(separator: " · "), link: parts[4])
+        }
+        return logged + catalogueChecks(root, seen: &seen)
+    }
+
+    /// A star's catalogue checks (SIMBAD, the variable star index, arXiv, the NASA Exoplanet Archive and the rest) are
+    /// sources too: each says what that archive holds for the target. The pixel and quality checks are measurements
+    /// of the project's own files, so they stay on the Sky page.
+    nonisolated static func catalogueChecks(_ root: String, seen: inout Set<String>) -> [Source] {
+        guard let data = FileManager.default.contents(atPath: root + "/case/checks.json"),
+              let checks = (try? JSONSerialization.jsonObject(with: data)) as? [JSON] else { return [] }
+        let links = ["simbad": "https://simbad.cds.unistra.fr/simbad/", "vsx": "https://www.aavso.org/vsx/",
+                     "literature": "https://arxiv.org/", "toi": "https://exoplanetarchive.ipac.caltech.edu/",
+                     "tess_eb": "https://vizier.cds.unistra.fr/viz-bin/VizieR-3?-source=J/ApJS/258/16", "skybot": "https://ssp.imcce.fr/webservices/skybot/"]
+        let statuses = ["matched": "read", "no_match": "read", "could_not_check": "could_not_open"]
+        return checks.compactMap { c -> Source? in
+            guard let kind = c["check"] as? String, !["pixels", "quality"].contains(kind),
+                  let title = c["source"] as? String, seen.insert(title).inserted else { return nil }
+            return Source(title: title, status: statuses[c["status"] as? String ?? ""] ?? "read", finding: c["words"] as? String ?? "",
+                          link: (c["papers"] as? [JSON])?.first?["link"] as? String ?? links[kind] ?? "")
         }
     }
 

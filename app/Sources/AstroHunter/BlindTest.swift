@@ -334,7 +334,7 @@ extension AppState {
         chat.draft = ""
         Task { @MainActor in
             await chat.open(project: nil)
-            ask("What is this? Call quick_look with place \"\(name)\". Then, in a few short plain sentences: what the shapes in the two pictures probably are (built, natural or modern, and why), what is on open record nearby and from which sources, and what a full search could add. Never call anything new. Do not start a project.", title: "What is \(name)?")
+            ask("What is this star? Call find_target with \"\(name)\", then target_coverage for its position, and exofop_target and tess_dv_reports if it has a TIC number. Then, in a few short plain sentences: what it is and what catalogues record it as, which TESS sectors and NEOWISE seasons observed it, whether it is a known planet host, a TESS Object of Interest or an eclipsing binary, and what a project could test. Never call anything a discovery. Do not start a project.", title: "What is \(name)?")
         }
     }
 

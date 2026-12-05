@@ -95,7 +95,7 @@ struct MainView: View {
                         Button { Task { await app.boot() } } label: { Label("Restart the engine", systemImage: "arrow.clockwise") }
                             .buttonStyle(PrimaryButton())
                     } else if app.starting {
-                        DigIndicator()
+                        TransitIndicator()
                         if setup.toolsBusy {
                             Text("Preparing the astronomy tools. This can take a few minutes the first time and after an update.")
                                 .font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
@@ -190,7 +190,7 @@ struct TopBar: View {
                     .buttonStyle(.plain)
             } else if inProject {
                 // A whole search shows the trowel in the strip, beside its stage.
-                if chat.running, app.runningSearch == nil || width <= 640 { DigIndicator().padding(.trailing, 2) }
+                if chat.running, app.runningSearch == nil || width <= 640 { TransitIndicator().padding(.trailing, 2) }
                 // The same count the overview and Decide show.
                 if !store.decideWords.isEmpty {
                     Button { app.openDecide() } label: { Badge(text: store.decideWords, color: Theme.accent) }
@@ -221,7 +221,7 @@ struct TopBar: View {
                 // A whole search: the stage it is on, and a way to stop it.
                 let stage = app.stage(of: search)
                 Text("·").foregroundStyle(Theme.faint)
-                DigIndicator(size: 13)
+                TransitIndicator(size: 13)
                 Text("Stage \(stage.number) of \(ToolGuide.stages.count): \(stage.title)").foregroundStyle(Theme.text).fontWeight(.medium)
                     .accessibilityLabel("The search is on stage \(stage.number) of \(ToolGuide.stages.count): \(stage.title)")
                 Button("Stop") { Task { await chat.stop(chat: search) } }
@@ -230,7 +230,7 @@ struct TopBar: View {
             } else if app.reportAfterLooks != nil, app.reportAfterLooks == store.current?.path {
                 // The agent is done; a second model is being asked about each find before the report is shown.
                 Text("·").foregroundStyle(Theme.faint)
-                DigIndicator(size: 13)
+                TransitIndicator(size: 13)
                 Text("Asking a second model, then the report").foregroundStyle(Theme.text).fontWeight(.medium)
             }
             if let d = store.download {
@@ -322,7 +322,7 @@ struct Sidebar: View {
                 // The mark and the name are the way home, as a logo is on a website.
                 Button { app.goHome() } label: {
                     HStack(spacing: 10) {
-                        TransitMark(working: !chat.live.isEmpty || app.secondLookBusy != nil || app.starting, lively: true).frame(width: 34, height: 15)
+                        TransitMark(working: !chat.live.isEmpty || app.secondLookBusy != nil || app.starting, lively: true).frame(width: 30, height: 22)
                         Text("AstroHunter").font(.system(size: 15 * Theme.scale, weight: .bold))
                     }
                     .contentShape(Rectangle())
@@ -378,7 +378,7 @@ struct Sidebar: View {
             // Work going on in the background, from every page: one quiet line with a count.
             if app.secondOpinionsLeft > 0 {
                 HStack(spacing: 8) {
-                    if app.opinionsWaiting == nil { DigIndicator() } else { Image(systemName: "pause.circle").foregroundStyle(Theme.amber) }
+                    if app.opinionsWaiting == nil { TransitIndicator() } else { Image(systemName: "pause.circle").foregroundStyle(Theme.amber) }
                     Text("Second opinions: \(app.secondOpinionsLeft) left").font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.faint)
                 }
                 .padding(.horizontal, 12).padding(.bottom, 4)
@@ -457,7 +457,7 @@ struct Sidebar: View {
             HStack(spacing: 6) {
                 Text(thread.label).font(.system(size: 13 * Theme.scale)).lineLimit(1).foregroundStyle(selected ? Theme.text : Theme.dim)
                 Spacer(minLength: 0)
-                if chat.live[thread.id] != nil { DigIndicator(size: 13) }
+                if chat.live[thread.id] != nil { TransitIndicator(size: 13) }
             }
             .padding(.trailing, menu ? 24 : 0)
         }
@@ -490,7 +490,7 @@ struct Sidebar: View {
                 .padding(.leading, 10).padding(.top, 12).padding(.bottom, 2).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help(open ? "Hide the blind tests" : "Show the blind tests: known sites the method was scored on")
+            .help(open ? "Hide the blind tests" : "Show the blind tests: known cases the method was scored on")
             if open {
                 ForEach(tests) { project in projectRows(project) }
             }
@@ -510,7 +510,7 @@ struct Sidebar: View {
                 Color.clear.frame(width: 16, height: 20)   // room for the fold button laid over the row
                 Text(project.name).font(.system(size: 13.5 * Theme.scale)).lineLimit(1)
                 Spacer(minLength: 0)
-                if working { DigIndicator(size: 13).help("One of its chats is working") }
+                if working { TransitIndicator(size: 13).help("One of its chats is working") }
                 else if !open, !threads.isEmpty {
                     Text("\(threads.count)").font(.system(size: 11.5 * Theme.scale)).foregroundStyle(Theme.faint)
                         .help("\(threads.count) chat\(threads.count == 1 ? "" : "s")")

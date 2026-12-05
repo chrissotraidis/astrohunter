@@ -303,7 +303,7 @@ private struct AccountSettings: View {
                     }
                 } else if setup.codex == nil {
                     Button("Welcome guide") { app.showWelcome = true }.buttonStyle(SecondaryButton())
-                } else if signingIn { DigIndicator() } else {
+                } else if signingIn { TransitIndicator() } else {
                     Button("Sign in with ChatGPT") {
                         signingIn = true
                         signInProblem = nil
@@ -442,7 +442,7 @@ private struct ClaudeAccount: View {
                                note: problem ?? (connected == true
                                ? "Claude Code has AstroHunter's tools and search guide. Ask it to search a place, and the project appears here."
                                : "Gives Claude Code AstroHunter's tools and search guide. The projects it makes appear here.")) {
-                        if busy || connected == nil { DigIndicator() } else if connected == true {
+                        if busy || connected == nil { TransitIndicator() } else if connected == true {
                             Button("Remove") { Task { await change(claude, add: false) } }.buttonStyle(SecondaryButton())
                         } else {
                             Button("Add to Claude Code") { Task { await change(claude, add: true) } }.buttonStyle(SecondaryButton())
@@ -608,7 +608,7 @@ private struct StorageSettings: View {
             if let use {
                 Text(DiskUse.words(use.projects + use.cache) + " in all").font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint)
             } else {
-                HStack(spacing: 6) { DigIndicator(size: 12); Text("Measuring").font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint) }
+                HStack(spacing: 6) { TransitIndicator(size: 12); Text("Measuring").font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint) }
             }
         }
         .task { await measure() }
@@ -853,7 +853,7 @@ private struct KeyRow: View {
                         .background(RoundedRectangle(cornerRadius: 8).fill(Theme.ink.opacity(0.06)))
                         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.line))
                         .onSubmit(save)
-                    if checking { DigIndicator() } else {
+                    if checking { TransitIndicator() } else {
                         Button("Save", action: save).buttonStyle(PrimaryButton())
                             .disabled(value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }

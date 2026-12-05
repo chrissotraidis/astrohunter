@@ -23,7 +23,7 @@ struct FindChatSheet: View {
                 Image(systemName: "magnifyingglass").foregroundStyle(Theme.faint)
                 TextField("Find a chat by what was said in it", text: $term).textFieldStyle(.plain).font(.system(size: 16 * Theme.scale))
                     .focused($focused)
-                if searching { DigIndicator() }
+                if searching { TransitIndicator() }
             }
             .padding(.horizontal, 16).frame(height: 52)
             Hairline()
