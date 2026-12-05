@@ -14,7 +14,7 @@ struct ActTab: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
-            section("Start a search", "The agent chooses the ground, or you do.") {
+            section("Start a search", "The agent chooses the star, or you do.") {
                 StartChoices()
             }
             section("In a project", store.current.map { "Each step of a search in \($0.name). Steps that are done or waiting say so." }

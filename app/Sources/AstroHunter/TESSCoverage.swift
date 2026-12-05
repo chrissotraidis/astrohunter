@@ -97,4 +97,12 @@ enum TESSCoverage {
         "eccccbbdddddddddddccccccdccccccbddddddddeeeeeddddddeeeeeeeeeeccccccccddccbbbbbbccbbbbbcccccddeeedcccddffedeefffffffeeeeeeeefeeeeedccccccddddceeeeeedddddddeeeeeeeeeeffedcccccdeeeeee",
         "dddddddeeeeeeeddddddddddddddddddddddddddddddccccccccccccccccccccceeeeeeeeeeeeddddddddddddddccccdcccccccccccccccbbbcdcccccccccccccccccccccddddddddcccccccccccccddccccccccdcccccccccdd",
     ]
+
+    /// How many sectors have looked at the cell holding a position.
+    static func sectors(ra: Double, dec: Double) -> Int {
+        let row = min(max(Int((dec + 90) / cellDegrees), 0), rows.count - 1)
+        let cells = Array(rows[row])
+        let column = min(max(Int(ra.truncatingRemainder(dividingBy: 360) / cellDegrees), 0), cells.count - 1)
+        return Array("0123456789abcdefghijklmnopqrstuvwxyz").firstIndex(of: cells[column]) ?? 0
+    }
 }

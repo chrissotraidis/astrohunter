@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// What a project shows before a chat is opened: its question, how far the search has got, what the last run
-/// found, and the next step explained for someone new to archaeology.
+/// found, and the next step explained for someone new to it.
 struct ProjectOverview: View {
     @EnvironmentObject var app: AppState
     @EnvironmentObject var store: ProjectStore
@@ -45,7 +45,32 @@ struct ProjectOverview: View {
         return (date, String(body.prefix(520)) + (body.count > 520 ? "…" : ""))
     }
 
+    /// A star's search, stage by stage, from its case record.
+    private func skyStages(_ root: String, _ sky: SkyCase) -> [Stage] {
+        func count(_ file: String) -> Int {
+            (FileManager.default.contents(atPath: root + "/case/" + file).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [Any])?.count ?? 0
+        }
+        let observations = count("observations.json"), checks = count("checks.json"), opinions = count("opinions.json")
+        let predictions = sky.predictions.count, revealed = sky.reveals.count
+        let open = (sky.reasons["open"] as? [String])?.count ?? 0
+        return [
+            Stage(id: "terrain", icon: "tray.and.arrow.down", title: "Observations", plain: "What TESS and NEOWISE hold for the star, the later ones held back.",
+                  done: observations > 0, detail: observations == 0 ? "Not yet" : "\(observations) fetched"),
+            Stage(id: "screen", icon: "lock", title: "Predictions", plain: "Saved and sealed before anything held back is opened.",
+                  done: predictions > 0, detail: predictions == 0 ? "Not yet" : "\(predictions) saved"),
+            Stage(id: "reveal", icon: "eye", title: "Reveals", plain: "The held-back data opened, and every window measured.",
+                  done: predictions > 0 && revealed == predictions, detail: predictions == 0 ? "Nothing to reveal" : "\(revealed) of \(predictions) revealed"),
+            Stage(id: "check", icon: "checklist", title: "Checks", plain: "Catalogues, papers, the pixels, the quality flags and known asteroids.",
+                  done: checks > 0 && open == 0, detail: checks == 0 ? "Not yet" : open == 0 ? "\(checks) done" : "\(checks) done, \(open) still open"),
+            Stage(id: "second", icon: "person.2", title: "Second opinion", plain: "A different AI model looks at the find on its own.",
+                  done: opinions > 0, detail: opinions == 0 ? (revealed == 0 ? "After a reveal" : "Not yet") : "\(opinions) given"),
+            Stage(id: "decide", icon: "hand.point.up", title: "Your decision", plain: "You decide what the find is, with a reason.",
+                  done: !sky.decisions.isEmpty, detail: (sky.decisions.last?["words"] as? String) ?? "Not yet"),
+        ]
+    }
+
     private var stages: [Stage] {
+        if let root = store.current?.path, let sky = SkyCase.read(root) { return skyStages(root, sky) }
         let s = store.status, all = store.candidates
         let t = store.tally
         let decided = all.count - t.open, checked = t.checked, second = t.seconded, sourced = t.sourced
@@ -125,6 +150,33 @@ struct ProjectOverview: View {
         }
     }
 
+    /// What comes next for a star's project: the whole search, the reveal, the decision, or the report.
+    private func skyNext(_ sky: SkyCase, whole: ToolGuide.Workflow?) -> Next? {
+        let openSky = { app.tab = .map; if app.layout == .chat { app.layout = .split } }
+        if sky.predictions.isEmpty {
+            guard let whole, app.chat.live.isEmpty, app.chat.goals.isEmpty else { return nil }
+            return Next(title: "Start the search",
+                        what: "The agent lists what TESS and NEOWISE hold for this star, fetches the later observations held back, saves what each idea predicts, then reveals them and runs the checks.",
+                        after: "You get a short report, and the decision is yours. About 5 to 10 minutes.",
+                        icon: whole.icon, label: whole.title, action: { app.run(whole) })
+        }
+        if sky.reveals.count < sky.predictions.count {
+            return Next(title: "Reveal the later data",
+                        what: "\(sky.predictions.count - sky.reveals.count) prediction\(sky.predictions.count - sky.reveals.count == 1 ? " is" : "s are") saved and sealed. Open the held-back observations on the Sky page and see what each window shows.",
+                        after: "A prediction cannot change once its data is opened.", icon: "eye", label: "Open Sky", action: openSky)
+        }
+        if sky.decisions.isEmpty {
+            return Next(title: "Your turn\(app.firstName.isEmpty ? "" : ", " + app.firstName): decide \(sky.target["name"] as? String ?? "the target")",
+                        what: "Every prediction is revealed. The Sky page has what each window showed, the reasons for and against, and what is still open.",
+                        after: "Artefact, Known object, Other star or Worth a closer look, with your reason.", icon: "hand.point.up", label: "Decide", action: openSky,
+                        other: app.latestReport.map { report in ("Read the report", "The report this search ended with.", { app.reportShown = report }) })
+        }
+        return Next(title: "This search is finished",
+                    what: "Decided: \((sky.decisions.last?["words"] as? String) ?? ""). The report says what was found, and the research record keeps the detail.",
+                    after: "", icon: "checkmark.seal", label: app.latestReport == nil ? "Research record" : "Read the report",
+                    action: { if let report = app.latestReport { app.reportShown = report } else { app.showNotes("record") } })
+    }
+
     private var next: Next? {
         let all = store.candidates
         let open = all.filter { $0.status == "flagged" || $0.status == "ground_confirmed" }
@@ -142,6 +194,7 @@ struct ProjectOverview: View {
                         action: { if let report = app.latestReport { app.reportShown = report } else { app.showNotes("record") } },
                         other: ("Test another site", "Pick another known site to test on.", { app.testPicking = true }))
         }
+        if let root = store.current?.path, let sky = SkyCase.read(root) { return skyNext(sky, whole: whole) }
         // A project someone shared: the ground was looked at on their Mac, and what is left needs no download.
         if store.terrains.isEmpty, let before = store.screenedBefore {
             return Next(title: "Pick up where it was left",
@@ -227,7 +280,8 @@ struct ProjectOverview: View {
                     }
                 }
                 .arrives()
-                WherePanel().arrives()
+                // A star's position is on its Sky page; the map of an area is for Dighouse's ground searches.
+                if !(store.current.map { SkyCase.exists($0.path) } ?? false) { WherePanel().arrives() }
                 if let next {
                     let words = HStack(alignment: .top, spacing: 14) {
                         IconTile(name: next.icon, size: 38)

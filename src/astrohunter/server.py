@@ -1919,7 +1919,9 @@ def write_report(project: str, advice: str = "") -> dict:
     decision and what to try next. It is built from the project's records, so finish the records first.
 
     Call it last, after write_summary. Pass advice: two or three plain sentences on what you would try next and why.
-    No coordinates. It returns the candidates waiting for a person.
+    No coordinates. It returns the candidates waiting for a person. In a star's project the report is built from the
+    case record instead: what needs a decision first, then each prediction and its reveal, For, Against and Still open,
+    and the data used, in at most 400 words.
     """
     return report.write(Project(project).check(), advice)
 

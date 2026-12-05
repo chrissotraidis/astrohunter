@@ -165,7 +165,7 @@ final class AppState: ObservableObject {
 
     /// Ask a model what one lidar picture shows, in a throwaway chat, to see that it answers and can read images.
     func checkModel(_ id: String) {
-        guard let picture = Bundle.main.resourceURL?.appendingPathComponent("starts/borre.jpg").path else { return }
+        guard let picture = Bundle.main.resourceURL?.appendingPathComponent("tour/wise0855-s1.jpg").path else { return }
         if ModelInfo.viaClaudeCode(id), let claude = setup.claude {
             modelCheck[id] = (true, "Asking…")
             Task { @MainActor in modelCheck[id] = await ClaudeCode.describe(claude, model: id, picture: picture) }
@@ -179,7 +179,7 @@ final class AppState: ObservableObject {
                 guard let thread = (started["thread"] as? JSON)?["id"] as? String else { throw EngineError(message: "No chat was created.") }
                 checkJobs[thread] = id
                 _ = try await engine.request("turn/start", ["threadId": thread, "model": id, "input": [
-                    ["type": "text", "text": "This is a lidar picture of bare ground. In one short sentence, what does it show? Use no tools."],
+                    ["type": "text", "text": "This is a NEOWISE infrared picture of a patch of sky. In one short sentence, what does it show? Use no tools."],
                     ["type": "localImage", "path": picture]]])
             } catch {
                 modelCheck[id] = (false, error.localizedDescription)
@@ -1078,6 +1078,11 @@ final class AppState: ObservableObject {
 
     /// The stage a run is on: from the last tool its agent called, or else from what the project still lacks.
     func stage(of thread: String) -> (number: Int, title: String, icon: String) {
+        // A star's project has no tiles: the furthest stage the run's tools have reached says where it is.
+        if let root = store.current?.path, SkyCase.exists(root) {
+            let index = min(chat.furthest[thread] ?? 0, ToolGuide.stages.count - 1)
+            return (index + 1, ToolGuide.stages[index].title, ToolGuide.stages[index].icon)
+        }
         // Until every tile has been looked at, the project's own state says the stage: the agent often reads a source
         // while the ground downloads, and that is not the search being on stage 4. After that, the stage only moves forward,
         // so going back to cut another slice does not step it back.
@@ -1160,6 +1165,16 @@ final class AppState: ObservableObject {
             chat.note("The search stopped before it finished: \(why). The report covers what was done up to here.")
         }
         store.reloadIfChanged()
+        // A star's project: AstroHunter asks a different model about the revealed find itself, then writes the report.
+        if SkyCase.exists(path) {
+            if !secondOpinionModels.isEmpty, SkyCase.read(path)?.reveals.isEmpty == false {
+                reportAfterLooks = path
+                if let problem = await askSkyOpinion(path) { chat.note(problem + ". The report says what is missing.") }
+                reportAfterLooks = nil
+            }
+            await writeReport(path)
+            return
+        }
         // The second look has to come from a different model, so AstroHunter asks for it itself, then writes the report.
         if store.current?.path == path, !secondOpinionModels.isEmpty, let flow = ToolGuide.workflows.first(where: { $0.id == "second" }), state(of: flow).ready {
             reportAfterLooks = path
@@ -1174,6 +1189,19 @@ final class AppState: ObservableObject {
         guard secondLookBusy == nil, secondLookQueue.isEmpty, let path = reportAfterLooks else { return }
         reportAfterLooks = nil
         Task { @MainActor in await writeReport(path) }
+    }
+
+    /// Ask the second-opinion models in Settings, in order, until one that did not make the star's prediction answers.
+    /// Returns what went wrong, or nil when an opinion was recorded.
+    func askSkyOpinion(_ root: String) async -> String? {
+        let models = secondOpinionModels.map { "\($0)=\(secondOpinionLabel($0))" }.joined(separator: "|")
+        do {
+            let reply = try await engine.callTool("ask_sky_opinion", ["project": root, "models": models])
+            let parsed = (try? JSONSerialization.jsonObject(with: Data(reply.utf8))) as? JSON
+            guard parsed?["opinion"] is NSNull || parsed?["opinion"] == nil else { return nil }
+            let why = ((parsed?["tried"] as? [JSON]) ?? []).compactMap { $0["reason"] as? String }.first ?? "no model answered"
+            return "No second opinion: \(why)"
+        } catch { return "The second opinion was not asked: \(error.localizedDescription)" }
     }
 
     /// Rebuild the search report from the project's records and show it, when its project is the one open.
@@ -1277,6 +1305,12 @@ final class AppState: ObservableObject {
     /// Decide opened before that said nothing waited.
     func decide(in project: ProjectRef, on id: String? = nil, limit: Int? = nil) {
         open(project)
+        // A star is decided on its Sky page.
+        if SkyCase.exists(project.path) {
+            tab = .map
+            if layout == .chat { layout = .split }
+            return
+        }
         Task { @MainActor in
             for _ in 0..<150 {
                 if store.current?.path == project.path, !store.candidates.isEmpty, id == nil || store.candidate(id) != nil { break }

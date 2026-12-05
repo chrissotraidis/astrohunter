@@ -113,6 +113,10 @@ def write(p: Project, advice: str = "") -> dict:
 
 def _compose(p: Project, advice: str) -> tuple[str, list[dict]]:
     """The report's text from the project's records as they are now, and the finds it puts to a person."""
+    if (p.root / "case" / "target.json").exists():
+        # A star's project reports from its case record.
+        from . import sky_report
+        return sky_report.compose(p, advice)
     info = p.load("project", {}) or {}
     terrains, tiles = record.facts(p)
     records = ledger.everything(p)

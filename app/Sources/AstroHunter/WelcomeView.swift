@@ -37,7 +37,7 @@ struct WelcomeView: View {
                 if page == 0, setup.engineBusy || setup.toolsBusy {
                     DigIndicator(size: 13)
                     Text(setup.engineBusy ? "Getting ready: downloading the Codex engine from OpenAI's releases on GitHub."
-                         : "Getting ready: preparing the archaeology tools, a few minutes.")
+                         : "Getting ready: preparing the astronomy tools, a few minutes.")
                         .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
@@ -46,12 +46,12 @@ struct WelcomeView: View {
                 }
                 if app.onboarded { Button("Close guide") { app.showWelcome = false }.buttonStyle(SecondaryButton()) }
                 else if page == 2, app.modelReady || !app.searchesFromClaude {
-                    Button("Skip for now") { app.finishOnboarding() }.buttonStyle(SecondaryButton()).help("Go to Home. The guided search stays there.")
+                    Button("Skip for now") { app.finishOnboarding() }.buttonStyle(SecondaryButton()).help("Go to Home. The stars to start with stay there.")
                 }
                 if page == 2, !app.modelReady, app.searchesFromClaude {
                     Button("Go to Home") { app.finishOnboarding() }.buttonStyle(PrimaryButton()).keyboardShortcut(.defaultAction)
                 } else if page == 2 {
-                    Button("Start the guided search") { guided() }
+                    Button("Start with TIC 1504460") { guided() }
                         .buttonStyle(PrimaryButton()).disabled(!app.modelReady)
                         .keyboardShortcut(.defaultAction)
                 } else {
@@ -108,17 +108,17 @@ struct WelcomeView: View {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 64, height: 64)
                 Text("AstroHunter").font(.system(size: 40 * Theme.scale, weight: .bold))
             }
-            Text("Open archaeology on your Mac. An AI agent searches public lidar for places people built, and checks each find. You decide what it is.")
+            Text("Help find what changed in the sky. An AI agent works through public telescope data, saves its prediction before it looks, and checks each find. You decide what it is.")
                 .font(.system(size: 18 * Theme.scale)).foregroundStyle(Theme.dim).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 8) {
-                ForestReveal(height: 300)
-                Text("Lidar is a laser scan from an aircraft that sees the ground through the trees. Drag the handle, at Serpent Mound in Ohio.")
+                HeroBlink().frame(height: 300)
+                Text("WISE 0855−0714, the coldest known brown dwarf, in four NEOWISE seasons from 2014 to 2024. It moves; the stars do not. Drag the handle.")
                     .font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.faint).fixedSize(horizontal: false, vertical: true)
             }
             HStack(alignment: .top, spacing: 10) {
-                point("dig.grid", "The agent searches", "It fetches open lidar, takes the trees away, and looks at every tile.")
-                point("dig.layers", "Every find is checked", "A slice, a second model's opinion, open maps, and what is published.")
-                point("person", "You decide", "Nothing is called new. Locations stay on this Mac.")
+                point("scope", "The agent searches", "It fetches TESS light curves and NEOWISE images, and saves what it predicts before opening the later data.")
+                point("checklist", "Every find is checked", "The pixels, the quality flags, the catalogues, known asteroids, what is published, and a second model.")
+                point("person", "You decide", "Nothing is called new. Every step is kept, so a colleague can check it.")
             }
             .fixedSize(horizontal: false, vertical: true)
         }
@@ -142,8 +142,8 @@ struct WelcomeView: View {
                 .font(.system(size: 16 * Theme.scale)).foregroundStyle(Theme.dim).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 12) {
                 claudeStep(1, "Open Claude Code", "In Terminal, type claude.")
-                claudeStep(2, "Ask for a search", "For a first one: “Use AstroHunter to search Serpent Mound in Ohio and report back.”")
-                claudeStep(3, "Decide here", "The project shows in AstroHunter's sidebar with its finds, each waiting for your decision.")
+                claudeStep(2, "Ask for a search", "For a first one: “Use AstroHunter to test TIC 1504460's two dips and report back.”")
+                claudeStep(3, "Decide here", "The project shows in AstroHunter's sidebar with its star, waiting for your decision.")
             }
             .padding(16).frame(maxWidth: .infinity, alignment: .leading).panel()
             Text("The chat inside AstroHunter stays off until you add ChatGPT or an OpenAI key, in Settings.")
@@ -165,36 +165,36 @@ struct WelcomeView: View {
     private var first: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Your first search").font(.system(size: 32 * Theme.scale, weight: .bold))
-            Text("Start with a guided search of a place everyone knows. It shows every step, and ends with your own decision.")
+            Text("Start with a star that dipped twice. Its prediction is saved and the later data held back, so you open them yourself and decide.")
                 .font(.system(size: 16 * Theme.scale)).foregroundStyle(Theme.dim).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
-            StartTile(icon: "dig.trowel", title: "The guided first search",
-                      text: "Ten minutes at Serpent Mound in Ohio, a step at a time: get the ground, look at it, open a find, read the record and decide.",
+            StartTile(icon: "scope", title: "Your first star",
+                      text: "TIC 1504460, a few minutes: reveal the later TESS sectors, run the checks, ask a second model and decide.",
                       strong: true, grow: 1.12) { guided() }
                 .disabled(!app.modelReady)
             Text("Or go straight to your own").font(.system(size: 15 * Theme.scale, weight: .semibold)).padding(.top, 8)
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10, alignment: .top), GridItem(.flexible(), spacing: 10, alignment: .top)], spacing: 10) {
                 StartTile(icon: "sparkle.magnifyingglass", title: "Find something",
-                          text: "The agent picks a region with open lidar and little on record, and searches it for as long as you choose.",
+                          text: "The agent picks stars with public data and little on record, tests them, and works for as long as you choose.",
                           tint: Theme.clay, grow: 1.12) {
                     app.finishOnboarding()
                     if let flow = ToolGuide.workflows.first(where: { $0.id == "timed-research" }) { app.run(flow) }
                 }
-                StartTile(icon: "map", title: "Pick a place",
-                          text: "Click anywhere on the map with open lidar and start a search there.", tint: Theme.sky, grow: 1.12) {
+                StartTile(icon: "map", title: "Pick a star",
+                          text: "Name a star, a catalogue number or a position, or click the sky, and start a project there.", tint: Theme.sky, grow: 1.12) {
                     app.finishOnboarding()
                     app.startProject()
                 }
             }
             .disabled(!app.modelReady)
-            Text("Home has more: known sites to learn on, open surveys, and a test that scores the agent on a famous site.")
+            Text("Home has more: a second star to start with, WISE 0855−0714, and ways to have the agent suggest a target.")
                 .font(.system(size: 13.5 * Theme.scale)).foregroundStyle(Theme.faint).fixedSize(horizontal: false, vertical: true)
         }
     }
 
-    /// Leave the guide for the first-project tutorial: one real search, a step at a time.
+    /// Leave the guide for the first star: TIC 1504460 set up with its prediction saved, opened on its Sky page.
     private func guided() {
         app.finishOnboarding()
-        app.startTutorial()
+        Task { await app.startExample("tic-1504460") }
     }
 
     private func point(_ icon: String, _ title: String, _ text: String) -> some View {
@@ -239,12 +239,12 @@ struct SetupChecklist: View {
                     }
                 }
                 Hairline()
-                step(1, done: setup.toolsReady, busy: setup.toolsBusy, "The archaeology tools",
-                     setup.toolsReady ? "\(ToolGuide.toolCount) tools that fetch lidar, check finds and keep records."
+                step(1, done: setup.toolsReady, busy: setup.toolsBusy, "The astronomy tools",
+                     setup.toolsReady ? "\(ToolGuide.toolCount) tools that fetch light curves and images, check finds and keep records."
                      : setup.toolsSource == nil ? "The tools are missing from this copy of AstroHunter."
                      : setup.uv == nil ? "Needs uv, a small program that runs the tools. A downloaded AstroHunter carries it; this copy does not, so install it, then check again."
                      : setup.toolsBusy ? "Preparing \(ToolGuide.toolCount) tools. This takes a few minutes the first time."
-                     : (setup.toolsProblem ?? "\(ToolGuide.toolCount) tools that fetch lidar, check finds and keep records. Preparing them takes a few minutes the first time."),
+                     : (setup.toolsProblem ?? "\(ToolGuide.toolCount) tools that fetch light curves and images, check finds and keep records. Preparing them takes a few minutes the first time."),
                      link: setup.uv == nil ? ("Get uv", "https://docs.astral.sh/uv/getting-started/installation/") : nil) {
                     if !setup.toolsReady, !setup.toolsBusy, setup.uv != nil, setup.toolsSource != nil {
                         Button(setup.toolsProblem == nil ? "Prepare them" : "Try again") { Task { await setup.prepareTools(); await app.boot() } }
@@ -253,7 +253,7 @@ struct SetupChecklist: View {
                 }
                 Hairline()
                 step(2, done: thinks, busy: signingIn || (current == 2 && app.starting), "A model to think with",
-                     !app.modelReady && app.searchesFromClaude ? "Claude, through Claude Code. It runs the search with AstroHunter's tools, and you decide the finds here."
+                     !app.modelReady && app.searchesFromClaude ? "Claude, through Claude Code. It runs the search with AstroHunter's tools, and you decide here."
                      : app.modelReady ? "\(engine.account.map { "Signed in as \($0). " } ?? "")\(engine.models.count) models, from Codex\(engine.models.contains { $0.id.contains("/") } ? " and the OpenCodex router" : "")."
                      : signingIn ? "Finish signing in in your browser. This page moves on by itself."
                      : signInProblem ?? (engine.account != nil ? (engine.problem ?? "Signed in. Reading the models.")
@@ -271,7 +271,7 @@ struct SetupChecklist: View {
                 Button("Check again") { Task { await app.boot() } }.buttonStyle(SecondaryButton()).disabled(app.starting)
                 if app.starting { DigIndicator() }
                 if app.modelReady {
-                    Text("Looking at tiles needs a model that reads images. You can change the model at any time from the chat.")
+                    Text("Second opinions need a model that reads images. You can change the model at any time from the chat.")
                         .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -285,7 +285,7 @@ struct SetupChecklist: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("A Claude account").font(.system(size: 14.5 * Theme.scale, weight: .semibold))
                 Text(claudeProblem ?? (setup.claude != nil
-                     ? "Claude Code is on this Mac. It gets AstroHunter's tools and runs the search on your Claude plan. You decide the finds here."
+                     ? "Claude Code is on this Mac. It gets AstroHunter's tools and runs the search on your Claude plan. You decide here."
                      : "Needs Claude Code on this Mac. It then gets AstroHunter's tools and runs the search on your Claude plan."))
                     .foregroundStyle(claudeProblem == nil ? Theme.dim : Theme.amber).fixedSize(horizontal: false, vertical: true)
             }

@@ -40,6 +40,8 @@ struct StarView: View {
     @EnvironmentObject var store: ProjectStore
     @State private var sky: SkyCase?
     @State private var chosen: Double?
+    /// The prediction open below the list, when the case holds more than one.
+    @State private var picked: String?
     @State private var decision = ""
     @State private var reason = ""
     @State private var busy = false
@@ -55,7 +57,8 @@ struct StarView: View {
             VStack(alignment: .leading, spacing: 20) {
                 if let sky {
                     header(sky.target)
-                    if let prediction = sky.predictions.last {
+                    if sky.predictions.count > 1 { predictionList(sky) }
+                    if let prediction = sky.predictions.first(where: { $0["id"] as? String == picked }) ?? sky.predictions.last {
                         if prediction["kind"] as? String == "motion_track" {
                             blinkSection(prediction, sky)
                         } else {
@@ -117,6 +120,63 @@ struct StarView: View {
 
     // MARK: the prediction and its windows
 
+    /// How far a prediction's reveal supports it: windows that dimmed or landed, less those that did not.
+    /// Unrevealed predictions sort last.
+    private static func strength(_ reveal: JSON?) -> Int {
+        guard let windows = reveal?["windows"] as? [JSON] else { return Int.min }
+        return windows.reduce(0) { total, w in
+            switch w["state"] as? String {
+            case "both_dim", "dims", "lands": return total + 1
+            case "disagree", "no_dip", "misses": return total - 1
+            default: return total
+            }
+        }
+    }
+
+    /// Every prediction on the target, the best supported first, so the strongest lead is at the top as a search goes on.
+    private func predictionList(_ sky: SkyCase) -> some View {
+        let ordered = sky.predictions.sorted { a, b in
+            Self.strength(sky.reveals[a["id"] as? String ?? ""]) > Self.strength(sky.reveals[b["id"] as? String ?? ""])
+        }
+        let open = picked ?? (sky.predictions.last?["id"] as? String)
+        return PageSection(title: "\(sky.predictions.count) predictions", caption: "The best supported first. Press one to open it below.") {
+            VStack(spacing: 0) {
+                ForEach(Array(ordered.enumerated()), id: \.offset) { i, p in
+                    let pid = p["id"] as? String ?? ""
+                    if i > 0 { Hairline() }
+                    Button { picked = pid; chosen = nil } label: {
+                        HStack(spacing: 10) {
+                            Text(pid).font(.system(size: 13.5 * Theme.scale, weight: .semibold))
+                            Text(summary(p)).font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.dim).lineLimit(1)
+                            Spacer()
+                            Text(revealWords(sky.reveals[pid])).font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint).lineLimit(1)
+                        }
+                        .padding(.horizontal, 14).padding(.vertical, 10)
+                        .background(open == pid ? Theme.ink.opacity(0.07) : .clear).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .panel()
+        }
+    }
+
+    private func summary(_ p: JSON) -> String {
+        if let period = (p["basis"] as? JSON)?["period_days"] as? Double { return String(format: "an orbit of %.3f days", period) }
+        return "a track through earlier seasons"
+    }
+
+    /// What a reveal showed, counted by kind of window, such as "2 dim · 1 no dip".
+    private func revealWords(_ reveal: JSON?) -> String {
+        guard let windows = reveal?["windows"] as? [JSON] else { return "Not revealed" }
+        var counts: [(String, Int)] = []
+        for w in windows {
+            let words = (w["words"] as? String ?? "").lowercased()
+            if let i = counts.firstIndex(where: { $0.0 == words }) { counts[i].1 += 1 } else { counts.append((words, 1)) }
+        }
+        return counts.map { "\($0.1) \($0.0)" }.joined(separator: " · ")
+    }
+
     private func predictionSection(_ p: JSON, _ sky: SkyCase) -> some View {
         let pid = p["id"] as? String ?? ""
         let reveal = sky.reveals[pid]
@@ -125,7 +185,7 @@ struct StarView: View {
                 if let reveal {
                     windowsRevealed(reveal)
                     if let center = chosen ?? (reveal["windows"] as? [JSON])?.first?["center"] as? Double {
-                        chart(sky.drawn[pid] ?? [], center: center, duration: (p["basis"] as? JSON)?["duration_hours"] as? Double ?? 0)
+                        WindowChart(drawn: sky.drawn[pid] ?? [], center: center, duration: (p["basis"] as? JSON)?["duration_hours"] as? Double ?? 0)
                     }
                     Text("Two reductions of one sector are one observation of the sky. Only the sign is read: no false-alarm probability is estimated.")
                         .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint).fixedSize(horizontal: false, vertical: true)
@@ -311,48 +371,6 @@ struct StarView: View {
 
     // MARK: the light curve around a window
 
-    private struct Point: Identifiable {
-        let id: Int
-        let hours: Double, ppt: Double, reduction: String
-    }
-
-    private func chart(_ drawn: [JSON], center: Double, duration: Double) -> some View {
-        let here = drawn.filter { abs(($0["center"] as? Double ?? 0) - center) < 1e-6 }
-        var points: [Point] = []
-        for series in here {
-            let reduction = series["reduction"] as? String ?? "?"
-            for p in (series["points"] as? [[Double]]) ?? [] where p.count == 2 {
-                points.append(Point(id: points.count, hours: p[0], ppt: p[1], reduction: reduction))
-            }
-        }
-        let sector = here.first?["sector"] as? String ?? "?"
-        return VStack(alignment: .leading, spacing: 8) {
-            if points.isEmpty {
-                Text("No observations in this window to draw.").font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.dim)
-                    .frame(maxWidth: .infinity, minHeight: 120)
-            } else {
-                Chart {
-                    RectangleMark(xStart: .value("Start", -duration / 2), xEnd: .value("End", duration / 2))
-                        .foregroundStyle(Theme.amber.opacity(0.14))
-                    RuleMark(y: .value("No change", 0)).foregroundStyle(Theme.line)
-                    ForEach(points) { p in
-                        PointMark(x: .value("Hours from the predicted centre", p.hours), y: .value("Brightness change (ppt)", p.ppt))
-                            .symbolSize(10)
-                            .foregroundStyle(by: .value("Reduction", p.reduction))
-                    }
-                }
-                .chartForegroundStyleScale(["SPOC": Theme.accent, "QLP": Theme.primary])
-                .chartXScale(domain: -15...15)
-                .chartXAxisLabel("Hours from the predicted centre")
-                .chartYAxisLabel("Brightness change (ppt)")
-                .frame(height: 260)
-            }
-            Text(String(format: "TESS sector %@, each reduction against its own median. Times in BTJD (TDB). Shaded: the predicted %.2f-hour window.", sector, duration))
-                .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint).fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(14).panel()
-    }
-
     // MARK: deciding
 
     private func decide(_ sky: SkyCase) -> some View {
@@ -438,15 +456,7 @@ struct StarView: View {
         guard let root = store.current?.path else { return }
         busy = true; problem = ""
         defer { busy = false }
-        let models = app.secondOpinionModels.map { "\($0)=\(app.secondOpinionLabel($0))" }.joined(separator: "|")
-        do {
-            let reply = try await app.engine.callTool("ask_sky_opinion", ["project": root, "models": models])
-            let parsed = (try? JSONSerialization.jsonObject(with: Data(reply.utf8))) as? JSON
-            if parsed?["opinion"] is NSNull || parsed?["opinion"] == nil {
-                let why = ((parsed?["tried"] as? [JSON]) ?? []).compactMap { $0["reason"] as? String }.first ?? "no model answered"
-                problem = "No second opinion: \(why)"
-            }
-        } catch { problem = "The second opinion was not asked: \(error.localizedDescription)" }
+        problem = await app.askSkyOpinion(root) ?? ""
         reload()
     }
 
@@ -471,5 +481,54 @@ struct StarView: View {
             decision = ""; reason = ""
         } catch { problem = "The decision was not saved: \(error.localizedDescription)" }
         reload()
+    }
+}
+
+/// The light curve around one predicted window: each reduction's points against hours from the predicted centre, with
+/// the window shaded. Used on the Sky page and in the Toolbox's walkthrough.
+struct WindowChart: View {
+    let drawn: [JSON]
+    let center: Double, duration: Double
+
+    private struct Point: Identifiable {
+        let id: Int
+        let hours: Double, ppt: Double, reduction: String
+    }
+
+    var body: some View {
+        let here = drawn.filter { abs(($0["center"] as? Double ?? 0) - center) < 1e-6 }
+        var points: [Point] = []
+        for series in here {
+            let reduction = series["reduction"] as? String ?? "?"
+            for p in (series["points"] as? [[Double]]) ?? [] where p.count == 2 {
+                points.append(Point(id: points.count, hours: p[0], ppt: p[1], reduction: reduction))
+            }
+        }
+        let sector = here.first?["sector"] as? String ?? "?"
+        return VStack(alignment: .leading, spacing: 8) {
+            if points.isEmpty {
+                Text("No observations in this window to draw.").font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.dim)
+                    .frame(maxWidth: .infinity, minHeight: 120)
+            } else {
+                Chart {
+                    RectangleMark(xStart: .value("Start", -duration / 2), xEnd: .value("End", duration / 2))
+                        .foregroundStyle(Theme.amber.opacity(0.14))
+                    RuleMark(y: .value("No change", 0)).foregroundStyle(Theme.line)
+                    ForEach(points) { p in
+                        PointMark(x: .value("Hours from the predicted centre", p.hours), y: .value("Brightness change (ppt)", p.ppt))
+                            .symbolSize(10)
+                            .foregroundStyle(by: .value("Reduction", p.reduction))
+                    }
+                }
+                .chartForegroundStyleScale(["SPOC": Theme.accent, "QLP": Theme.primary])
+                .chartXScale(domain: -15...15)
+                .chartXAxisLabel("Hours from the predicted centre")
+                .chartYAxisLabel("Brightness change (ppt)")
+                .frame(height: 260)
+            }
+            Text(String(format: "TESS sector %@, each reduction against its own median. Times in BTJD (TDB). Shaded: the predicted %.2f-hour window.", sector, duration))
+                .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(14).panel()
     }
 }

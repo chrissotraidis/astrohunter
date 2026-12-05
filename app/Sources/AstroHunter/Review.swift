@@ -47,6 +47,23 @@ struct ReportSheet: View {
                 if store.isBlindTest {
                     Text("A blind test: its finds are scored against the published key, so none waits for your decision.")
                         .font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.dim)
+                } else if let root = store.current?.path, let sky = SkyCase.read(root) {
+                    // A star's project: the target is the one thing to decide, on its Sky page.
+                    HStack(spacing: 12) {
+                        Text(sky.decisions.isEmpty ? "\(sky.target["name"] as? String ?? "The target") waits for your decision."
+                             : "Decided: \((sky.decisions.last?["words"] as? String) ?? "").")
+                            .font(.system(size: 13 * Theme.scale, weight: sky.decisions.isEmpty ? .medium : .regular))
+                            .foregroundStyle(sky.decisions.isEmpty ? Theme.text : Theme.dim)
+                        Spacer(minLength: 8)
+                        if sky.decisions.isEmpty {
+                            Button("Decide") {
+                                app.reportShown = nil
+                                app.tab = .map
+                            }
+                            .buttonStyle(PrimaryButton()).keyboardShortcut(.defaultAction)
+                            .help("Opens the Sky page, where the target is decided.")
+                        }
+                    }
                 } else {
                     // The same counts as Home and the project page: what needs a person, what to agree with, what stays on the map.
                     HStack(spacing: 12) {
