@@ -193,7 +193,7 @@ def record_results(p: Project, pid: str, results: list[dict], method: str) -> di
 def load(p: Project) -> dict:
     """The whole case, with every prediction checked against its seal."""
     return {"target": _read(_path(p, "target.json")), "observations": observations(p),
-            "predictions": predictions(p), "reveals": reveals(p), "decisions": decisions(p)}
+            "predictions": predictions(p), "reveals": reveals(p), "decisions": decisions(p), "marks": marks(p)}
 
 
 WINDOW_STATES = {
@@ -389,3 +389,27 @@ def available(p: Project, observation_id: str) -> dict | None:
             if o["id"] == observation_id:
                 return o
     return None
+
+def openable(p: Project, observation_id: str) -> bool:
+    """Whether an observation may be read: fetched open, or opened by a reveal."""
+    o = next((o for o in observations(p) if o["id"] == observation_id), None)
+    return o is not None and (not o.get("held_back") or observation_id in _opened(p))
+
+
+def marks(p: Project) -> list[dict]:
+    return _read(_path(p, "marks.json"), [])
+
+
+def add_mark(p: Project, time_btjd: float, note: str, by: str, observation_id: str = "", phase: float | None = None) -> dict:
+    """A person's own mark on a light curve: where they see a dip, in BTJD (and its phase when folded), with their note.
+    It is their reading, kept beside the code's measurements, never in place of them."""
+    if not by.strip():
+        raise ValueError("A mark needs the name of the person making it.")
+    entry = {"time_btjd": round(float(time_btjd), 5), "phase": None if phase is None else round(float(phase), 4),
+             "observation_id": observation_id, "note": note.strip(), "by": by.strip(), "marked": _now()}
+    with p.locked("case-marks"):
+        listed = marks(p)
+        listed.append(entry)
+        _write(_path(p, "marks.json"), listed)
+    commit(p.root, f"Mark at BTJD {entry['time_btjd']:.3f}, by {entry['by']}")
+    return entry
