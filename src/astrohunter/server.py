@@ -18,9 +18,9 @@ from pathlib import Path
 from mcp.server.mcpserver import Image, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
-from . import answers, archives, case, checks, discover, images, ledger, lightcurves, national, record, report, section, skychecks, sources, system, tiles
+from . import answers, archives, case, checks, discover, images, ledger, lightcurves, national, record, report, section, skychecks, sources, system, tiles, targets
 from . import terrain as T
-from .project import Project, commit
+from .project import Project, commit, slug
 
 mcp = MCPServer(
     "astrohunter",
@@ -409,6 +409,31 @@ def start_example(example: str) -> dict:
     later observations held back, and the prediction saved, ready to reveal. An example already set up is returned as it is."""
     from . import examples
     return examples.start(example)
+
+
+@tool
+def start_target(query: str, question: str, name: str = "") -> dict:
+    """Make a new project about a star or field: a position, a TIC number or a name, as find_target reads it. The project
+    goes in the projects folder, in its own folder and history, with the target in its case record. Returns its folder.
+    If the target is not found, nothing is made."""
+    from .project import new_folder
+    found = archives.find_target(query)
+    if found["status"] != "found":
+        return found
+    t = found["target"]
+    title = name.strip() or t["name"]
+    p = Project.create(new_folder(slug(title)), title, question.strip() or f"What has changed at {title}?", [])
+    case.set_target(p, t["name"], t["ra_deg"], t["dec_deg"], t["ids"], t["frame"], t["epoch"], t["source"])
+    known = targets.duotransit(t["ids"].get("TIC", ""))
+    return {"project": str(p.root), "target": t, "published_two_dips": known}
+
+
+@tool
+def suggest_two_dip_targets(count: int = 3, skip: str = "") -> dict:
+    """Stars to test with a saved prediction, from Hawthorn et al. 2024's 85 TESS duotransit candidates: each dipped
+    twice about two years apart, so many orbits fit, and has later TESS sectors that can test them. skip is TIC numbers
+    separated by commas. Check each against TESS Objects of Interest (check_target) before calling it unstudied."""
+    return {"targets": targets.two_dip_targets(count, [s.strip() for s in skip.split(",") if s.strip()]), "source": targets.SOURCE}
 
 
 @tool

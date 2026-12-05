@@ -599,13 +599,14 @@ private struct EmptyChat: View {
         let all = ToolGuide.workflows
         guard store.current != nil else { return all.filter { $0.scope == .general && $0.id != "research" } }
         let ready = all.filter { $0.scope == .project && app.state(of: $0).ready }
+        if let root = store.current?.path, SkyCase.exists(root) { return ready.filter { ["full", "terrain", "screen", "check"].contains($0.id) } }
         if store.status.tiles == 0 { return ready.filter { ["full", "terrain"].contains($0.id) } }
         return Array(ready.filter { !["full", "terrain"].contains($0.id) }.prefix(4))
     }
 
     private var heading: (String, String) {
         if store.current == nil {
-            return ("What are you looking for?", "Every chat has the archaeology tools, so the agent can look things up in the open data as it answers.")
+            return ("What are you looking for?", "Every chat has the astronomy tools, so the agent can look things up in the public archives as it answers.")
         }
         if store.status.tiles == 0, !store.terrains.isEmpty {
             return ("Where should we start?", "The bare ground is built but not cut into tiles yet. Cut it from the map, or run the whole search.")
@@ -618,10 +619,10 @@ private struct EmptyChat: View {
 
     /// Questions that show what the tools can answer before there is a project.
     private let questions: [(String, String)] = [
-        ("dig.mound", "Is there open lidar over the Newark Earthworks in Ohio?"),
-        ("dig.grid", "Which open surveys cover the Maya lowlands, and what is recorded near each?"),
-        ("dig.layers", "Which open archives do archaeologists use, and how big are they?"),
-        ("dig.sieve", "What has been published about Angel Mounds in Indiana?"),
+        ("scope", "Which TESS sectors observed TIC 1504460, and what do they show?"),
+        ("sparkles", "How fast does WISE 0855-0714 move across the sky?"),
+        ("books.vertical", "Which public archives hold TESS and NEOWISE data, and what is in each?"),
+        ("doc.text", "What has been published about stars that dipped twice in TESS?"),
     ]
 
     var body: some View {
