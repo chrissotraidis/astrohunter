@@ -8,6 +8,7 @@ struct SkyCase {
     var reveals: [String: JSON] = [:]
     var drawn: [String: [JSON]] = [:]
     var decisions: [JSON] = []
+    var reasons: JSON = [:]
 
     static func exists(_ root: String) -> Bool { FileManager.default.fileExists(atPath: root + "/case/target.json") }
 
@@ -27,6 +28,7 @@ struct SkyCase {
             found.drawn[pid] = files(root + "/case/windows/" + pid).compactMap { json(root + "/case/windows/" + pid + "/" + $0) as? JSON }
         }
         found.decisions = json(root + "/case/decisions.json") as? [JSON] ?? []
+        found.reasons = json(root + "/case/reasons.json") as? JSON ?? [:]
         return found
     }
 }
@@ -350,8 +352,24 @@ struct StarView: View {
     // MARK: deciding
 
     private func decide(_ sky: SkyCase) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let before = sky.reasons["before_closer_look"] as? [String] ?? []
+        let blocked = decision == "closer_look" && !before.isEmpty
+        return VStack(alignment: .leading, spacing: 12) {
             Text("Decide").font(.system(size: 16 * Theme.scale, weight: .semibold))
+            HStack(alignment: .top, spacing: 16) {
+                reasonList("For", sky.reasons["for"] as? [String] ?? [], icon: "plus.circle", color: Theme.green)
+                reasonList("Against", sky.reasons["against"] as? [String] ?? [], icon: "minus.circle", color: Theme.amber)
+            }
+            if let open = sky.reasons["open"] as? [String], !open.isEmpty {
+                reasonList("Still open", open, icon: "circle.dashed", color: Theme.faint)
+            }
+            HStack(spacing: 10) {
+                Text(sky.reasons.isEmpty ? "No checks yet. They search the catalogues, the quality flags, the pixels and known asteroids."
+                     : "Run the checks again after new observations.")
+                    .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+                Button { Task { await checkNow() } } label: { Text(busy ? "Checking…" : "Run the checks") }
+                    .buttonStyle(SecondaryButton()).disabled(busy)
+            }
             if let latest = sky.decisions.last {
                 Text("\(latest["words"] as? String ?? ""), by \(latest["by"] as? String ?? "") on \(Self.day(latest["decided"] as? String)): \(latest["reason"] as? String ?? "")")
                     .font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
@@ -373,10 +391,39 @@ struct StarView: View {
             TextField("Your reason", text: $reason, axis: .vertical).textFieldStyle(.roundedBorder).lineLimit(1...3)
             Button { Task { await decideNow() } } label: { Text(busy ? "Saving…" : "Save decision") }
                 .buttonStyle(PrimaryButton())
-                .disabled(busy || decision.isEmpty || reason.trimmingCharacters(in: .whitespaces).isEmpty)
-                .help(decision.isEmpty ? "Choose a decision first" : reason.isEmpty ? "Give a reason" : "Saved with your name, \(app.userName)")
+                .disabled(busy || decision.isEmpty || reason.trimmingCharacters(in: .whitespaces).isEmpty || blocked)
+                .help(decision.isEmpty ? "Choose a decision first" : blocked ? "Not yet: " + before.joined(separator: "; ")
+                      : reason.isEmpty ? "Give a reason" : "Saved with your name, \(app.userName)")
+            if blocked {
+                Label("Not yet: " + before.joined(separator: "; ") + ".", systemImage: "lock")
+                    .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(16).panel()
+    }
+
+    private func reasonList(_ title: String, _ items: [String], icon: String, color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.system(size: 13 * Theme.scale, weight: .semibold)).foregroundStyle(Theme.dim)
+            if items.isEmpty {
+                Text("None yet").font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint)
+            }
+            ForEach(items, id: \.self) { item in
+                Label { Text(item).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: icon).foregroundStyle(color) }
+                    .font(.system(size: 12.5 * Theme.scale))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func checkNow() async {
+        guard let root = store.current?.path else { return }
+        busy = true; problem = ""
+        defer { busy = false }
+        do {
+            _ = try await app.engine.callTool("check_target", ["project": root])
+        } catch { problem = "The checks did not finish: \(error.localizedDescription)" }
+        reload()
     }
 
     // MARK: actions, through the tools
