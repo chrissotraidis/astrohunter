@@ -1,0 +1,11 @@
+{
+ "name": "Shared fixture",
+ "question": "Which banks in the north field are built?",
+ "bbox": [
+  0.0,
+  51.0,
+  0.01,
+  51.01
+ ],
+ "created": "2026-12-01"
+}

@@ -1,0 +1,48 @@
+{
+ "t1-r000c000": {
+  "terrain": "t1",
+  "window": [
+   0,
+   0,
+   500,
+   500
+  ],
+  "status": "screened",
+  "verdict": "built",
+  "note": "A straight bank with a ditch beside it",
+  "model": "model-a"
+ },
+ "t1-r000c001": {
+  "terrain": "t1",
+  "window": [
+   0,
+   500,
+   500,
+   500
+  ],
+  "status": "unscreened"
+ },
+ "t1-r001c000": {
+  "terrain": "t1",
+  "window": [
+   500,
+   0,
+   500,
+   500
+  ],
+  "status": "unreadable"
+ },
+ "t2-r000c000": {
+  "terrain": "t2",
+  "window": [
+   0,
+   0,
+   500,
+   500
+  ],
+  "status": "screened",
+  "verdict": "nothing",
+  "note": "Ploughed flat",
+  "model": "model-a (sorted in bulk)"
+ }
+}

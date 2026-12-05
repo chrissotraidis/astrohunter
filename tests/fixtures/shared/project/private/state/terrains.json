@@ -1,0 +1,39 @@
+{
+ "t1": {
+  "dataset": "usgs:TEST_2020",
+  "area_km2": 0.5,
+  "ground_points_per_m2": 6.2,
+  "res": 0.5,
+  "box": [
+   500000.0,
+   5650000.0,
+   500700.0,
+   5650700.0
+  ],
+  "epsg": 32631,
+  "source": "USGS 3DEP",
+  "collected": "2020",
+  "file": "data/terrain/t1.tif",
+  "area": "North field",
+  "lonlat": [
+   0.0,
+   51.0,
+   0.01,
+   51.01
+  ]
+ },
+ "t2": {
+  "dataset": "own:my-survey.tif",
+  "area_km2": 0.25,
+  "ground_points_per_m2": 0,
+  "res": 1,
+  "box": [
+   500700.0,
+   5650000.0,
+   501200.0,
+   5650500.0
+  ],
+  "epsg": 32631,
+  "file": "data/terrain/t2.tif"
+ }
+}

@@ -9,5 +9,5 @@ dist/
 app/.build/
 app/build/
 app/Resources/AppIcon.iconset/
-data/
-private/
+/data/
+/private/
