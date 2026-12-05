@@ -388,11 +388,11 @@ struct ModelInfo: Identifiable, Hashable {
 
     /// The second opinion, in the order AstroHunter tries them: each from a different maker than the GPT models that
     /// run searches, and each checked on a lidar tile through the router on 2026-11-21.
-    /// Second opinions by default: GPT-6 Luna on the ChatGPT account (through OpenCodex's "primary", or the engine's own
-    /// list), the lowest-cost model there that reads images, with the account's usage watched (EASE_LOOP E1). GLM and
-    /// Kimi are no longer asked on their own: a fall-through to them used up other accounts without saying so. Sonnet
-    /// stays a choice; rated on 102 known views it finds more of the published features (19 of 24 against 9).
-    static let secondOpinionOrder = ["primary/gpt-6-luna", "gpt-6-luna"]
+    /// Second opinions by default: Claude Sonnet through OpenCodex when it is offered, a different maker from the agent's,
+    /// as Chris chose on 5 December 2026; otherwise GPT-6 Luna on the ChatGPT account (through OpenCodex's "primary", or
+    /// the engine's own list), the lowest-cost model there that reads images. GLM and Kimi are not asked on their own: a
+    /// fall-through to them used up other accounts without saying so.
+    static let secondOpinionOrder = ["anthropic/claude-sonnet-5-5", "anthropic2/claude-sonnet-5-5", "primary/gpt-6-luna", "gpt-6-luna"]
 
     /// Claude models asked through Claude Code, on the person's own Claude plan, for second opinions only: the agent runs
     /// through Codex (EASE_LOOP E5). Sonnet found 19 of 24 published features on the known views; Haiku 9.
