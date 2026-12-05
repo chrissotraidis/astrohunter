@@ -1,10 +1,11 @@
-name: A source of open lidar or sonar
-description: Suggest a ground model, point cloud or seafloor survey AstroHunter could read.
+name: An archive or survey to add
+description: Suggest public telescope data AstroHunter could read.
+labels: [data]
 body:
   - type: input
     id: name
     attributes:
-      label: Who publishes it, and where it covers
+      label: The mission, survey or catalogue, and who publishes it
     validations:
       required: true
   - type: input
@@ -20,9 +21,10 @@ body:
       options:
         - Open, no account
         - Free account or key
-        - Paid or restricted
+        - Restricted or proprietary period
         - Not sure
   - type: textarea
     id: details
     attributes:
-      label: Resolution, format and licence, if you know them
+      label: What it would let someone find
+      description: For example light curves, images at several epochs, or a catalogue to check finds against. Add its licence or acknowledgement terms if you know them.
