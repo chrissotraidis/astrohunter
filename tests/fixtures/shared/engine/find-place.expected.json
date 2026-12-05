@@ -1,0 +1,33 @@
+{
+ "about": "What each app's chat must show after the messages in find-place.json, with {thread} as thread-1, {turn} as turn-1 and {text} as the message below. The person's own message is added by the app when it is sent, so it is not among these. The agent's thinking had no summary, so it is not shown.",
+ "thread": "thread-1",
+ "turn": "turn-1",
+ "text": "Where is Poverty Point?",
+ "items": [
+  {
+   "kind": "agent",
+   "text": "I’ll look up Poverty Point.",
+   "state": "done"
+  },
+  {
+   "kind": "step",
+   "text": "Looked up Poverty Point",
+   "icon": "mappin.and.ellipse",
+   "tool": "find_place",
+   "state": "done",
+   "details": [
+    "query: Poverty Point"
+   ]
+  },
+  {
+   "kind": "agent",
+   "text": "Poverty Point is in Louisiana, in the United States. It has open USGS lidar.",
+   "state": "done"
+  }
+ ],
+ "running": false,
+ "usage_left": 64,
+ "tokens_used": 18240,
+ "context_window": 475000,
+ "last_tool": "find_place"
+}

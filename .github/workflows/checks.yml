@@ -1,0 +1,164 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  people-only:
+    name: Only people are credited
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check commits and description
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: scripts/check_human_authors.sh "$BASE..$HEAD"
+
+  both-apps:
+    # Dighouse for Mac and for Windows are one app: a change to one app's code changes the other's in the same pull
+    # request, or the description says why it belongs to one system only (AGENTS.md, Mac and Windows).
+    name: Both apps change together
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check which apps change
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: scripts/check_both_apps.sh "$BASE..$HEAD"
+
+  tools:
+    name: Offline tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked
+      - run: uv run pytest -q
+      # pyproject allows Python 3.11, and the app's tools run on whatever Python a computer has, so the code must parse there.
+      - run: uv run --python 3.11 --no-project python -m compileall -q src scripts
+
+  tools-arm:
+    # A Windows PC on ARM. lazrs, which reads LAZ points, has no ARM build, so the tools run on an x64 Python under
+    # Windows' emulation, as the app itself does (WINDOWS_LOOP.md, Log, After W7).
+    name: Offline tests (windows-11-arm, x64 Python)
+    runs-on: windows-11-arm
+    timeout-minutes: 30
+    env:
+      UV_PYTHON: cpython-3.12-windows-x86_64-none
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - run: uv python install
+      - run: uv sync --locked
+      - run: uv run python -c "import platform, lazrs, dighouse.server; print(platform.machine(), platform.python_version())"
+      - run: uv run pytest -q
+
+  mac-app:
+    # The Windows app is built on a PC, where Swift cannot be built. This job is the guard for any change to app/
+    # or to a fixture both apps read (docs/loops/WINDOWS_LOOP.md).
+    name: The Mac app builds and its tests pass
+    # Xcode 27. The app does not build with Xcode 26.6, the default on macos-latest (WINDOWS_LOOP.md, Log, W0).
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: swift --version
+      - run: swift build
+        working-directory: app
+      - run: swift test
+        working-directory: app
+
+  windows-app:
+    name: The Windows app builds and its tests pass
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: "10.0.x"
+      # The tests start the stand-in engine, which runs the real tools.
+      - run: uv sync --locked
+      - run: dotnet test windows/Dighouse.Tests
+      # The app itself, and its interface tests in the running app with the stand-in engine.
+      - run: dotnet build windows/Dighouse.App
+      - run: dotnet test windows/Dighouse.UITests --filter "FullyQualifiedName!~SweepTests"
+      # The installer and SHA256SUMS, made as a release would make them and kept for a week. Never published from here.
+      - run: |
+          dotnet tool install --global vpk --version 1.2.161
+          "$env:USERPROFILE\.dotnet\tools" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+        shell: pwsh
+      - run: windows/scripts/package.ps1 -Out dist
+        shell: pwsh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dighouse-windows
+          path: |
+            dist/DighouseApp-win-Setup.exe
+            dist/SHA256SUMS
+          retention-days: 7
+
+  windows-sweep:
+    # Every button on the main screens clicked with the mouse itself, which pressing through UI Automation does not
+    # show (docs/QA.md). Its own job, beside the one above, so neither waits for the other.
+    name: Every button on Windows answers the mouse
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: "10.0.x"
+      - run: uv sync --locked
+      - run: dotnet build windows/Dighouse.App
+      - run: dotnet test windows/Dighouse.UITests --filter "FullyQualifiedName~SweepTests"
+      - name: What Windows recorded if the app quit
+        if: failure()
+        shell: pwsh
+        run: Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Id = 1000, 1026 } -MaxEvents 6 -ErrorAction SilentlyContinue | Format-List TimeCreated, Id, Message

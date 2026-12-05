@@ -1,0 +1,385 @@
+{
+  "about": "What each app must make of tests/fixtures/shared/project: its ground, tiles and finds, how the finds are sorted for a person, and the counts the pages show. Written from the Windows app's reading (DIGHOUSE_WRITE_EXPECTED=1 dotnet test) and checked by eye; the Swift tests must give the same.",
+  "terrains": [
+    {
+      "id": "t1",
+      "name": "TEST_2020",
+      "is_own": false,
+      "area": "North field",
+      "res": 0.5,
+      "area_km2": 0.5
+    },
+    {
+      "id": "t2",
+      "name": "my-survey.tif",
+      "is_own": true,
+      "area": null,
+      "res": 1,
+      "area_km2": 0.25
+    }
+  ],
+  "tiles": [
+    {
+      "id": "t1-r000c000",
+      "short": "r000c000",
+      "terrain": "t1",
+      "row": 0,
+      "col": 0,
+      "rows": 500,
+      "cols": 500,
+      "status": "screened",
+      "verdict": "built"
+    },
+    {
+      "id": "t1-r000c001",
+      "short": "r000c001",
+      "terrain": "t1",
+      "row": 0,
+      "col": 500,
+      "rows": 500,
+      "cols": 500,
+      "status": "unscreened",
+      "verdict": null
+    },
+    {
+      "id": "t1-r001c000",
+      "short": "r001c000",
+      "terrain": "t1",
+      "row": 500,
+      "col": 0,
+      "rows": 500,
+      "cols": 500,
+      "status": "unreadable",
+      "verdict": null
+    },
+    {
+      "id": "t2-r000c000",
+      "short": "r000c000",
+      "terrain": "t2",
+      "row": 0,
+      "col": 0,
+      "rows": 500,
+      "cols": 500,
+      "status": "screened",
+      "verdict": "nothing"
+    }
+  ],
+  "finds": [
+    {
+      "id": "C-001",
+      "name": "Low bank × ditch",
+      "status": "flagged",
+      "label": "Suggested: no match in the sources read",
+      "group": "Worth a closer look",
+      "rank": "A",
+      "agreement": 3,
+      "in_layer": false,
+      "waiting": true,
+      "raised": false,
+      "likely": "no_match_in_sources_read",
+      "likely_by": "model-a",
+      "second_says_built": true,
+      "height": "rises 1.2 m above the ground around it",
+      "x": 0.25,
+      "y": 0.25,
+      "flagged_by": "model-a",
+      "sources": [
+        "Barrows of the Downs",
+        "County survey 1974"
+      ],
+      "links": [
+        "https://doi.org/10.2307/503404",
+        ""
+      ],
+      "decisions": []
+    },
+    {
+      "id": "C-002",
+      "name": "Stream bank",
+      "status": "flagged",
+      "label": "Suggested: natural feature",
+      "group": "Modern or natural",
+      "rank": "C",
+      "agreement": 0,
+      "in_layer": false,
+      "waiting": true,
+      "raised": false,
+      "likely": "natural",
+      "likely_by": "model-a",
+      "second_says_built": false,
+      "height": "1.4 m above the line between the slice's ends",
+      "x": 0.5,
+      "y": 0.25,
+      "flagged_by": "model-a",
+      "sources": [],
+      "links": [],
+      "decisions": []
+    },
+    {
+      "id": "C-003",
+      "name": "Curved rise",
+      "status": "flagged",
+      "label": "Suggested: natural feature",
+      "group": "Look again",
+      "rank": "B",
+      "agreement": 2,
+      "in_layer": false,
+      "waiting": true,
+      "raised": false,
+      "likely": "natural",
+      "likely_by": "model-a",
+      "second_says_built": true,
+      "height": "0.9 m below the ground around it",
+      "x": 0.75,
+      "y": 0.25,
+      "flagged_by": "model-a",
+      "sources": [],
+      "links": [],
+      "decisions": []
+    },
+    {
+      "id": "C-004",
+      "name": "Measured rise 1",
+      "status": "flagged",
+      "label": "Not yet checked",
+      "group": "Kept on the map",
+      "rank": "C",
+      "agreement": 0,
+      "in_layer": true,
+      "waiting": true,
+      "raised": false,
+      "likely": null,
+      "likely_by": null,
+      "second_says_built": null,
+      "height": "rises 0.5 m above the ground around it",
+      "x": 0.25,
+      "y": 0.5,
+      "flagged_by": "measured: a rise of 0.5 m",
+      "sources": [],
+      "links": [],
+      "decisions": []
+    },
+    {
+      "id": "C-005",
+      "name": "Measured rise 2",
+      "status": "flagged",
+      "label": "Not yet checked",
+      "group": "No suggestion yet",
+      "rank": "B",
+      "agreement": 2,
+      "in_layer": false,
+      "waiting": true,
+      "raised": false,
+      "likely": null,
+      "likely_by": null,
+      "second_says_built": true,
+      "height": "rises 1.1 m above the ground around it",
+      "x": 0.5,
+      "y": 0.5,
+      "flagged_by": "measured: a rise of 1.1 m",
+      "sources": [],
+      "links": [],
+      "decisions": []
+    },
+    {
+      "id": "C-006",
+      "name": "Measured rise 3",
+      "status": "flagged",
+      "label": "Not yet checked",
+      "group": "No suggestion yet",
+      "rank": "C",
+      "agreement": 0,
+      "in_layer": false,
+      "waiting": true,
+      "raised": true,
+      "likely": null,
+      "likely_by": null,
+      "second_says_built": null,
+      "height": "rises 0.4 m above the ground around it",
+      "x": 0.75,
+      "y": 0.5,
+      "flagged_by": "measured: a rise of 0.4 m",
+      "sources": [],
+      "links": [],
+      "decisions": []
+    },
+    {
+      "id": "C-007",
+      "name": "Field boundary",
+      "status": "modern",
+      "label": "Modern feature",
+      "group": "Decided",
+      "rank": "C",
+      "agreement": 1,
+      "in_layer": false,
+      "waiting": false,
+      "raised": false,
+      "likely": null,
+      "likely_by": null,
+      "second_says_built": false,
+      "height": "1.4 m above the line between the slice's ends",
+      "x": 0.25,
+      "y": 0.75,
+      "flagged_by": "model-a",
+      "sources": [],
+      "links": [],
+      "decisions": [
+        "Chris · Modern feature: It is on the 1950 map as a hedge."
+      ]
+    },
+    {
+      "id": "C-008",
+      "name": "Ring ditch",
+      "status": "flagged",
+      "label": "Suggested: already published",
+      "group": "Already published",
+      "rank": "B",
+      "agreement": 2,
+      "in_layer": false,
+      "waiting": true,
+      "raised": false,
+      "likely": "already_published",
+      "likely_by": "the sources on its record",
+      "second_says_built": true,
+      "height": "1.4 m above the line between the slice's ends",
+      "x": 0.5,
+      "y": 0.75,
+      "flagged_by": "seen in bulk by model-c",
+      "sources": [
+        "Ring ditches of the valley"
+      ],
+      "links": [
+        "https://example.org/ring-ditches"
+      ],
+      "decisions": []
+    },
+    {
+      "id": "C-009",
+      "name": "Faint platform",
+      "status": "flagged",
+      "label": "Not yet checked",
+      "group": "No suggestion yet",
+      "rank": "C",
+      "agreement": 1,
+      "in_layer": false,
+      "waiting": true,
+      "raised": false,
+      "likely": null,
+      "likely_by": null,
+      "second_says_built": null,
+      "height": "height not measured",
+      "x": 0.75,
+      "y": 0.75,
+      "flagged_by": "model-a",
+      "sources": [],
+      "links": [],
+      "decisions": []
+    }
+  ],
+  "needs_you": [
+    "C-001",
+    "C-003",
+    "C-005",
+    "C-006",
+    "C-009"
+  ],
+  "to_agree": [
+    "C-002",
+    "C-008"
+  ],
+  "on_map": 1,
+  "kept_on_the_map": [
+    "C-004"
+  ],
+  "worth_asking": [
+    "C-009",
+    "C-004",
+    "C-006"
+  ],
+  "tally": {
+    "open": 8,
+    "to_check": 4,
+    "to_ask": 3,
+    "to_search": 6,
+    "unprepared": 4,
+    "report_ready": 0,
+    "checked": 5,
+    "seconded": 6,
+    "sourced": 2
+  },
+  "all_sources": [
+    "Barrows of the Downs",
+    "County survey 1974",
+    "Ring ditches of the valley",
+    "USGS 3DEP metadata",
+    "A search with no results"
+  ],
+  "project_sources": [
+    {
+      "title": "USGS 3DEP metadata",
+      "status": "read",
+      "status_label": "Read",
+      "finding": "Flown in 2020 with leaves off.",
+      "link": "https://example.org/usgs-test-2020",
+      "host": "example.org"
+    },
+    {
+      "title": "A search with no results",
+      "status": "not_relevant",
+      "status_label": "Not relevant",
+      "finding": "or the next.",
+      "link": "Nothing about this field",
+      "host": ""
+    }
+  ],
+  "points": [
+    {
+      "name": "Core 1",
+      "tile": "t1-r000c000",
+      "x": 0.4,
+      "y": 0.6
+    },
+    {
+      "name": "Core 2 × deep",
+      "tile": null,
+      "x": 0.5,
+      "y": 0.5
+    }
+  ],
+  "blind_test": false,
+  "glance": {
+    "tiles": 4,
+    "unscreened": 1,
+    "finds": 9,
+    "undecided": 8,
+    "needs_you": 5,
+    "to_agree": 2,
+    "leads": [
+      {
+        "id": "C-001",
+        "name": "Low bank × ditch",
+        "agreement": 3,
+        "rank": "A",
+        "x": 0.25,
+        "y": 0.25
+      },
+      {
+        "id": "C-003",
+        "name": "Curved rise",
+        "agreement": 2,
+        "rank": "B",
+        "x": 0.75,
+        "y": 0.25
+      },
+      {
+        "id": "C-005",
+        "name": "Measured rise 2",
+        "agreement": 2,
+        "rank": "B",
+        "x": 0.5,
+        "y": 0.5
+      }
+    ]
+  },
+  "searched_boxes": 1
+}

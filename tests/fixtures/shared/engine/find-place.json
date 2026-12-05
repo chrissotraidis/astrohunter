@@ -1,0 +1,495 @@
+{
+ "name": "find-place",
+ "about": "A short chat in which the agent calls one Dighouse tool, find_place, and answers. The messages have the shape codex app-server 0.171 sent for such a turn on 2026-12-01 (scripts/engine_check.py engine --turn --save), cut down to what the apps read. {thread}, {turn}, {text} and {cwd} are filled in by scripts/fake_engine.py. The place is a public starting place of the app (HomeView.swift), with its box from there.",
+ "when": [
+  "Poverty Point"
+ ],
+ "model": "primary/gpt-6.1-terra",
+ "messages": [
+  {
+   "method": "thread/status/changed",
+   "params": {
+    "threadId": "{thread}",
+    "status": {
+     "type": "active",
+     "activeFlags": []
+    }
+   }
+  },
+  {
+   "method": "turn/started",
+   "params": {
+    "threadId": "{thread}",
+    "turn": {
+     "id": "{turn}",
+     "rootTurnId": "{turn}",
+     "items": [],
+     "itemsView": "notLoaded",
+     "status": "inProgress",
+     "error": null,
+     "startedAt": 1796127193,
+     "completedAt": null,
+     "durationMs": null
+    }
+   }
+  },
+  {
+   "method": "item/started",
+   "params": {
+    "threadId": "{thread}",
+    "turnId": "{turn}",
+    "item": {
+     "type": "userMessage",
+     "id": "user-1",
+     "clientId": null,
+     "content": [
+      {
+       "type": "text",
+       "text": "{text}"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "method": "item/completed",
+   "params": {
+    "threadId": "{thread}",
+    "turnId": "{turn}",
+    "item": {
+     "type": "userMessage",
+     "id": "user-1",
+     "clientId": null,
+     "content": [
+      {
+       "type": "text",
+       "text": "{text}"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "method": "item/started",
+   "params": {
+    "threadId": "{thread}",
+    "turnId": "{turn}",
+    "item": {
+     "type": "agentMessage",
+     "moderation": null,
+     "id": "msg-1",
+     "text": "",
+     "phase": "commentary",
+     "memoryCitation": null,
+     "delivery": null,
+     "questions": null
+    }
+   }
+  },
+  {
+   "method": "item/agentMessage/delta",
+   "params": {
+    "threadId": "{thread}",
+    "turnId": "{turn}",
+    "itemId": "msg-1",
+    "delta": "I’ll"
+   }
+  },
+  {
+   "method": "item/agentMessage/delta",
+   "params": {
+    "threadId": "{thread}",
+    "turnId": "{turn}",
+    "itemId": "msg-1",
+    "delta": " look"
+   }
+  },
+  {
+   "method": "item/agentMessage/delta",
+   "params": {
+    "threadId": "{thread}",
+    "turnId": "{turn}",
+    "itemId": "msg-1",
+    "delta": " up"
+   }
+  },
+  {
+   "method": "item/agentMessage/delta",
+   "params": {
+    "threadId": "{thread}",
+    "turnId": "{turn}",
+    "itemId": "msg-1",
+    "delta": " Poverty"
+   }
+  },
+  {
+   "method": "item/agentMessage/delta",
+   "params": {
+    "threadId": "{thread}",
+    "turnId": "{turn}",
+    "itemId": "msg-1",
+    "delta": " Point."
+   }
+  },
+  {
+   "method": "item/completed",
+   "params": {
+    "threadId": "{thread}",
+    "turnId": "{turn}",
+    "item": {
+     "type": "agentMessage",
+     "moderation": null,
+     "id": "msg-1",
+     "text": "I’ll look up Poverty Point.",
+     "phase": "commentary",
+     "memoryCitation": null,
+     "delivery": null,
+     "questions": null
+    }
+   }
+  },
+  {
+   "method": "thread/tokenUsage/updated",
+   "params": {
+    "threadId": "{thread}",
+    "turnId": "{turn}",
+    "tokenUsage": {
+     "total": {
+      "totalTokens": 18240,
+      "inputTokens": 18178,
+      "cachedInputTokens": 7168,
+      "cacheWriteInputTokens": 0,
+      "outputTokens": 62,
+      "reasoningOutputTokens": 0
+     },
+     "last": {
+      "totalTokens": 18240,
+      "inputTokens": 18178,
+      "cachedInputTokens": 7168,
+      "cacheWriteInputTokens": 0,
+      "outputTokens": 62,
+      "reasoningOutputTokens": 0
+     },
+     "modelContextWindow": 475000
+    }
+   }
+  },
+  {
+   "method": "account/rateLimits/updated",
+   "params": {
+    "rateLimits": {
+     "limitId": "codex",
+     "limitName": null,
+     "primary": {
+      "usedPercent": 36,
+      "windowDurationMins": 10080,
+      "resetsAt": 1796519881
+     },
+     "secondary": null,
+     "credits": {
+      "hasCredits": true,
+      "unlimited": false,
+      "balance": null
+     }
+    }
+   }
+  },
+  {
+   "method": "item/started",
+   "params": {
+    "threadId": "{thread}",
+    "turnId": "{turn}",
+    "item": {
+     "type": "mcpToolCall",
+     "id": "call-1",
+     "server": "dighouse",
+     "environmentId": null,
+     "tool": "find_place",
+     "status": "inProgress",
+     "arguments": {
+      "query": "Poverty Point"
+     },
+     "appContext": null,
+     "mcpAppUi": null,
+     "pluginId": null,
+     "readOnlyHint": null,
+     "result": null,
+     "error": null,
+     "durationMs": null
+    }
+   }
+  },
+  {
+   "method": "item/completed",
+   "params": {
+    "threadId": "{thread}",
+    "turnId": "{turn}",
+    "item": {
+     "type": "mcpToolCall",
+     "id": "call-1",
+     "server": "dighouse",
+     "environmentId": null,
+     "tool": "find_place",
+     "status": "completed",
+     "arguments": {
+      "query": "Poverty Point"
+     },
+     "appContext": null,
+     "mcpAppUi": null,
+     "pluginId": null,
+     "readOnlyHint": null,
+     "result": {
+      "content": [
+       {
+        "type": "text",
+        "text": "{\n  \"name\": \"Poverty Point, West Carroll Parish, Louisiana, United States\",\n  \"kind\": \"archaeological_site\",\n  \"lat\": 12.3456,\n  \"lon\": -45.6789,\n  \"west\": -45.6829,\n  \"south\": 12.3421,\n  \"east\": -45.6749,\n  \"north\": 12.3491\n}"
+       }
+      ],
+      "structuredContent": null,
+      "isError": false
+     },
+     "error": null,
+     "durationMs": 88
+    }
+   }
+  },
+  {
+   "method": "item/started",
+   "params": {
+    "threadId": "{thread}",
+    "turnId": "{turn}",
+    "item": {
+     "type": "reasoning",
+     "id": "think-1",
+     "summary": [],
+     "content": []
+    }
+   }
+  },
+  {
+   "method": "item/completed",
+   "params": {
+    "threadId": "{thread}",
+    "turnId": "{turn}",
+    "item": {
+     "type": "reasoning",
+     "id": "think-1",
+     "summary": [],
+     "content": []
+    }
+   }
+  },
+  {
+   "method": "item/started",
+   "params": {
+    "threadId": "{thread}",
+    "turnId": "{turn}",
+    "item": {
+     "type": "agentMessage",
+     "moderation": null,
+     "id": "msg-2",
+     "text": "",
+     "phase": "final_answer",
+     "memoryCitation": null,
+     "delivery": null,
+     "questions": null
+    }
+   }
+  },
+  {
+   "method": "item/agentMessage/delta",
+   "params": {
+    "threadId": "{thread}",
+    "turnId": "{turn}",
+    "itemId": "msg-2",
+    "delta": "Poverty"
+   }
+  },
+  {
+   "method": "item/agentMessage/delta",
+   "params": {
+    "threadId": "{thread}",
+    "turnId": "{turn}",
+    "itemId": "msg-2",
+    "delta": " Point"
+   }
+  },
+  {
+   "method": "item/agentMessage/delta",
+   "params": {
+    "threadId": "{thread}",
+    "turnId": "{turn}",
+    "itemId": "msg-2",
+    "delta": " is"
+   }
+  },
+  {
+   "method": "item/agentMessage/delta",
+   "params": {
+    "threadId": "{thread}",
+    "turnId": "{turn}",
+    "itemId": "msg-2",
+    "delta": " in"
+   }
+  },
+  {
+   "method": "item/agentMessage/delta",
+   "params": {
+    "threadId": "{thread}",
+    "turnId": "{turn}",
+    "itemId": "msg-2",
+    "delta": " Louisiana,"
+   }
+  },
+  {
+   "method": "item/agentMessage/delta",
+   "params": {
+    "threadId": "{thread}",
+    "turnId": "{turn}",
+    "itemId": "msg-2",
+    "delta": " in"
+   }
+  },
+  {
+   "method": "item/agentMessage/delta",
+   "params": {
+    "threadId": "{thread}",
+    "turnId": "{turn}",
+    "itemId": "msg-2",
+    "delta": " the"
+   }
+  },
+  {
+   "method": "item/agentMessage/delta",
+   "params": {
+    "threadId": "{thread}",
+    "turnId": "{turn}",
+    "itemId": "msg-2",
+    "delta": " United"
+   }
+  },
+  {
+   "method": "item/agentMessage/delta",
+   "params": {
+    "threadId": "{thread}",
+    "turnId": "{turn}",
+    "itemId": "msg-2",
+    "delta": " States."
+   }
+  },
+  {
+   "method": "item/agentMessage/delta",
+   "params": {
+    "threadId": "{thread}",
+    "turnId": "{turn}",
+    "itemId": "msg-2",
+    "delta": " It"
+   }
+  },
+  {
+   "method": "item/agentMessage/delta",
+   "params": {
+    "threadId": "{thread}",
+    "turnId": "{turn}",
+    "itemId": "msg-2",
+    "delta": " has"
+   }
+  },
+  {
+   "method": "item/agentMessage/delta",
+   "params": {
+    "threadId": "{thread}",
+    "turnId": "{turn}",
+    "itemId": "msg-2",
+    "delta": " open"
+   }
+  },
+  {
+   "method": "item/agentMessage/delta",
+   "params": {
+    "threadId": "{thread}",
+    "turnId": "{turn}",
+    "itemId": "msg-2",
+    "delta": " USGS"
+   }
+  },
+  {
+   "method": "item/agentMessage/delta",
+   "params": {
+    "threadId": "{thread}",
+    "turnId": "{turn}",
+    "itemId": "msg-2",
+    "delta": " lidar."
+   }
+  },
+  {
+   "method": "item/completed",
+   "params": {
+    "threadId": "{thread}",
+    "turnId": "{turn}",
+    "item": {
+     "type": "agentMessage",
+     "moderation": null,
+     "id": "msg-2",
+     "text": "Poverty Point is in Louisiana, in the United States. It has open USGS lidar.",
+     "phase": "final_answer",
+     "memoryCitation": null,
+     "delivery": null,
+     "questions": null
+    }
+   }
+  },
+  {
+   "method": "thread/tokenUsage/updated",
+   "params": {
+    "threadId": "{thread}",
+    "turnId": "{turn}",
+    "tokenUsage": {
+     "total": {
+      "totalTokens": 36615,
+      "inputTokens": 36553,
+      "cachedInputTokens": 7168,
+      "cacheWriteInputTokens": 0,
+      "outputTokens": 62,
+      "reasoningOutputTokens": 0
+     },
+     "last": {
+      "totalTokens": 18240,
+      "inputTokens": 18178,
+      "cachedInputTokens": 7168,
+      "cacheWriteInputTokens": 0,
+      "outputTokens": 62,
+      "reasoningOutputTokens": 0
+     },
+     "modelContextWindow": 475000
+    }
+   }
+  },
+  {
+   "method": "thread/status/changed",
+   "params": {
+    "threadId": "{thread}",
+    "status": {
+     "type": "idle"
+    }
+   }
+  },
+  {
+   "method": "turn/completed",
+   "params": {
+    "threadId": "{thread}",
+    "turn": {
+     "id": "{turn}",
+     "rootTurnId": "{turn}",
+     "items": [],
+     "itemsView": "summary",
+     "status": "completed",
+     "error": null,
+     "startedAt": 1796127193,
+     "completedAt": 1796127212,
+     "durationMs": 18696
+    }
+   }
+  }
+ ]
+}

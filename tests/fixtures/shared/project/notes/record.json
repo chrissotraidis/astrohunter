@@ -1,0 +1,54 @@
+{
+ "terrains": {
+  "t1": {
+   "dataset": "usgs:TEST_2020",
+   "source": "USGS 3DEP",
+   "collected": "2020",
+   "area_km2": 0.5,
+   "ground_points_per_m2": 6.2,
+   "res": 0.5,
+   "survey_details": null,
+   "area": "North field"
+  },
+  "t2": {
+   "dataset": "own:my-survey.tif",
+   "source": null,
+   "collected": null,
+   "area_km2": 0.25,
+   "ground_points_per_m2": 0,
+   "res": 1,
+   "survey_details": null,
+   "area": null
+  }
+ },
+ "tiles": {
+  "t1-r000c000": {
+   "terrain": "t1",
+   "status": "screened",
+   "verdict": "built",
+   "note": "A straight bank with a ditch beside it",
+   "model": "model-a"
+  },
+  "t1-r000c001": {
+   "terrain": "t1",
+   "status": "unscreened",
+   "verdict": null,
+   "note": "",
+   "model": null
+  },
+  "t1-r001c000": {
+   "terrain": "t1",
+   "status": "unreadable",
+   "verdict": null,
+   "note": "",
+   "model": null
+  },
+  "t2-r000c000": {
+   "terrain": "t2",
+   "status": "screened",
+   "verdict": "nothing",
+   "note": "Ploughed flat",
+   "model": "model-a (sorted in bulk)"
+  }
+ }
+}
