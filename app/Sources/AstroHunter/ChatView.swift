@@ -602,12 +602,6 @@ private struct EmptyChat: View {
         if store.current == nil {
             return ("What are you looking for?", "Every chat has the astronomy tools, so the agent can look things up in the public archives as it answers.")
         }
-        if store.status.tiles == 0, !store.terrains.isEmpty {
-            return ("Where should we start?", "The bare ground is built but not cut into tiles yet. Cut it from the map, or run the whole search.")
-        }
-        if store.status.tiles == 0 {
-            return ("Where should we start?", "This project has no ground yet. The agent can find open lidar for its area and build the bare ground.")
-        }
         return ("What next?", "Tell the agent what to do, or run the next part of the search.")
     }
 
@@ -1190,8 +1184,8 @@ struct Composer: View {
                                 MenuEntry(title: "No project", icon: "bubble.left", checked: store.current == nil) { app.newChat() },
                                 MenuEntry(title: "A new project…", icon: "plus") { app.startProject() }]
         out.append(.divider)
-        // Your own projects, newest first. Blind tests are the app's own checks, so they stay out of this list.
-        for project in store.projects.filter({ !store.blindTests.contains($0.path) || $0 == store.current }).prefix(12) {
+        // Your own projects, newest first.
+        for project in store.projects.prefix(12) {
             out.append(MenuEntry(title: project.name, icon: "folder", checked: project == store.current) {
                 if project != store.current { app.open(project) }
             })
@@ -1216,17 +1210,9 @@ struct Composer: View {
         app.ask(text)
     }
 
-    /// What the + button offers: files from this Mac, and whatever is selected in the open project.
+    /// What the + button offers: files from this Mac.
     private var attachChoices: [MenuEntry] {
-        var out = [MenuEntry(title: "Files from this Mac…", icon: "paperclip", action: attachFiles)]
-        if let tile = store.selectedTile, let root = store.current?.path {
-            out.append(MenuEntry(title: "The selected tile", icon: "square.grid.3x3") { chat.attach("\(root)/data/tiles/\(tile)-composite.png") })
-        }
-        if let c = store.candidate(store.selectedCandidate) {
-            out.append(MenuEntry(title: "The slice through \(c.id)", icon: "chart.xyaxis.line") { chat.attach(c.section) })
-        }
-        if out.count > 1 { out.insert(.header("Attach"), at: 0); out.insert(.divider, at: 2) }
-        return out
+        [MenuEntry(title: "Files from this Mac…", icon: "paperclip", action: attachFiles)]
     }
 
     private func attachFiles() {

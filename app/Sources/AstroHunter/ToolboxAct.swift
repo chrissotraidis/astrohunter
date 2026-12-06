@@ -43,7 +43,7 @@ struct ActTab: View {
                             if !store.projects.isEmpty {
                                 PillMenu(title: "Open a project", width: 300) {
                                     // The sidebar's own projects, in its order: blind tests have their own group there.
-                                    store.projects.filter { !store.blindTests.contains($0.path) }.prefix(14).map { ref in
+                                    store.projects.prefix(14).map { ref in
                                         MenuEntry(title: ref.name) { app.open(ref) }
                                     }
                                 }
@@ -140,38 +140,3 @@ private struct StepCard: View {
 }
 
 // MARK: - What it can read: a map that zooms
-
-extension Reach {
-    /// The name of the place with open data under a point, as the data sources name where they reach: a national
-    /// ground model's country, the United States, or Irish waters. Nil elsewhere, where only worldwide sources reach.
-    static func place(lon: Double, lat: Double) -> String? {
-        if let hit = national.first(where: { contains($0.ring, lon, lat) }) { return hit.name }
-        if let hit = registers.first(where: { contains($0.ring, lon, lat) }) { return hit.name }
-        if contains(unitedStates, lon, lat) { return "United States" }
-        if let irish = sonar.last, contains(irish, lon, lat) { return "Irish waters" }
-        return nil
-    }
-
-    /// The country the open data names under a point, as its middle and its width and height in degrees, so a small map
-    /// can show the whole of it. Nil elsewhere.
-    static func frame(lon: Double, lat: Double) -> (lon: Double, lat: Double, width: Double, height: Double)? {
-        guard let ring = national.first(where: { contains($0.ring, lon, lat) })?.ring ?? (contains(unitedStates, lon, lat) ? unitedStates : nil) else { return nil }
-        let lons = stride(from: 0, to: ring.count - 1, by: 2).map { ring[$0] }, lats = stride(from: 1, to: ring.count, by: 2).map { ring[$0] }
-        guard let west = lons.min(), let east = lons.max(), let south = lats.min(), let north = lats.max() else { return nil }
-        return ((west + east) / 2, (south + north) / 2, east - west, north - south)
-    }
-
-    /// Whether a ring of longitude, latitude pairs holds a point (the even-odd rule).
-    static func contains(_ ring: [Double], _ lon: Double, _ lat: Double) -> Bool {
-        var inside = false
-        var j = ring.count - 2
-        var i = 0
-        while i + 1 < ring.count {
-            let (xi, yi, xj, yj) = (ring[i], ring[i + 1], ring[j], ring[j + 1])
-            if (yi > lat) != (yj > lat), lon < (xj - xi) * (lat - yi) / (yj - yi) + xi { inside.toggle() }
-            j = i
-            i += 2
-        }
-        return inside
-    }
-}

@@ -61,23 +61,10 @@ enum Mentions {
     static func pool(store: ProjectStore) -> [Mention] {
         var out: [Mention] = []
         if let root = store.current?.path {
-            for c in store.candidates {
-                out.append(Mention(kind: .candidate, label: c.id, detail: c.name,
-                                   reference: "the find \(c.id) (\(c.name)); its record is candidates/\(c.id).md in this project"))
-            }
-            let shorts = Dictionary(grouping: store.tiles, by: \.short)
-            for t in store.tiles {
-                let label = (shorts[t.short]?.count ?? 0) > 1 ? t.id : t.short
-                out.append(Mention(kind: .tile, label: label, detail: t.verdict.map { "Verdict: \($0)" } ?? "Not looked at yet",
-                                   reference: "tile \(t.id) of terrain \(t.terrain)"))
-            }
-            var seen = Set<String>()
-            for c in store.candidates {
-                for s in c.sources where seen.insert(s.title).inserted {
-                    let label = String(s.title.prefix(48)).trimmingCharacters(in: .whitespaces)
-                    out.append(Mention(kind: .source, label: label, detail: s.status.replacingOccurrences(of: "_", with: " ").capitalized,
-                                       reference: "the source \"\(s.title)\" (logged as \(s.status))" + (s.link.isEmpty ? "" : ", \(s.link)")))
-                }
+            for s in store.allSources {
+                let label = String(s.title.prefix(48)).trimmingCharacters(in: .whitespaces)
+                out.append(Mention(kind: .source, label: label, detail: s.status.replacingOccurrences(of: "_", with: " ").capitalized,
+                                   reference: "the source \"\(s.title)\" (logged as \(s.status))" + (s.link.isEmpty ? "" : ", \(s.link)")))
             }
             for path in files(in: root) {
                 out.append(Mention(kind: .file, label: path, detail: "In this project", reference: "the file \(root)/\(path)"))
@@ -90,7 +77,7 @@ enum Mentions {
         return out
     }
 
-    /// The project's own files. Downloaded data and the private folder are left out: one is huge, the other holds locations.
+    /// The project's own files. The archive files and the private folder are left out: one is huge, the other is the app's own state.
     static func files(in root: String) -> [String] {
         let fm = FileManager.default
         guard let walker = fm.enumerator(atPath: root) else { return [] }

@@ -358,22 +358,6 @@ final class AppState: ObservableObject {
             self.chat.handleRequest(id, method, params)
         }
         Task { await boot() }
-        watchRuns()
-    }
-
-    /// Whether an agent works in the open project, so the map shows the search as it goes (EASE_LOOP E8).
-    private func watchRuns() {
-        Task { @MainActor [weak self] in
-            while let self {
-                let path = self.store.current?.path
-                // -watchAlways YES shows the live map with no agent running, to rehearse it with tools run by hand.
-                let busy = path != nil && (self.runningSearch != nil || self.chat.live.keys.contains { self.chat.folder(of: $0) == path }
-                                           || UserDefaults.standard.bool(forKey: "watchAlways"))
-                if self.store.watching != busy { self.store.watching = busy }
-                // The store reads the open project's folder every two seconds by itself.
-                try? await Task.sleep(for: .seconds(2))
-            }
-        }
     }
 
     /// Find the engine and the tools, then start the engine if everything is in place.
@@ -470,17 +454,12 @@ final class AppState: ObservableObject {
         Task { @MainActor in await updateRecord(of: project.path) }
     }
 
-    /// Rebuild a project's research record through the tools. It also says whether the project was handed over
-    /// without its downloads, which the overview needs to know.
+    /// Rebuild a project's research record through the tools.
     func updateRecord(of path: String, stoppedDuring stage: String? = nil) async {
         var arguments: JSON = ["project": path]
         if let stage { arguments["stopped_during"] = stage }
-        guard engine.ready, let reply = try? await engine.callTool("document_project", arguments),
-              let info = (try? JSONSerialization.jsonObject(with: Data(reply.utf8))) as? JSON else { return }
-        if store.current?.path == path {
-            store.screenedBefore = info["handed_over"] as? Bool == true ? info["screened_before"] as? Int ?? 0 : nil
-            MarkdownText.warm(path + "/RESEARCH.md")
-        }
+        guard engine.ready, (try? await engine.callTool("document_project", arguments)) != nil else { return }
+        if store.current?.path == path { MarkdownText.warm(path + "/RESEARCH.md") }
     }
 
     func showNotes(_ part: String, file: String? = nil) {
@@ -541,8 +520,7 @@ final class AppState: ObservableObject {
         route = page
     }
 
-    func showRecords(_ candidate: String? = nil) {
-        if let candidate { store.selectedCandidate = candidate }
+    func showRecords() {
         tab = .records
         route = .chat
         if layout == .chat { layout = .split }
@@ -576,36 +554,6 @@ final class AppState: ObservableObject {
         sidebarPeek = false
         draftProject = point
         route = .newProject
-    }
-
-    /// Create a project folder through the tools, so its layout always matches what they expect.
-    /// Create the project and, unless told not to, start getting its terrain straight away, so a new project is never left empty.
-    /// Made from a general chat, the chat moves into the project and stays on screen, and the person goes on from there.
-    func createProject(name: String, question: String, box: [Double], fetch: Bool = true, from start: StartingPoint? = nil,
-                       inGitHub: Bool = false) async throws {
-        if inGitHub, let problem = Paths.githubProblem { throw EngineError(message: problem) }
-        let path = Self.folder(for: name, inGitHub: inGitHub)
-        _ = try await engine.callTool("init_project", [
-            "project": path, "name": name, "question": question,
-            "west": box[0], "south": box[1], "east": box[2], "north": box[3],
-        ])
-        store.register(path: path)
-        if let start, let source = start.chat {
-            // What the chat settled becomes the project's first records, committed before the chat moves in.
-            _ = try? await engine.callTool("start_from_chat", [
-                "project": path, "chat_title": start.title, "why_here": start.whyHere ?? "",
-                "sources": start.sources, "ruled_out": start.ruledOut, "conversation": start.conversation ?? "",
-            ])
-            // The chat stays on screen, and the project starts on its ground in that chat, as any new project does.
-            let next = start.searchNow ? "full" : "terrain"
-            if await carry(source, into: path), fetch, let flow = ToolGuide.workflows.first(where: { $0.id == next }) { run(flow) }
-            return
-        }
-        if let project = store.projects.first(where: { $0.path == path }) { open(project) }
-        if fetch, let flow = ToolGuide.workflows.first(where: { $0.id == "terrain" }) {
-            try? await Task.sleep(for: .milliseconds(400))   // let the project's chat list open first
-            run(flow)
-        }
     }
 
     /// The folder a new project of this name would get: in ~/AstroHunter, or in the GitHub folder when the person asked,
@@ -1300,11 +1248,8 @@ private struct ProjectMenu: View {
             .disabled(!state.ready)
         }
         Divider()
-        Button { app.reviewing = true } label: {
-            Text("Decide…")
-            if store.candidates.isEmpty { Text(none ? "Needs a project" : "Needs finds") }
-        }
-        .keyboardShortcut("r").disabled(store.candidates.isEmpty)
+        Button { app.showDecision() } label: { Text("Decide…") }
+            .keyboardShortcut("r").disabled(store.current == nil)
         Button { app.showNotes("record") } label: {
             Text("Research Record")
             if none { Text("Needs a project") }

@@ -118,7 +118,7 @@ extension AppState {
             if store.current != nil { return "This chat is already in a project" }
             return chat.running ? "Wait for the run to finish" : nil
         case "publish": return store.current == nil ? "Needs a project" : nil
-        case "review": return store.candidates.isEmpty ? "Needs finds" : nil
+        case "review": return store.current == nil ? "Needs a project" : nil
         default: return nil
         }
     }
@@ -161,7 +161,7 @@ extension AppState {
         case "new-project": startProject()
         case "make-project": makeProject()
         case "publish": showPublishing()
-        case "review": reviewing = true
+        case "review": showDecision()
         case "new": newChat(inProject: true)
         case "model": pickerRequest = .model
         case "effort": pickerRequest = .effort

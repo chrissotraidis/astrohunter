@@ -175,13 +175,11 @@ struct NotesView: View {
                 }
                 .padding(24).frame(maxWidth: 720, alignment: .leading).frame(maxWidth: .infinity)
             }
-            // A link to a candidate opens its record here; a link to another of the project's files opens that file.
+            // A link to one of the project's files opens that file.
             .environment(\.openURL, OpenURLAction { url in
                 guard url.scheme == nil || url.isFileURL else { return .systemAction }
                 let path = url.relativePath
-                if path.hasPrefix("candidates/"), path.hasSuffix(".md") {
-                    app.showRecords(URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent)
-                } else if path.hasPrefix("reports/"), path.hasSuffix("-search-report.md") {
+                if path.hasPrefix("reports/"), path.hasSuffix("-search-report.md") {
                     app.reportShown = root + "/" + path
                 } else if FileManager.default.fileExists(atPath: root + "/" + path) {
                     let part = path.hasPrefix("notes/") ? (path.contains("-run-") ? "runs" : "log") : path == "RESEARCH.md" ? "record" : "method"

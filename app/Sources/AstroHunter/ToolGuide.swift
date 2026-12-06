@@ -150,9 +150,6 @@ enum ToolGuide {
         prompt: "This project was shared with me. Read its case record with reasons_for_target and the files in case/, then tell me in a few lines what was already done and what is left. Then do what is left that needs no new prediction: run check_target if checks are missing or open, and say what is still open. Do not save or reveal predictions without asking me. End with write_summary.",
         scope: .project, steps: [])
 
-    /// Asked when a finished search is widened, from the overview and from the Data tab.
-    static let widen = "List the later observations of this project's target that are not in the case yet, fetch them held back, and tell me which predictions they could test."
-
     static let workflows: [Workflow] = [
         Workflow(id: "research", title: "What should I look at?", icon: "sparkle.magnifyingglass",
                  summary: "The agent reads the published lists and proposes three targets whose public data can test something.",

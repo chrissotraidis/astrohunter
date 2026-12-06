@@ -385,7 +385,6 @@ private struct Desk: View {
         defer { Perf.log("Home read \(store.projects.count) projects in \(Int(Date().timeIntervalSince(began) * 1000)) ms") }
         session = await readSession()
         let refs = store.projects
-        let blind = Set(store.blindTests)
         let (newest, stars) = await Task.detached { () -> ([(ref: ProjectRef, standing: String)], [(ref: ProjectRef, sky: SkyCase)]) in
             func written(_ ref: ProjectRef) -> Date {
                 ["/RESEARCH.md", "/PROJECT.md"].lazy.compactMap { FileInfo.modified(ref.path + $0) }.first ?? .distantPast
@@ -397,7 +396,7 @@ private struct Desk: View {
         }.value
         recents = newest
         // A star whose predictions are all revealed and that is not decided waits for its one decision.
-        inbox = stars.filter { !blind.contains($0.ref.path) && !$0.sky.predictions.isEmpty
+        inbox = stars.filter { !$0.sky.predictions.isEmpty
             && $0.sky.reveals.count == $0.sky.predictions.count && $0.sky.decisions.isEmpty }.map(\.ref)
         func count(_ n: Int, _ word: String) -> String { "\(n.formatted()) \(word)\(n == 1 ? "" : "s")" }
         let revealed = stars.filter { !$0.sky.reveals.isEmpty }.count, decided = stars.filter { !$0.sky.decisions.isEmpty }.count

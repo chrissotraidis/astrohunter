@@ -210,7 +210,7 @@ struct ProjectOverview: View {
                     }
                 }
                 if let root = store.current?.path {
-                    ProjectHistory(root: root, refresh: "\(store.status.tiles)-\(store.candidates.count)-\(lastRun?.date ?? "")").id("history")
+                    ProjectHistory(root: root, refresh: lastRun?.date ?? "").id("history")
                 }
                 Text("Or ask the agent anything about this project, below. Type / for commands.")
                     .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint)
