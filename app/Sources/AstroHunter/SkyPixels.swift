@@ -37,19 +37,33 @@ struct SkyPixels: View {
             PageSection(title: "Pixels", caption: "Which pixel lost light during the window. Each square is one TESS pixel, 21″ across.") {
                 VStack(alignment: .leading, spacing: 12) {
                     if options.count > 1 {
-                        Picker("Window", selection: $observation) {
-                            ForEach(options, id: \.id) { Text("Sector \($0.sector), BTJD \(String(format: "%.3f", $0.center))").tag($0.id) }
+                        // Segments where they fit, a menu in a narrow pane.
+                        ViewThatFits(in: .horizontal) {
+                            Picker("Window", selection: $observation) {
+                                ForEach(options, id: \.id) { Text("Sector \($0.sector), BTJD \(String(format: "%.3f", $0.center))").tag($0.id) }
+                            }
+                            .pickerStyle(.segmented).labelsHidden().fixedSize()
+                            Picker("Window", selection: $observation) {
+                                ForEach(options, id: \.id) { Text("Sector \($0.sector), BTJD \(String(format: "%.3f", $0.center))").tag($0.id) }
+                            }
+                            .pickerStyle(.menu).labelsHidden().fixedSize()
                         }
-                        .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 460, alignment: .leading)
                         .controlSize(Theme.scale >= 1.2 ? .large : .regular)
                     }
                     if grid.isEmpty {
                         Text(problem.isEmpty ? "Reading the target pixel file…" : problem)
                             .font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.dim).frame(maxWidth: .infinity, minHeight: 160)
                     } else {
-                        HStack(alignment: .top, spacing: 20) {
-                            picture.frame(width: 330, height: 330)
-                            facts
+                        // Side by side where there is room; the facts go under the picture in a narrow pane.
+                        ViewThatFits(in: .horizontal) {
+                            HStack(alignment: .top, spacing: 20) {
+                                picture.frame(width: 330, height: 330)
+                                facts.frame(minWidth: 220, idealWidth: 240, alignment: .leading)
+                            }
+                            VStack(alignment: .leading, spacing: 14) {
+                                picture.frame(width: 300, height: 300)
+                                facts
+                            }
                         }
                     }
                 }

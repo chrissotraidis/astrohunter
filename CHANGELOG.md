@@ -15,6 +15,13 @@ What changed in each version of AstroHunter, newest first. Versions follow [Sema
 - **Test it blind** fits its sheet to the case, shows progress through the cases, lists the twelve cases on request, and draws a moving point's track when a run has no season pictures.
 - **A star's project folder** has its own layout: rules and a method for a star, case/README.md describing every file of the case record, and no folders from Dighouse's ground searches. Older star projects get it the next time the tools open them, keeping their lessons. The project overview lists the folder this way.
 - A rewritten README: who AstroHunter is for, your first hour, inside a project folder, where a find goes, and a diagram of how the app, the engine and the tools fit together.
+- **Decide** shows the reasons on a balance that tips toward the side with more of them, lists a reason found by several predictions once with the predictions under it, and offers the four decisions as cards that each say what the decision means.
+- **The Data tab** opens with the number of files, the room they take, the sectors and whether all are downloaded, a bar of the room each kind of file takes, and the files grouped by sector.
+- **Sources** groups the catalogues checked apart from the papers read, counts each status, and offers the literature search at the end.
+- **Home** shows each waiting project's windows as cells, gives the smaller ways to start buttons of their own, and shows the two starting stars larger.
+- **New project** offers four targets to try with one press.
+- The research record shortens checksums and leaves the file names to case/observations.json, so Notes reads cleanly.
+- The Sky page, Records, Data, New project and Decide fit a narrow pane: badges, controls and columns wrap or stack, and the window picker becomes a menu.
 
 ## 0.3.0, 5 December 2026
 

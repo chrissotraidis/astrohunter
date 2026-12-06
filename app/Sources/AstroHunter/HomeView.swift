@@ -21,7 +21,7 @@ struct HomeView: View {
     @EnvironmentObject var store: ProjectStore
     @EnvironmentObject var engine: Engine
 
-    private let cards = [GridItem(.adaptive(minimum: 200), spacing: 12, alignment: .top)]
+    private let cards = [GridItem(.flexible(), spacing: 12, alignment: .top), GridItem(.flexible(), spacing: 12, alignment: .top)]
     /// Three ways to start, always in one row that spans the column, like the chat box above them.
     /// Four ways to start, two by two.
     private let paths = Array(repeating: GridItem(.flexible(minimum: 160), spacing: 12, alignment: .top), count: 2)
@@ -139,15 +139,15 @@ struct HomeView: View {
                 }
                 .help("Runs the batch screen with no model and ranks the stars by what their later windows showed.")
             }
-            HStack(spacing: 16) {
-                // A project someone shared, or one from before: a folder, opened like any folder.
-                Button("Open a project folder…") { app.chooseProjectFolder() }
-                    .help("A project is a folder of Markdown records, so it opens like any folder, yours or one someone shared.")
-                if !app.offersTutorial { Button("How a search works") { app.showHow() } }
-                Button("Practice spotting dips") { app.practicing = true }
+            HStack(spacing: 8) {
+                Button { app.practicing = true } label: { Label("Practice spotting dips", systemImage: "graduationcap") }
                     .help("Five real TESS windows, some with a dip added. Answer, then see what was there.")
+                if !app.offersTutorial { Button { app.showHow() } label: { Label("How a search works", systemImage: "list.number") } }
+                // A project someone shared, or one from before: a folder, opened like any folder.
+                Button { app.chooseProjectFolder() } label: { Label("Open a project folder…", systemImage: "folder") }
+                    .help("A project is a folder of Markdown records, so it opens like any folder, yours or one someone shared.")
             }
-            .buttonStyle(.plain).font(.system(size: 12.5 * Theme.scale, weight: .medium)).foregroundStyle(Theme.tan)
+            .buttonStyle(SecondaryButton())
         }
     }
 
@@ -238,6 +238,20 @@ private struct Desk: View {
     @State private var session: (text: String, foot: String)? = Desk.last.session
     /// Projects with finds that wait for a person, most first: the inbox across projects.
     @State private var inbox: [(ref: ProjectRef, needs: Int, agree: Int)] = Desk.last.inbox
+    /// For each star's project on the list, what each window of its latest revealed prediction showed.
+    @State private var windowStates: [String: [String]] = [:]
+
+    private static func windowStates(_ paths: [String]) -> [String: [String]] {
+        var out: [String: [String]] = [:]
+        for path in paths {
+            let folder = path + "/case/reveals"
+            guard let latest = ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).filter({ $0.hasSuffix(".json") }).sorted().last,
+                  let data = FileManager.default.contents(atPath: folder + "/" + latest),
+                  let reveal = (try? JSONSerialization.jsonObject(with: data)) as? JSON else { continue }
+            out[path] = (reveal["windows"] as? [JSON] ?? []).map { $0["state"] as? String ?? "" }
+        }
+        return out
+    }
     /// The strongest finds that wait for a person, across projects: where to spend ten minutes.
     @State private var leads: [(ref: ProjectRef, lead: ProjectStore.Lead)] = Desk.last.leads
     /// 0 lists the strongest leads, 1 the projects with finds waiting.
@@ -324,8 +338,23 @@ private struct Desk: View {
                 VStack(spacing: 0) {
                     ForEach(Array(inbox.prefix(5).enumerated()), id: \.element.ref.path) { i, row in
                         if i > 0 { Hairline() }
-                        HStack(spacing: 10) {
+                        HStack(spacing: 12) {
                             Text(row.ref.name).font(.system(size: 13 * Theme.scale, weight: .medium)).lineLimit(1)
+                                .frame(minWidth: 140, alignment: .leading)
+                            // The latest revealed prediction's windows, one cell each, as on the star's Sky page.
+                            if let states = windowStates[row.ref.path], !states.isEmpty {
+                                HStack(spacing: 4) {
+                                    ForEach(Array(states.prefix(16).enumerated()), id: \.offset) { _, state in
+                                        let style = StarView.style(state)
+                                        RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                            .fill(state == "too_little_data" ? Color.clear : style.color.opacity(0.7))
+                                            .overlay(RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                                .strokeBorder(state == "too_little_data" ? Theme.faint.opacity(0.6) : .clear, style: StrokeStyle(lineWidth: 1, dash: [2, 2])))
+                                            .frame(width: 10, height: 14)
+                                    }
+                                }
+                                .help("What each window of the latest revealed prediction showed")
+                            }
                             Spacer(minLength: 8)
                             Text([row.needs > 0 ? "\(row.needs) need\(row.needs == 1 ? "s" : "") you" : nil, row.agree > 0 ? "\(row.agree) to agree with" : nil]
                                 .compactMap { $0 }.joined(separator: " · "))
@@ -337,6 +366,7 @@ private struct Desk: View {
                     }
                 }
                 .panel()
+                .task(id: inbox.prefix(5).map(\.ref.path)) { windowStates = Self.windowStates(inbox.prefix(5).map(\.ref.path)) }
                 if inbox.count > 5 {
                     Text("\(inbox.count - 5) more project\(inbox.count - 5 == 1 ? "" : "s") with finds waiting, in the sidebar.")
                         .font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.faint)

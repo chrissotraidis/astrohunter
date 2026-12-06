@@ -91,6 +91,7 @@ Open **Toolbox, Start here**. It lists these five steps, ticks them off as you g
 | **Blink images** | NEOWISE seasons one after another, with contrast, zoom and a difference view, to catch something that moves |
 | **Run the tools** | Box least squares periodogram, TESS data validation reports, ExoFOP, Gaia neighbours, Kepler, K2 and ZTF light curves |
 | **Check the record** | The Records tab shows each step of the case, every file with its SHA-256 and every prediction with its seal |
+| **Decide with the reasons in view** | For and against on a balance, each reason once with the predictions behind it, and four decisions that each say what they mean |
 | **Test it blind** | Twelve cases with known answers, scored, so you know how often the screen finds a real signal and how often it is fooled |
 | **Share** | A one-picture share card of a case, and the whole project as a folder or a zip a colleague can replay offline |
 
@@ -106,6 +107,10 @@ Open **Toolbox, Start here**. It lists these five steps, ticks them off as you g
   <tr>
     <td width="50%"><img src="docs/images/screens/new-project.png" alt="New project: the whole sky in DSS2 colour images, with your projects marked"><br><sub><b>New project.</b> The sky in telescope images. Click a star to look it up.</sub></td>
     <td width="50%"><img src="docs/images/screens/test-it-blind.png" alt="Test it blind: case 1 of 3 put to you, a TESS window with its predicted dip shaded, and buttons for worth a closer look or not"><br><sub><b>Test it blind.</b> Judge a case without its answer, then see the score.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/screens/decide.png" alt="Decide: a balance tipped toward 7 reasons for against 3 against, with the reasons listed in two columns and the predictions behind each"><br><sub><b>Decide.</b> The reasons for and against, counted on a balance and listed once each.</sub></td>
+    <td width="50%"><img src="docs/images/screens/data.png" alt="The Data tab: 9 files, 107 MB, 5 sectors, all downloaded, a bar of the room each kind of file takes, and the files by sector"><br><sub><b>The data.</b> Every archive file by sector, with how much room each kind takes.</sub></td>
   </tr>
 </table>
 

@@ -1900,15 +1900,38 @@ struct SourcesView: View {
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
-                        Text("\(all.count) source\(all.count == 1 ? "" : "s") for this project").font(.system(size: 18 * Theme.scale, weight: .semibold))
-                        Text("Each archive the checks searched, and each source the agent logs, as read, could not open, or not relevant. Click one to open it. Publishers often refuse a program and let a person in, so the ones marked could not open are worth opening yourself.")
+                        Text("\(all.count) source\(all.count == 1 ? "" : "s") for this project").font(.system(size: 20 * Theme.scale, weight: .bold))
+                        Text("Each archive the checks searched, and each paper or page the agent read. Click one to open it here. Publishers often refuse a program and let a person in, so the ones marked could not open are worth opening yourself, then giving to the agent.")
                             .font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.dim).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+                        HStack(spacing: 8) {
+                            ForEach([("read", "Read"), ("could_not_open", "Could not open"), ("not_relevant", "Not relevant")], id: \.0) { status, words in
+                                let n = all.filter { $0.status == status }.count
+                                if n > 0 { Badge(text: "\(words) \(n)", color: color(status)) }
+                            }
+                        }
                         // What was read first, then what a person may open themselves; the off-topic ones fold away.
                         let order = ["read": 0, "could_not_open": 1]
                         let useful = all.filter { $0.status != "not_relevant" }.enumerated()
                             .sorted { (order[$0.element.status] ?? 2, $0.offset) < (order[$1.element.status] ?? 2, $1.offset) }.map(\.element)
                         let unrelated = all.filter { $0.status == "not_relevant" }
-                        if !useful.isEmpty { list(useful) }
+                        let checked = useful.filter { Self.isArchive($0.title) }
+                        let read = useful.filter { !Self.isArchive($0.title) }
+                        if !checked.isEmpty { group("Catalogues and archives checked", checked) }
+                        if !read.isEmpty { group("Papers and pages read", read) }
+                        // What to do next for what is published: the agent's search, or a page the person opens.
+                        HStack(alignment: .center, spacing: 12) {
+                            IconTile(name: "books.vertical", size: 32)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Read more of what is published").font(.system(size: 13.5 * Theme.scale, weight: .semibold))
+                                Text("The agent searches arXiv and OpenAlex for this target and logs each paper. Or open an address above and give the page to the agent.")
+                                    .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+                            }
+                            Spacer(minLength: 8)
+                            if let flow = ToolGuide.workflows.first(where: { $0.id == "prior" }), app.state(of: flow).ready {
+                                Button(flow.title) { app.run(flow) }.buttonStyle(SecondaryButton())
+                            }
+                        }
+                        .padding(14).panel()
                         if !unrelated.isEmpty {
                             Button { showUnrelated.toggle() } label: {
                                 HStack(spacing: 6) {
@@ -1922,7 +1945,7 @@ struct SourcesView: View {
                             if showUnrelated { list(unrelated) }
                         }
                     }
-                    .padding(24).frame(maxWidth: 720, alignment: .leading).frame(maxWidth: .infinity)
+                    .padding(24).frame(maxWidth: 860, alignment: .leading).frame(maxWidth: .infinity)
                 }
             }
         }
@@ -1944,22 +1967,39 @@ struct SourcesView: View {
         }
     }
 
+    /// Names of the archives and catalogues the checks search, so they list apart from papers and pages.
+    private static let archives = ["arxiv", "simbad", "vizier", "exoplanet archive", "skybot", "exofop", "mast", "irsa", "gaia", "openalex", "tns", "minor planet"]
+
+    static func isArchive(_ title: String) -> Bool {
+        let lower = title.lowercased()
+        return archives.contains { lower.contains($0) }
+    }
+
+    private func group(_ title: String, _ sources: [Source]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.system(size: 14 * Theme.scale, weight: .semibold))
+            list(sources)
+        }
+    }
+
     private func list(_ all: [Source]) -> some View {
         LazyVStack(spacing: 0) {
             ForEach(Array(all.enumerated()), id: \.element.id) { index, source in
                 if index > 0 { Hairline() }
                 Button { if !source.link.isEmpty { go(source.link) } } label: {
-                    HStack(alignment: .top, spacing: 10) {
-                        Circle().fill(color(source.status)).frame(width: 7, height: 7).padding(.top, 6)
-                        VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .top, spacing: 12) {
+                        Image(systemName: Self.isArchive(source.title) ? "cylinder.split.1x2" : "doc.text")
+                            .font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.tan)
+                            .frame(width: 30, height: 30).background(RoundedRectangle(cornerRadius: 8).fill(Theme.ink.opacity(0.06)))
+                        VStack(alignment: .leading, spacing: 4) {
                             Text(source.title).font(.system(size: 13 * Theme.scale, weight: .medium)).multilineTextAlignment(.leading)
-                            Text("\(source.statusLabel) · \(source.finding)")
-                                .font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.dim).lineLimit(3).multilineTextAlignment(.leading)
+                            Text(source.finding).font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.dim).lineLimit(3).multilineTextAlignment(.leading)
                         }
-                        Spacer(minLength: 6)
-                        if !source.link.isEmpty { Image(systemName: "chevron.right").font(.system(size: 10 * Theme.scale, weight: .semibold)).foregroundStyle(Theme.faint) }
+                        Spacer(minLength: 8)
+                        Badge(text: source.statusLabel, color: color(source.status))
+                        if !source.link.isEmpty { Image(systemName: "chevron.right").font(.system(size: 10 * Theme.scale, weight: .semibold)).foregroundStyle(Theme.faint).padding(.top, 6) }
                     }
-                    .padding(.vertical, 4)
+                    .padding(.horizontal, 6).padding(.vertical, 6)
                 }
                 .buttonStyle(RowButton()).disabled(source.link.isEmpty)
             }

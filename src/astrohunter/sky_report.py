@@ -146,11 +146,14 @@ def research_record(p: Project) -> str:
          if ra is not None and dec is not None else "No target set yet.", ""]
     L += [f"- {k} {v}" for k, v in sorted((t.get("ids") or {}).items())] + [""]
 
+    # The checksums are shortened here; the whole of each is in case/observations.json and case/predictions/.
     L += ["## Observations", ""]
-    L += [f"- {o['id']}: {o.get('product', '')}, {'held back until a reveal' if o.get('held_back') else 'open'}, SHA-256 {o.get('sha256', '')}"
+    L += [f"- {o['id']}: {'held back until a reveal' if o.get('held_back') else 'open'}, SHA-256 {o.get('sha256', '')[:12]}…"
           for o in observations] or ["None fetched yet."]
+    if observations:
+        L += ["", "The file names and whole checksums are in case/observations.json."]
     L += ["", "## Predictions and what the reveal showed", ""]
-    L += [_prediction_line(s, reveals.get(s["id"])) + f" Seal {s.get('digest', '')}." for s in predictions] or ["No prediction saved yet."]
+    L += [_prediction_line(s, reveals.get(s["id"])) + f" Seal {s.get('digest', '')[:12]}…" for s in predictions] or ["No prediction saved yet."]
     L += ["", "## Checks", ""]
     L += [f"- {c.get('source', c['check'])}{', ' + c['about'] if c.get('about') and c['about'] != 'target' else ''}: "
           f"{ {'matched': 'matched', 'no_match': 'no match', 'could_not_check': 'could not be done'}[c['status']]}. {c.get('words', '')}"

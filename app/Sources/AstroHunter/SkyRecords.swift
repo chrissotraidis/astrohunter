@@ -67,6 +67,9 @@ struct SkyRecordsView: View {
 
     // MARK: the chain of steps
 
+    private static let short = ["observations": "Files", "predictions": "Sealed", "reveals": "Revealed", "checks": "Checks",
+                                "opinions": "Opinions", "marks": "Marks", "decisions": "Decided"]
+
     private func chain(_ go: @escaping (String) -> Void) -> some View {
         HStack(alignment: .top, spacing: 0) {
             ForEach(Array(Self.steps.enumerated()), id: \.element.key) { i, step in
@@ -88,7 +91,9 @@ struct SkyRecordsView: View {
                         Text(count > 0 ? "\(count)" : "–").font(.system(size: 15 * Theme.scale, weight: .bold).monospacedDigit())
                             .foregroundStyle(count > 0 ? Theme.text : Theme.faint)
                             .contentTransition(.numericText()).animation(Motion.ease(0.25), value: count)
-                        Text(step.title).font(.system(size: 11.5 * Theme.scale)).foregroundStyle(Theme.dim).lineLimit(1).minimumScaleFactor(0.8)
+                        // One word each, so a narrow pane never breaks a name in two.
+                        Text(Self.short[step.key] ?? step.title).font(.system(size: 11.5 * Theme.scale)).foregroundStyle(Theme.dim)
+                            .lineLimit(1).minimumScaleFactor(0.75)
                     }
                     .frame(maxWidth: .infinity).contentShape(Rectangle())
                 }
@@ -146,12 +151,20 @@ struct SkyRecordsView: View {
                 Spacer(minLength: 0)
             }
             ForEach(Array(files.enumerated()), id: \.offset) { _, o in
-                HStack(spacing: 10) {
-                    Text((o["reduction"] as? String) ?? (o["instrument"] as? String) ?? "").font(.system(size: 12 * Theme.scale, weight: .medium))
-                        .lineLimit(1).frame(width: 140, alignment: .leading)
-                    Text((o["bytes"] as? Int).map { ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file) } ?? "")
-                        .font(.system(size: 12 * Theme.scale).monospacedDigit()).foregroundStyle(Theme.faint).frame(width: 64, alignment: .leading)
-                    digest("SHA-256", o["sha256"] as? String ?? "")
+                let name = Text((o["reduction"] as? String) ?? (o["instrument"] as? String) ?? "").font(.system(size: 12 * Theme.scale, weight: .medium)).lineLimit(1)
+                let size = Text((o["bytes"] as? Int).map { ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file) } ?? "")
+                    .font(.system(size: 12 * Theme.scale).monospacedDigit()).foregroundStyle(Theme.faint)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) {
+                        name.frame(width: 140, alignment: .leading)
+                        size.frame(width: 64, alignment: .leading)
+                        digest("SHA-256", o["sha256"] as? String ?? "").fixedSize()
+                        Spacer(minLength: 0)
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 10) { name; size }
+                        digest("SHA-256", o["sha256"] as? String ?? "").fixedSize()
+                    }
                 }
             }
         }
@@ -239,56 +252,159 @@ struct SkyRecordsView: View {
 }
 
 
-/// A star's Data tab: the archive files the case measured, where they are, and the ways to take the case elsewhere.
+/// A star's Data tab: the archive files the case measured, how much room they take and where they came from, and the
+/// ways to take the case elsewhere.
 struct SkyDataView: View {
     @EnvironmentObject var app: AppState
     @EnvironmentObject var store: ProjectStore
     @State private var note = ""
 
+    /// What kind of file an observation is, from its id: a light curve, target pixels, or an image.
+    private static func kind(_ o: JSON) -> (name: String, icon: String, color: Color) {
+        let id = o["id"] as? String ?? ""
+        if id.hasSuffix("PIXELS") { return ("Target pixels", "square.grid.3x3.fill", Theme.amber) }
+        if (o["instrument"] as? String ?? "").uppercased().contains("WISE") { return ("Image", "photo", Theme.sky) }
+        return ("Light curve", "waveform.path.ecg", Theme.green)
+    }
+
     var body: some View {
         let root = store.current?.path ?? ""
         let files = ((FileManager.default.contents(atPath: root + "/case/observations.json")).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [JSON]) ?? []
+        let total = files.reduce(0) { $0 + ($1["bytes"] as? Int ?? 0) }
+        let here = files.filter { FileManager.default.fileExists(atPath: root + "/data/archive/" + ($0["product"] as? String ?? "-")) }.count
+        let groups = Self.groups(files)
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("The archive files").font(.system(size: 14 * Theme.scale, weight: .semibold))
-                    Text("\(files.count) file\(files.count == 1 ? "" : "s") in data/archive, as MAST and IRSA serve them, each checked against its SHA-256 in the case record.")
+            VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("The data").font(.system(size: 20 * Theme.scale, weight: .bold))
+                    Text("The files this case measured, as MAST and IRSA serve them, in data/archive. Each one's SHA-256 is in the case record, so anyone can fetch it again and compare.")
                         .font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+                }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
+                    tile("\(files.count)", "files", "doc.on.doc")
+                    tile(ByteCountFormatter.string(fromByteCount: Int64(total), countStyle: .file), "on this Mac", "internaldrive")
+                    tile("\(groups.count)", groups.count == 1 ? "sector or season" : "sectors and seasons", "calendar")
+                    tile(here == files.count ? "All" : "\(here) of \(files.count)", "downloaded", here == files.count ? "checkmark.circle" : "arrow.down.circle")
+                }
+                if total > 0 { share(files, total: total) }
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("By sector").font(.system(size: 14 * Theme.scale, weight: .semibold))
+                        Spacer()
+                        Button { NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: root + "/data/archive") } label: { Label("Show in Finder", systemImage: "folder") }
+                            .buttonStyle(SecondaryButton())
+                    }
                     VStack(spacing: 0) {
-                        ForEach(Array(files.enumerated()), id: \.offset) { i, f in
+                        ForEach(Array(groups.enumerated()), id: \.offset) { i, group in
                             if i > 0 { Hairline() }
-                            HStack(spacing: 10) {
-                                Text(f["id"] as? String ?? "").font(.system(size: 13 * Theme.scale, weight: .medium))
-                                Text(f["product"] as? String ?? "").font(.system(size: 11.5 * Theme.scale, design: .monospaced)).foregroundStyle(Theme.faint)
-                                    .lineLimit(1).truncationMode(.middle)
-                                Spacer()
-                                if let url = URL(string: f["url"] as? String ?? "") {
-                                    Link("Archive", destination: url).font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.accent)
-                                }
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(group.title).font(.system(size: 13 * Theme.scale, weight: .semibold))
+                                ForEach(Array(group.files.enumerated()), id: \.offset) { _, f in fileRow(f) }
                             }
-                            .padding(.horizontal, 14).padding(.vertical, 8)
+                            .padding(.horizontal, 14).padding(.vertical, 10)
                         }
                     }
                     .panel()
-                    Button("Show in Finder") { NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: root + "/data/archive") }.buttonStyle(SecondaryButton())
                 }
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Report what you decided").font(.system(size: 14 * Theme.scale, weight: .semibold))
-                    Text("Drafts only, for ExoFOP, the Transient Name Server or the Minor Planet Center. You read each one and send it yourself.")
-                        .font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
-                    if let flow = ToolGuide.workflows.first(where: { $0.id == "report" }) {
-                        Button("Draft a report") { app.run(flow) }.buttonStyle(SecondaryButton())
+                HStack(alignment: .top, spacing: 12) {
+                    action(icon: "doc.text", title: "Report what you decided",
+                           text: "Drafts only, for ExoFOP, the Transient Name Server or the Minor Planet Center. You read each one and send it yourself.") {
+                        if let flow = ToolGuide.workflows.first(where: { $0.id == "report" }) {
+                            Button("Draft a report") { app.run(flow) }.buttonStyle(SecondaryButton())
+                        }
                     }
-                }
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("The case, to hand over").font(.system(size: 14 * Theme.scale, weight: .semibold))
-                    Text("A zip of the case record, notes, reports and history, with the archive files, so a colleague can check every measurement offline. Nothing from private/ goes.")
-                        .font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
-                    Button("Export project…") { Task { note = await app.exportProject() ?? "" } }.buttonStyle(PrimaryButton())
-                    if !note.isEmpty { Text(note).font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true) }
+                    action(icon: "shippingbox", title: "Hand the case over",
+                           text: "A zip of the case record, notes, reports and history, with the archive files, so a colleague can check every measurement offline. Nothing from private/ goes.") {
+                        Button("Export project…") { Task { note = await app.exportProject() ?? "" } }.buttonStyle(PrimaryButton())
+                        if !note.isEmpty { Text(note).font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true) }
+                    }
                 }
             }
             .padding(24).frame(maxWidth: 860, alignment: .leading).frame(maxWidth: .infinity)
         }
+    }
+
+    private static func groups(_ files: [JSON]) -> [(title: String, files: [JSON])] {
+        var order: [String] = []
+        var grouped: [String: [JSON]] = [:]
+        for o in files {
+            let title = (o["sector"] as? String).map { "Sector \(Int($0) ?? 0)" } ?? (o["season"]).map { "Season \($0)" } ?? (o["id"] as? String ?? "")
+            if grouped[title] == nil { order.append(title) }
+            grouped[title, default: []].append(o)
+        }
+        return order.map { ($0, grouped[$0] ?? []) }
+    }
+
+    private func tile(_ value: String, _ label: String, _ icon: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Image(systemName: icon).font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.tan).frame(height: 16)
+            Text(value).font(.system(size: 20 * Theme.scale, weight: .bold).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.7)
+            Text(label).font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.dim).lineLimit(1)
+        }
+        .padding(14).frame(maxWidth: .infinity, alignment: .leading).panel()
+    }
+
+    /// One bar for the room the files take, split by kind of file.
+    private func share(_ files: [JSON], total: Int) -> some View {
+        var byKind: [String: (bytes: Int, color: Color)] = [:]
+        for f in files {
+            let k = Self.kind(f)
+            byKind[k.name] = ((byKind[k.name]?.bytes ?? 0) + (f["bytes"] as? Int ?? 0), k.color)
+        }
+        let parts = byKind.sorted { $0.value.bytes > $1.value.bytes }
+        return VStack(alignment: .leading, spacing: 8) {
+            GeometryReader { geo in
+                HStack(spacing: 2) {
+                    ForEach(parts, id: \.key) { part in
+                        RoundedRectangle(cornerRadius: 3).fill(part.value.color.opacity(0.8))
+                            .frame(width: max(4, (geo.size.width - CGFloat(parts.count - 1) * 2) * CGFloat(part.value.bytes) / CGFloat(total)))
+                    }
+                }
+            }
+            .frame(height: 10)
+            HStack(spacing: 14) {
+                ForEach(parts, id: \.key) { part in
+                    HStack(spacing: 6) {
+                        Circle().fill(part.value.color).frame(width: 8, height: 8)
+                        Text(part.key).foregroundStyle(Theme.dim)
+                        Text(ByteCountFormatter.string(fromByteCount: Int64(part.value.bytes), countStyle: .file)).foregroundStyle(Theme.faint).monospacedDigit()
+                    }
+                    .font(.system(size: 12 * Theme.scale))
+                }
+            }
+        }
+    }
+
+    private func fileRow(_ f: JSON) -> some View {
+        let k = Self.kind(f)
+        // The pixels' reduction is written "SPOC target pixels"; the kind already says target pixels.
+        let reduction = (f["reduction"] as? String).map { " · " + $0.replacingOccurrences(of: " target pixels", with: "") } ?? ""
+        return HStack(spacing: 10) {
+            Image(systemName: k.icon).font(.system(size: 12 * Theme.scale)).foregroundStyle(k.color).frame(width: 18)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(k.name + reduction).font(.system(size: 12.5 * Theme.scale, weight: .medium)).lineLimit(1)
+                Text(f["product"] as? String ?? "").font(.system(size: 11 * Theme.scale, design: .monospaced)).foregroundStyle(Theme.faint)
+                    .lineLimit(1).truncationMode(.middle).help(f["product"] as? String ?? "")
+            }
+            Spacer(minLength: 8)
+            Text((f["bytes"] as? Int).map { ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file) } ?? "")
+                .font(.system(size: 12 * Theme.scale).monospacedDigit()).foregroundStyle(Theme.dim)
+            if let url = URL(string: f["url"] as? String ?? "") {
+                Link(destination: url) { Image(systemName: "arrow.up.right.square") }.foregroundStyle(Theme.accent).help("Open at the archive")
+            }
+        }
+    }
+
+    private func action<Buttons: View>(icon: String, title: String, text: String, @ViewBuilder buttons: () -> Buttons) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                IconTile(name: icon, size: 32)
+                Text(title).font(.system(size: 14 * Theme.scale, weight: .semibold))
+            }
+            Text(text).font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            buttons()
+        }
+        .padding(14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).panel()
     }
 }

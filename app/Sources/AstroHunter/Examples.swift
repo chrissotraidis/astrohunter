@@ -41,7 +41,7 @@ struct ExampleCard: View {
         Button { Task { await app.startExample(id) } } label: {
             VStack(alignment: .leading, spacing: 8) {
                 if let image = StartingPoints.image(named: id) {
-                    Color.clear.frame(maxWidth: .infinity).frame(height: 120)
+                    Color.clear.frame(maxWidth: .infinity).frame(height: 150)
                         .overlay(Image(nsImage: image).resizable().aspectRatio(contentMode: .fill))
                         .clipShape(RoundedRectangle(cornerRadius: 9))
                 }

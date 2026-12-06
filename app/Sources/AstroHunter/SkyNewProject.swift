@@ -77,6 +77,21 @@ struct NewSkyProjectView: View {
                 if looking { TransitIndicator() }
                 Text("Positions are RA and Dec in degrees, or as 08h47m51.8s −23d59m22s. Click the sky map to pick one.")
                     .font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.faint).fixedSize(horizontal: false, vertical: true)
+                if found == nil && !looking {
+                    // Targets worth a first look, each a different kind of search.
+                    Flow(spacing: 6) {
+                        Text("Try").font(.system(size: 12 * Theme.scale, weight: .medium)).foregroundStyle(Theme.faint).frame(height: 26)
+                        ForEach([("TIC 1504460", "two dips, an orbit unknown"), ("WASP-126", "a known planet"),
+                                 ("WISE 0855-0714", "a brown dwarf that moves"), ("Barnard's Star", "the fastest star on the sky")], id: \.0) { name, what in
+                            Button { query = name; Task { await look() } } label: {
+                                Text(name).font(.system(size: 12 * Theme.scale, weight: .medium))
+                                    .padding(.horizontal, 10).frame(height: 26).background(Capsule().fill(Theme.ink.opacity(0.06)))
+                                    .overlay(Capsule().strokeBorder(Theme.line))
+                            }
+                            .buttonStyle(.plain).help("\(name): \(what)")
+                        }
+                    }
+                }
             }
             if let found { result(found) }
             if let problem {
@@ -201,6 +216,9 @@ struct NewSkyProjectView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .top) {
+            let hint = Text(images ? "Scroll or pinch to zoom, drag to move, click a star to look it up."
+                            : (found == nil ? "Shaded sky has TESS images. Click anywhere to look there." : "Click anywhere else to look there."))
+                .font(.system(size: 12.5 * Theme.scale, weight: .semibold)).fixedSize()
             HStack(spacing: 10) {
                 Picker("Sky", selection: $images) {
                     Text("Telescope images").tag(true)
@@ -208,9 +226,8 @@ struct NewSkyProjectView: View {
                 }
                 .pickerStyle(.segmented).labelsHidden().fixedSize()
                 .controlSize(Theme.scale >= 1.2 ? .large : .regular)
-                Text(images ? "Scroll or pinch to zoom, drag to move, click a star to look it up."
-                            : (found == nil ? "Shaded sky has TESS images. Click anywhere to look there." : "Click anywhere else to look there."))
-                    .font(.system(size: 12.5 * Theme.scale, weight: .semibold))
+                // The hint shows only where it fits whole.
+                ViewThatFits(in: .horizontal) { hint; Color.clear.frame(width: 0, height: 0) }
             }
             .padding(.horizontal, 12).padding(.vertical, 6)
             .panel(radius: 14)
