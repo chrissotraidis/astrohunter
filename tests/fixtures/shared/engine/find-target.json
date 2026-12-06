@@ -1,8 +1,8 @@
 {
- "name": "find-place",
- "about": "A short chat in which the agent calls one AstroHunter tool, find_place, and answers. The messages have the shape codex app-server 0.171 sent for such a turn on 2026-12-01 (scripts/engine_check.py engine --turn --save), cut down to what the apps read. {thread}, {turn}, {text} and {cwd} are filled in by scripts/fake_engine.py. The place is a public starting place of the app (HomeView.swift), with its box from there.",
+ "name": "find-target",
+ "about": "A short chat in which the agent calls one AstroHunter tool, find_target, and answers. The messages have the shape codex app-server 0.171 sent for such a turn on 2026-12-01 (scripts/engine_check.py engine --turn --save), cut down to what the apps read. {thread}, {turn}, {text} and {cwd} are filled in by scripts/fake_engine.py. The target is the app's first example star, with its position as SIMBAD gives it.",
  "when": [
-  "Poverty Point"
+  "TIC 1504460"
  ],
  "model": "primary/gpt-6.1-terra",
  "messages": [
@@ -119,7 +119,7 @@
     "threadId": "{thread}",
     "turnId": "{turn}",
     "itemId": "msg-1",
-    "delta": " Poverty"
+    "delta": " TIC"
    }
   },
   {
@@ -128,7 +128,7 @@
     "threadId": "{thread}",
     "turnId": "{turn}",
     "itemId": "msg-1",
-    "delta": " Point."
+    "delta": " 1504460."
    }
   },
   {
@@ -140,7 +140,7 @@
      "type": "agentMessage",
      "moderation": null,
      "id": "msg-1",
-     "text": "I’ll look up Poverty Point.",
+     "text": "I’ll look up TIC 1504460.",
      "phase": "commentary",
      "memoryCitation": null,
      "delivery": null,
@@ -204,10 +204,10 @@
      "id": "call-1",
      "server": "astrohunter",
      "environmentId": null,
-     "tool": "find_place",
+     "tool": "find_target",
      "status": "inProgress",
      "arguments": {
-      "query": "Poverty Point"
+      "query": "TIC 1504460"
      },
      "appContext": null,
      "mcpAppUi": null,
@@ -229,10 +229,10 @@
      "id": "call-1",
      "server": "astrohunter",
      "environmentId": null,
-     "tool": "find_place",
+     "tool": "find_target",
      "status": "completed",
      "arguments": {
-      "query": "Poverty Point"
+      "query": "TIC 1504460"
      },
      "appContext": null,
      "mcpAppUi": null,
@@ -242,7 +242,7 @@
       "content": [
        {
         "type": "text",
-        "text": "{\n  \"name\": \"Poverty Point, West Carroll Parish, Louisiana, United States\",\n  \"kind\": \"archaeological_site\",\n  \"lat\": 12.3456,\n  \"lon\": -45.6789,\n  \"west\": -45.6829,\n  \"south\": 12.3421,\n  \"east\": -45.6749,\n  \"north\": 12.3491\n}"
+        "text": "{\n  \"status\": \"found\",\n  \"target\": {\n    \"name\": \"TIC 1504460\",\n    \"ra_deg\": 131.96578,\n    \"dec_deg\": -23.98953,\n    \"frame\": \"ICRS\",\n    \"epoch\": 2000.0,\n    \"ids\": {\n      \"TIC\": \"1504460\",\n      \"Gaia DR2\": \"5653790563570017280\",\n      \"2MASS\": \"08475178-2359223\"\n    },\n    \"source\": \"MAST TESS Input Catalog v8\"\n  }\n}"
        }
       ],
       "structuredContent": null,
@@ -302,7 +302,7 @@
     "threadId": "{thread}",
     "turnId": "{turn}",
     "itemId": "msg-2",
-    "delta": "Poverty"
+    "delta": "TIC"
    }
   },
   {
@@ -311,7 +311,7 @@
     "threadId": "{thread}",
     "turnId": "{turn}",
     "itemId": "msg-2",
-    "delta": " Point"
+    "delta": " 1504460"
    }
   },
   {
@@ -329,6 +329,51 @@
     "threadId": "{thread}",
     "turnId": "{turn}",
     "itemId": "msg-2",
+    "delta": " at"
+   }
+  },
+  {
+   "method": "item/agentMessage/delta",
+   "params": {
+    "threadId": "{thread}",
+    "turnId": "{turn}",
+    "itemId": "msg-2",
+    "delta": " RA"
+   }
+  },
+  {
+   "method": "item/agentMessage/delta",
+   "params": {
+    "threadId": "{thread}",
+    "turnId": "{turn}",
+    "itemId": "msg-2",
+    "delta": " 131.96578°,"
+   }
+  },
+  {
+   "method": "item/agentMessage/delta",
+   "params": {
+    "threadId": "{thread}",
+    "turnId": "{turn}",
+    "itemId": "msg-2",
+    "delta": " Dec"
+   }
+  },
+  {
+   "method": "item/agentMessage/delta",
+   "params": {
+    "threadId": "{thread}",
+    "turnId": "{turn}",
+    "itemId": "msg-2",
+    "delta": " −23.98953°,"
+   }
+  },
+  {
+   "method": "item/agentMessage/delta",
+   "params": {
+    "threadId": "{thread}",
+    "turnId": "{turn}",
+    "itemId": "msg-2",
     "delta": " in"
    }
   },
@@ -338,7 +383,7 @@
     "threadId": "{thread}",
     "turnId": "{turn}",
     "itemId": "msg-2",
-    "delta": " Louisiana,"
+    "delta": " Pyxis."
    }
   },
   {
@@ -347,43 +392,7 @@
     "threadId": "{thread}",
     "turnId": "{turn}",
     "itemId": "msg-2",
-    "delta": " in"
-   }
-  },
-  {
-   "method": "item/agentMessage/delta",
-   "params": {
-    "threadId": "{thread}",
-    "turnId": "{turn}",
-    "itemId": "msg-2",
-    "delta": " the"
-   }
-  },
-  {
-   "method": "item/agentMessage/delta",
-   "params": {
-    "threadId": "{thread}",
-    "turnId": "{turn}",
-    "itemId": "msg-2",
-    "delta": " United"
-   }
-  },
-  {
-   "method": "item/agentMessage/delta",
-   "params": {
-    "threadId": "{thread}",
-    "turnId": "{turn}",
-    "itemId": "msg-2",
-    "delta": " States."
-   }
-  },
-  {
-   "method": "item/agentMessage/delta",
-   "params": {
-    "threadId": "{thread}",
-    "turnId": "{turn}",
-    "itemId": "msg-2",
-    "delta": " It"
+    "delta": " TESS"
    }
   },
   {
@@ -401,7 +410,7 @@
     "threadId": "{thread}",
     "turnId": "{turn}",
     "itemId": "msg-2",
-    "delta": " open"
+    "delta": " observed"
    }
   },
   {
@@ -410,7 +419,7 @@
     "threadId": "{thread}",
     "turnId": "{turn}",
     "itemId": "msg-2",
-    "delta": " USGS"
+    "delta": " it"
    }
   },
   {
@@ -419,7 +428,25 @@
     "threadId": "{thread}",
     "turnId": "{turn}",
     "itemId": "msg-2",
-    "delta": " lidar."
+    "delta": " in"
+   }
+  },
+  {
+   "method": "item/agentMessage/delta",
+   "params": {
+    "threadId": "{thread}",
+    "turnId": "{turn}",
+    "itemId": "msg-2",
+    "delta": " several"
+   }
+  },
+  {
+   "method": "item/agentMessage/delta",
+   "params": {
+    "threadId": "{thread}",
+    "turnId": "{turn}",
+    "itemId": "msg-2",
+    "delta": " sectors."
    }
   },
   {
@@ -431,7 +458,7 @@
      "type": "agentMessage",
      "moderation": null,
      "id": "msg-2",
-     "text": "Poverty Point is in Louisiana, in the United States. It has open USGS lidar.",
+     "text": "TIC 1504460 is at RA 131.96578°, Dec −23.98953°, in Pyxis. TESS has observed it in several sectors.",
      "phase": "final_answer",
      "memoryCitation": null,
      "delivery": null,

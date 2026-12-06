@@ -6,7 +6,7 @@ arguments, so an app starts it in place of the engine:
     python scripts/fake_engine.py app-server -c mcp_servers.astrohunter.command="..." ...
 
 A turn replays a saved chat from tests/fixtures/shared/engine (or the folder in ASTROHUNTER_FAKE_CHATS): the one whose
-"when" words are in the message, else find-place. Tool calls the app makes itself (mcpServer/tool/call) go to the real
+"when" words are in the message, else find-target. Tool calls the app makes itself (mcpServer/tool/call) go to the real
 tool server named in the arguments, so everything but the model is real. Chats are kept in CODEX_HOME/fake-threads.json.
 ASTROHUNTER_FAKE_ACCOUNT=none starts signed out. It needs nothing but Python."""
 
@@ -314,7 +314,7 @@ class Engine:
         for chat in chats:
             if any(word.lower() in text.lower() for word in chat.get("when", [])):
                 return chat
-        return next((c for c in chats if c.get("name") == "find-place"), chats[0])
+        return next((c for c in chats if c.get("name") == "find-target"), chats[0])
 
     def turn_start(self, p):
         t = self.thread(p)

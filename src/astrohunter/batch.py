@@ -13,10 +13,11 @@ The ranking only orders the leads; it is not a probability.
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 from . import case, lightcurves, server, targets
 from .project import Project, commit, projects_home
-from .sources import cache_dir
+from .system import cache_dir
 
 WEIGHTS = {"both_dim": 2.0, "dims": 1.0, "disagree": 0.5, "within_noise": 0.0, "no_dip": -1.0, "too_little_data": 0.0}
 LATER_SECTORS = 4
@@ -83,7 +84,7 @@ def _screen(root, spec: dict, by: str) -> dict:
         p = Project(str(root)).check()
     else:
         if not root.exists():
-            Project.create(root, f"TIC {spec['tic']}", "Do the later TESS sectors show the dips one of its orbits predicts?", [], star=True)
+            Project.create(root, f"TIC {spec['tic']}", "Do the later TESS sectors show the dips one of its orbits predicts?")
         p = Project(str(root)).check()
         if case.target(p) is None:
             server.set_target(str(root), f"TIC {spec['tic']}")

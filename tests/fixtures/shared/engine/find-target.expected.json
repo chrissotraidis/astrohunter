@@ -1,0 +1,33 @@
+{
+ "about": "What each app's chat must show after the messages in find-target.json, with {thread} as thread-1, {turn} as turn-1 and {text} as the message below. The person's own message is added by the app when it is sent, so it is not among these. The agent's thinking had no summary, so it is not shown.",
+ "thread": "thread-1",
+ "turn": "turn-1",
+ "text": "Where is TIC 1504460?",
+ "items": [
+  {
+   "kind": "agent",
+   "text": "I’ll look up TIC 1504460.",
+   "state": "done"
+  },
+  {
+   "kind": "step",
+   "text": "Looked up TIC 1504460",
+   "icon": "sky.transit",
+   "tool": "find_target",
+   "state": "done",
+   "details": [
+    "query: TIC 1504460"
+   ]
+  },
+  {
+   "kind": "agent",
+   "text": "TIC 1504460 is at RA 131.96578°, Dec −23.98953°, in Pyxis. TESS has observed it in several sectors.",
+   "state": "done"
+  }
+ ],
+ "running": false,
+ "usage_left": 64,
+ "tokens_used": 18240,
+ "context_window": 475000,
+ "last_tool": "find_target"
+}

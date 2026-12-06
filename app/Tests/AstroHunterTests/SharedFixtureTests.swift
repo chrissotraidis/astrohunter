@@ -23,8 +23,8 @@ final class SharedFixtureTests: XCTestCase {
 
     @MainActor
     func testASavedChatShowsTheSameItemsAsOnWindows() throws {
-        let saved = try Self.json("engine/find-place.json")
-        let expected = try Self.json("engine/find-place.expected.json")
+        let saved = try Self.json("engine/find-target.json")
+        let expected = try Self.json("engine/find-target.expected.json")
         let thread = try XCTUnwrap(expected["thread"] as? String)
         let turn = try XCTUnwrap(expected["turn"] as? String)
         let raw = try JSONSerialization.data(withJSONObject: try XCTUnwrap(saved["messages"]))

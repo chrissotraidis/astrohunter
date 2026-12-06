@@ -24,8 +24,23 @@ def support_dir() -> Path:
 
 
 def cache_dir() -> Path:
-    """Where downloaded lidar is kept when ASTROHUNTER_CACHE does not say."""
-    return support_dir() / "cache" if WINDOWS else Path.home() / ".cache" / "astrohunter"
+    """Where downloaded archive files are kept: ASTROHUNTER_CACHE, else the usual cache folder."""
+    d = Path(os.environ.get("ASTROHUNTER_CACHE") or (support_dir() / "cache" if WINDOWS else Path.home() / ".cache" / "astrohunter"))
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def access_key(name: str) -> str:
+    """A free key a service asks for, such as OpenAlex's: from ASTROHUNTER_<NAME>_TOKEN, or the keys file the app's
+    Settings write."""
+    import json
+    if os.environ.get(f"ASTROHUNTER_{name.upper()}_TOKEN"):
+        return os.environ[f"ASTROHUNTER_{name.upper()}_TOKEN"].strip()
+    f = Path(os.environ.get("ASTROHUNTER_KEYS", support_dir() / "keys.json"))
+    try:
+        return str(json.loads(f.read_text(encoding="utf-8")).get(name) or "").strip()
+    except (OSError, ValueError):
+        return ""
 
 
 def temp_dirs() -> list[Path]:
