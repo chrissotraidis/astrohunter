@@ -53,7 +53,7 @@ struct ActTab: View {
                     .padding(14).panel()
                 } else {
                     LazyVGrid(columns: two, spacing: 10) {
-                        ForEach(steps) { flow in StepCard(flow: flow, next: app.nextStep?.id == flow.id) }
+                        ForEach(steps) { flow in StepCard(flow: flow) }
                     }
                 }
             }

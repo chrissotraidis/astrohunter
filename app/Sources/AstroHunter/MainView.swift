@@ -22,7 +22,6 @@ struct MainView: View {
                 }
                 VStack(spacing: 0) {
                     TopBar(inset: !sidebar, narrow: narrow, width: width)
-                    CoachBar()
                     page(width: width)
                 }
             }
@@ -57,7 +56,6 @@ struct MainView: View {
             Color.clear.onAppear { app.windowSize = geo.size }.onChange(of: geo.size) { _, size in app.windowSize = size }
         })
         .sheet(item: $app.previewing) { flow in StartSheet(flow: flow).environmentObject(app) }
-        .sheet(isPresented: $app.reviewing) { DecideView().withApp(app) }
         .sheet(isPresented: $app.testPicking) { SkyScorecardSheet().withApp(app) }
         .sheet(isPresented: $app.batchPicking) { BatchSheet().withApp(app) }
         .sheet(isPresented: $app.practicing) { PracticeSheet().withApp(app) }
@@ -67,16 +65,8 @@ struct MainView: View {
             if let file = app.reportShown { ReportSheet(file: file).withApp(app) }
         }
         .modifier(RenameChat())
-        // The Mac stays awake while work runs, and a person who is elsewhere hears when second opinions are in.
+        // The Mac stays awake while work runs.
         .onChange(of: app.working, initial: true) { _, working in Awake.set(working) }
-        .onChange(of: app.secondOpinionsLeft) { old, new in
-            if old > 0, new == 0 { Notify.say("Second opinions are in", "Every find that was waiting has its second opinion.") }
-        }
-        // The tutorial moves on when the project or the page changes in the way its step asked for.
-        // Built only while the tutorial runs: it filters every tile and find, and MainView redraws often.
-        .onChange(of: !app.tutorialOn ? "" : "\(app.tab.rawValue) \(store.tiles.count) \(store.tiles.filter { $0.status == "unscreened" }.count) \(store.candidates.count) \(store.candidates.filter { !$0.decisions.isEmpty }.count) \(chat.running) \(store.current?.path ?? "")") { _, _ in
-            app.advanceTutorial()
-        }
     }
 
     @ViewBuilder private func page(width: CGFloat) -> some View {
@@ -250,28 +240,8 @@ struct TopBar: View {
                 piece(sky.predictions.isEmpty ? "No prediction yet"
                       : "\(sky.reveals.count) of \(sky.predictions.count) prediction\(sky.predictions.count == 1 ? "" : "s") revealed")
                 piece(sky.decisions.isEmpty ? "Not decided" : "Decided")
-            } else if s.tiles == 0 {
-                piece(store.terrains.isEmpty ? (store.screenedBefore.map { "Shared with you, \($0) tile\($0 == 1 ? "" : "s") looked at before" } ?? "No ground yet")
-                      : "Ground ready, not cut into tiles")
             } else {
-                piece("\(s.screened) of \(s.readable) tiles looked at")
-                if s.unreadable > 0, width > 900 { piece("\(s.unreadable) unreadable") }
-                if s.controls > 0, width > 900 { piece("\(s.controlsFound) of \(s.controls) known sites found again") }
-            }
-            let isStarProject = store.current.map { SkyCase.exists($0.path) } ?? false
-            if !isStarProject {
-                piece("\(s.candidates) find\(s.candidates == 1 ? "" : "s")")
-            }
-            if let next = app.nextStep, store.download == nil {
-                Button { app.run(next) } label: {
-                    HStack(spacing: 6) {
-                        Glyph(name: next.icon, size: 12.5 * Theme.scale, weight: .medium)
-                        Text("Next: \(next.title)").font(.system(size: 12.5 * Theme.scale, weight: .medium))
-                    }
-                }
-                .buttonStyle(.plain).foregroundStyle(Theme.accent).padding(.leading, 6)
-                .help(next.summary)
-                .coach(next.id == "screen" ? .screen : nil, radius: 8)
+                piece("No target yet")
             }
         }
         .font(.system(size: 12.5 * Theme.scale)).lineLimit(1)
@@ -322,13 +292,13 @@ struct Sidebar: View {
                 // The mark and the name are the way home, as a logo is on a website.
                 Button { app.goHome() } label: {
                     HStack(spacing: 10) {
-                        TransitMark(working: !chat.live.isEmpty || app.secondLookBusy != nil || app.starting, lively: true).frame(width: 30, height: 22)
+                        TransitMark(working: !chat.live.isEmpty || app.reportAfterLooks != nil || app.starting, lively: true).frame(width: 30, height: 22)
                         Text("AstroHunter").font(.system(size: 15 * Theme.scale, weight: .bold))
                     }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help(chat.live.isEmpty && app.secondLookBusy == nil ? "Go to Home" : "The agent is working. Go to Home")
+                .help(chat.live.isEmpty && app.reportAfterLooks == nil ? "Go to Home" : "The agent is working. Go to Home")
                 .accessibilityLabel("AstroHunter, go to Home")
                 Spacer()
             }
@@ -374,15 +344,6 @@ struct Sidebar: View {
                     Label("Engine not running", systemImage: "exclamationmark.triangle").font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.amber)
                 }
                 .buttonStyle(RowButton())
-            }
-            // Work going on in the background, from every page: one quiet line with a count.
-            if app.secondOpinionsLeft > 0 {
-                HStack(spacing: 8) {
-                    if app.opinionsWaiting == nil { TransitIndicator() } else { Image(systemName: "pause.circle").foregroundStyle(Theme.amber) }
-                    Text("Second opinions: \(app.secondOpinionsLeft) left").font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.faint)
-                }
-                .padding(.horizontal, 12).padding(.bottom, 4)
-                .help(app.opinionsWaiting ?? "A second model is looking at each open find on its own. The records fill in as the answers come back.")
             }
             nav("gearshape", "Settings", selected: app.route == .settings) { app.toggleSettings() }
         }

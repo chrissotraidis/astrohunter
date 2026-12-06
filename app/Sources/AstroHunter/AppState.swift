@@ -68,24 +68,8 @@ final class AppState: ObservableObject {
     @Published var placeProblem: String?
     /// The project whose report waits for its second looks to come back. The strip says so while it waits.
     @Published private(set) var reportAfterLooks: String?
-    /// The first-project tutorial: whether its bar is showing, the project it made, how far past the automatic steps
-    /// the person has got (4, 5 or 6), and whether it has been finished. Kept between launches.
-    @Published var tutorialOn = UserDefaults.standard.bool(forKey: "tutorialOn") {
-        didSet { UserDefaults.standard.set(tutorialOn, forKey: "tutorialOn") }
-    }
-    /// The worked example being set up from Home, while its data downloads.
     @Published var startingExample: String?
     @Published var exampleProblem: String?
-    @Published var tutorialProject = UserDefaults.standard.string(forKey: "tutorialProject") {
-        didSet { UserDefaults.standard.set(tutorialProject, forKey: "tutorialProject") }
-    }
-    @Published var tutorialReached = UserDefaults.standard.integer(forKey: "tutorialReached") {
-        didSet { UserDefaults.standard.set(tutorialReached, forKey: "tutorialReached") }
-    }
-    @Published var tutorialDone = UserDefaults.standard.bool(forKey: "tutorialDone") {
-        didSet { UserDefaults.standard.set(tutorialDone, forKey: "tutorialDone") }
-    }
-    /// Which part of the Notes tab is showing: record, runs, method or log.
     @Published var notesPart = "record"
     /// A file to show first in the Notes tab, such as PROJECT.md from the project's folder list.
     @Published var notesFile: String?
@@ -97,18 +81,12 @@ final class AppState: ObservableObject {
     }
     /// Whether the one-at-a-time review of candidates is open.
     @Published var reviewing = false
-    /// The find Decide opens on, when it is opened from that find's record.
-    @Published var decideFocus: String?
-    /// How many finds a Decide session holds, when it is a short one.
-    @Published var decideLimit: Int?
     @Published var starting = true
     @Published var sidebarVisible = true
     @Published var sidebarPeek = false
     @Published var tab = WorkTab.map
     @Published var settingsSection = SettingsSection.account
     @Published var draftProject = StartingPoints.own
-    @Published var secondLookBusy: String?
-    @Published var secondLookProblem: [String: String] = [:]
     @Published var layout = PaneLayout(rawValue: UserDefaults.standard.string(forKey: "layout") ?? "") ?? .split {
         didSet { UserDefaults.standard.set(layout.rawValue, forKey: "layout") }
     }
@@ -272,11 +250,6 @@ final class AppState: ObservableObject {
     private var titleReplies: [String: String] = [:]
     private var titled: Set<String> = []
 
-    private var secondLooks: [String: String] = [:]
-    /// The model each second-opinion chat was started on.
-    private var secondLookModel: [String: String] = [:]
-    private var secondLookOf: [String: SecondLookItem] = [:]
-    @Published private(set) var secondLookQueue: [String] = []
 
     var model: ModelInfo? {
         let id = modelID ?? engine.defaultModel
@@ -303,7 +276,6 @@ final class AppState: ObservableObject {
             let stage = stopped ? self.stage(of: thread).title : nil
             Task { @MainActor in
                 await self.updateRecord(of: folder, stoppedDuring: stage)
-                if !stopped { self.suggestWhereMissing(folder) }
             }
         }
         chat.onGoalEnded = { [weak self] thread, status in
@@ -311,10 +283,9 @@ final class AppState: ObservableObject {
         }
         chat.onProjectMade = { [weak self] path in self?.store.register(path: path) }
         chat.onAreaSummarized = { [weak self] thread, path in
-            // During a timed session each finished area gets its second opinions now, not when the session ends.
-            guard let self, thread == UserDefaults.standard.string(forKey: "timedThread"),
-                  !FileManager.default.fileExists(atPath: path + "/private/state/test.json") else { return }
-            self.askSecondOpinions(in: [path])
+            // During a timed session each star gets its second opinion when its summary is written, not when the session ends.
+            guard let self, thread == UserDefaults.standard.string(forKey: "timedThread") else { return }
+            self.askSkyOpinions(in: [path])
         }
         chat.effort = { [weak self] in
             guard let self, let effort = self.effort, self.model?.efforts.contains(effort) == true else { return nil }
@@ -332,28 +303,19 @@ final class AppState: ObservableObject {
                     + "Do not record a second opinion yourself: the person asks a different model for it from the record. " + shared
             }
             return self.setup.skill + "\n\nYou are running inside the AstroHunter app and no project is open. Help the person choose "
-                + "where to look, or answer their question. Once the chat has settled a place and a question, call suggest_project, "
-                + "with what the chat read and the places it ruled out and why: "
-                + "the person gets a Make this a project card, and pressing it makes the project and moves this chat into it. "
-                + "Projects go in \(Paths.projectsHome.path). Only if the person says they want to work out of their GitHub folder, "
-                + "set work_in_github and tell them the folder the reply names; never choose it yourself. "
-                + "If the person asked you to search a place or find things there, set search_now, so one press makes the project "
-                + "and runs the whole search; size the place up first (survey_area) so the box has open data. "
-                + "Call init_project yourself only when the person asks you to create the project; pass a new folder name and it "
-                + "goes inside \(Paths.projectsHome.path), then tell the person to open it from the card in the chat. " + shared
+                + "a star or field to look at, or answer their question: find_target looks a target up, target_coverage says which "
+                + "TESS sectors and NEOWISE seasons hold it, and suggest_two_dip_targets lists published two-dip stars worth testing. "
+                + "Once the person has chosen a target, make its project with start_target; it goes inside \(Paths.projectsHome.path) "
+                + "and appears in the sidebar. Only if the person says they want to work out of their GitHub folder, pass that folder. " + shared
         }
         chat.timedInstructions = { [weak self] in
-            (self?.setup.skill ?? "") + "\nThis is a timed research session, and its home is one project: \(self?.store.current?.path ?? "the open project"). Pass that path as the project argument to every astrohunter tool. Name the project after the region you choose (name_project, with the region's box) before calibrating, and add every area you search to it with fetch_terrain and a short area name. Make no other search project; start_calibration makes its blind test as a project of its own, which is expected. Keep the session's record in this project: a run summary (write_summary) for each area."
-                + " Do not record a second opinion yourself: AstroHunter asks a different model for each area once you write its summary."
-                + " Continue independently through the deadline. A check you cannot finish is noted as open, never a reason to stop. Before you leave an area, call suggest_decision on each find run_status lists under to_suggest (finds kept on the map need none), so a person only confirms or corrects. Record which decisions need a person."
+            (self?.setup.skill ?? "") + "\nThis is a timed research session. It starts in the project of its first star: \(self?.store.current?.path ?? "the open project"). Each star has a project of its own: make the next one with start_target, and pass each star's own folder as the project argument to every astrohunter tool about it. End each star with write_summary in its project."
+                + " Do not record a second opinion yourself: AstroHunter asks a different model about each star once you write its summary."
+                + " Continue independently through the deadline. A check you cannot finish is noted as open, never a reason to stop. Never decide: a person decides every star."
         }
         chat.onToolFinished = { [weak self] tool, args in
             guard let self else { return }
             self.store.reloadIfChanged()
-            if ["view_tile", "cut_section", "flag_candidate", "record_verdict"].contains(tool), let tile = args["tile"] as? String {
-                self.store.selectedTile = tile
-            }
-            if let candidate = args["candidate"] as? String, !candidate.contains(","), candidate != "all" { self.store.selectedCandidate = candidate }
             // Follow the agent to web pages it reads. A page the person saved is a file name, so it stays put.
             if tool == "read_source", let url = (args["url"] as? String).flatMap(URL.init),
                ["http", "https"].contains(url.scheme?.lowercased() ?? "") { self.browserURL = url }
@@ -389,44 +351,11 @@ final class AppState: ObservableObject {
                 }
                 return
             }
-            if method == "turn/completed", let thread = params["threadId"] as? String,
-               let candidate = self.secondLooks.removeValue(forKey: thread) {
-                self.secondLookBusy = nil
-                let used = self.secondLookModel.removeValue(forKey: thread)
-                let look = self.secondLookOf.removeValue(forKey: thread)
-                if let failure = ((params["turn"] as? JSON)?["error"] as? JSON)?["message"] as? String {
-                    if let look, self.secondLookFellThrough(look, model: used, reason: EngineError.plain(failure)) { return }
-                    self.secondLookProblem[candidate] = EngineError.plain(failure)
-                    self.secondLookQueue = []
-                    self.recordSecondLookFailure(candidate, EngineError.plain(failure), in: look?.path)
-                } else {
-                    self.secondModelRefusal = nil   // it answered, so whatever stopped it before is over
-                    self.store.reloadIfChanged()
-                    if let look, !Self.hasSecondLook(look),
-                       self.secondLookFellThrough(look, model: used, reason: "It answered without giving an opinion.") { return }
-                }
-                self.store.reloadIfChanged()
-                // Rebuild the research record of the find's project, once its queued opinions are done when it is not open.
-                if let path = look?.path ?? self.store.current?.path, self.sessionLooks.first?.path != path {
-                    Task { @MainActor in await self.updateRecord(of: path) }
-                }
-                self.nextSecondLook()
-                self.nextSessionLook()
-                self.afterSecondLooks()
-            }
             self.chat.handle(method, params)
         }
         engine.onServerRequest = { [weak self] id, method, params in
             guard let self else { return }
-            if let thread = params["threadId"] as? String, self.secondLooks[thread] != nil {
-                self.engine.respond(to: id, result: ["action": "accept", "content": [:] as JSON])
-            } else {
-                self.chat.handleRequest(id, method, params)
-            }
-        }
-        store.fetchStatus = { [weak self] path in
-            guard let self, self.engine.ready, let text = try? await self.engine.callTool("run_status", ["project": path]) else { return nil }
-            return ProjectStore.status(from: text)
+            self.chat.handleRequest(id, method, params)
         }
         Task { await boot() }
         watchRuns()
@@ -483,24 +412,8 @@ final class AppState: ObservableObject {
                     if let project = store.projects.first(where: { $0.path == folder }) {
                         self.open(project)
                         if let name = arguments["openTab"] as? String, let tab = WorkTab(rawValue: name) { self.tab = tab }
-                        // For checks: -openDecide YES opens Decide on the project's strongest finds once they are read.
-                        if (arguments["openDecide"] as? String) == "YES" {
-                            Task { @MainActor in
-                                for _ in 0..<50 where self.store.candidates.isEmpty { try? await Task.sleep(for: .milliseconds(200)) }
-                                self.openDecide(limit: AppState.shortSession)
-                            }
-                        }
-                        // For checks: -secondOpinions YES asks for second opinions on the open project's finds once it has loaded.
-                        if (arguments["secondOpinions"] as? String) == "YES" {
-                            Task { @MainActor in
-                                for _ in 0..<50 where self.store.candidates.isEmpty { try? await Task.sleep(for: .milliseconds(200)) }
-                                let started = Date()
-                                Perf.log("second opinions: asked for \(self.store.candidates.filter { $0.checks["second_look"] == nil }.count) finds")
-                                if let flow = ToolGuide.workflows.first(where: { $0.id == "second" }) { self.run(flow) }
-                                while self.secondOpinionsLeft > 0 { try? await Task.sleep(for: .milliseconds(500)) }
-                                Perf.log("second opinions: done in \(Int(Date().timeIntervalSince(started))) s")
-                            }
-                        }
+                        // For checks: -openDecide YES opens the star's decision on its Sky page.
+                        if (arguments["openDecide"] as? String) == "YES" { self.openDecide() }
                     }
                 }
                 // For checks: -openPage settings (or toolbox, new, home, welcome, scorecard) opens that page at launch, -settingsPart "Data and keys"
@@ -526,9 +439,6 @@ final class AppState: ObservableObject {
                 // The argument lives only for this launch, so nothing is saved.
                 let minutes = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)["startTimedResearch"]
                 if let minutes = (minutes as? String).flatMap(Int.init) ?? minutes as? Int, minutes > 0 { startTimedResearch(minutes: minutes) }
-                if let tests = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)["startBlindTests"] as? String {
-                    Task { @MainActor in await runBlindTests(tests.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }) }
-                }
             }
         }
         starting = false
@@ -790,18 +700,6 @@ final class AppState: ObservableObject {
             inGitHub: offer.inGitHub, searchNow: offer.searchNow))
     }
 
-    /// The next part of the search for the open project, or nil when nothing is ready or a run is going.
-    var nextStep: ToolGuide.Workflow? {
-        guard store.current != nil, chat.live.isEmpty, secondLookBusy == nil else { return nil }
-        // A blind test that has been scored is finished: its finds are scored, not decided.
-        if store.isBlindTest, let root = store.current?.path, FileManager.default.fileExists(atPath: root + "/private/state/score.json") { return nil }
-        if let root = store.current?.path, SkyCase.exists(root) { return nil }   // the Sky page shows a star's next step
-        let order = store.status.tiles == 0 ? ["terrain"] : ["screen", "check", "second", "prior", "decide"]
-        // Once every find has been decided, the search is done; nothing is next.
-        if !store.candidates.isEmpty, store.tally.open == 0 { return nil }
-        return order.compactMap { id in ToolGuide.workflows.first { $0.id == id } }.first { state(of: $0).ready }
-    }
-
     func chooseProjectFolder() {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
@@ -824,28 +722,18 @@ final class AppState: ObservableObject {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = name + ".zip"
         panel.allowedContentTypes = [.zip]
-        panel.message = SkyCase.exists(project.path) ? "The case record, notes and reports, with the archive files, so it can be checked offline."
-            : "The records, notes, sources and reports, without downloaded data or locations."
+        panel.message = "The case record, notes and reports, with the archive files, so it can be checked offline."
         guard panel.runModal() == .OK, let out = panel.url else { return nil }
         if engine.ready { _ = try? await engine.callTool("document_project", ["project": project.path]) }
         try? FileManager.default.removeItem(at: out)
-        // A picture of the ground can be matched to a place, so pictures of finds not on any published record stay here.
-        let unpublished = project.path == store.current?.path
-            ? store.candidates.filter { !["already_published", "modern", "natural"].contains($0.status) }.map(\.id) : []
-        let pictures = unpublished.map { "\(name)/candidates/img/\($0)-*" }
-        // A star's case goes with its archive files, so a colleague can check every measurement offline against its
-        // SHA-256. In astronomy the files are public and a position is the target's name, so nothing there is private.
-        let star = SkyCase.exists(project.path)
-        let leaveOut = star ? ["\(name)/private/*", "\(name)/data/stacks-*", "*.DS_Store"] : ["\(name)/private/*", "\(name)/data/*", "*.DS_Store"]
-        let zip = await Shell.run("/usr/bin/zip", ["-r", "-q", out.path, name, "-x"] + leaveOut + pictures,
+        // The case goes with its archive files, so a colleague can check every measurement offline against its SHA-256.
+        // The files are public and a position is the target's name, so nothing there is private.
+        let leaveOut = ["\(name)/private/*", "\(name)/data/stacks-*", "*.DS_Store"]
+        let zip = await Shell.run("/usr/bin/zip", ["-r", "-q", out.path, name, "-x"] + leaveOut,
                                   in: folder.deletingLastPathComponent().path)
         if zip.code == 0 {
             NSWorkspace.shared.selectFile(out.path, inFileViewerRootedAtPath: "")
-            if star {
-                return "Saved \(out.lastPathComponent): the case record, notes, reports and history, with the archive files it measured, and nothing from private/."
-            }
-            return "Saved \(out.lastPathComponent): records, notes, sources and reports, with no downloaded data and nothing from private/."
-                + (unpublished.isEmpty ? "" : " Pictures of the \(unpublished.count) finds not on a published record were left out.")
+            return "Saved \(out.lastPathComponent): the case record, notes, reports and history, with the archive files it measured, and nothing from private/."
         }
         let problem = "Could not make the zip. \(zip.out.trimmingCharacters(in: .whitespacesAndNewlines))"
         if !quiet {
@@ -935,30 +823,7 @@ final class AppState: ObservableObject {
         guard store.current != nil else { return (false, "Needs a project") }
         if flow.id == "full", runningSearch != nil { return (false, "Running now") }
         // A star's project keeps its own record in case/; its steps are always open, and the Sky page shows where it stands.
-        if let root = store.current?.path, SkyCase.exists(root) { return (flow.id != "second", flow.id == "second" ? "From the Sky page" : "") }
-        let s = store.status, all = store.candidates, t = store.tally
-        func count(_ n: Int, _ noun: String) -> String { n == 0 ? "Done" : "\(n) \(noun)" }
-        switch flow.id {
-        case "terrain": return (true, s.tiles > 0 ? "Done" : "")
-        case "screen": return (s.unscreened > 0, s.tiles == 0 ? "Needs the ground" : count(s.unscreened, "tiles left"))
-        case "check":
-            let n = t.toCheck
-            return (n > 0, all.isEmpty ? "Needs finds" : count(n, "to check"))
-        case "second":
-            let n = t.toAsk
-            if n > 0, secondOpinionModels.isEmpty, secondModelID != nil { return (false, "No second model answers") }
-            return (n > 0 && !secondOpinionModels.isEmpty, all.isEmpty ? "Needs finds" : secondOpinionModels.isEmpty ? "Choose a second model" : count(n, "to ask"))
-        case "prior":
-            let n = t.toSearch
-            return (n > 0, all.isEmpty ? "Needs finds" : count(n, "to search"))
-        case "decide":
-            let unprepared = t.unprepared   // finds kept on the map need no suggestion
-            return (unprepared > 0, all.isEmpty ? "Needs finds" : t.open == 0 ? "All decided" : unprepared == 0 ? "Prepared" : "\(unprepared) to prepare")
-        case "report":
-            let n = t.reportReady
-            return (n > 0, n == 0 ? "Needs a decided find" : "\(n) ready")
-        default: return (true, "")
-        }
+        return (flow.id != "second", flow.id == "second" ? "From the Sky page" : "")
     }
 
     /// From a card: show what a way to start will do, so nothing begins until Start is pressed. The map needs no asking.
@@ -973,11 +838,7 @@ final class AppState: ObservableObject {
         if flow.id == "timed-research" { previewing = flow; return }
         if flow.id == "choose" { startProject(); return }
         if flow.scope == .general, store.current != nil { store.close() }
-        if flow.id == "second" {
-            secondLookQueue = ProjectStore.worthAsking(store.candidates)
-            showRecords(secondLookQueue.first)
-            nextSecondLook()
-        } else if flow.scope == .general, chat.project != nil || route != .chat {
+        if flow.scope == .general, chat.project != nil || route != .chat {
             // From a project, or from Home, the Toolbox or Settings, a workflow that needs no project starts a chat of its own.
             route = .chat
             Task { @MainActor in
@@ -1066,16 +927,8 @@ final class AppState: ObservableObject {
 
     /// The stage a run is on: from the last tool its agent called, or else from what the project still lacks.
     func stage(of thread: String) -> (number: Int, title: String, icon: String) {
-        // A star's project has no tiles: the furthest stage the run's tools have reached says where it is.
-        if let root = store.current?.path, SkyCase.exists(root) {
-            let index = min(chat.furthest[thread] ?? 0, ToolGuide.stages.count - 1)
-            return (index + 1, ToolGuide.stages[index].title, ToolGuide.stages[index].icon)
-        }
-        // Until every tile has been looked at, the project's own state says the stage: the agent often reads a source
-        // while the ground downloads, and that is not the search being on stage 4. After that, the stage only moves forward,
-        // so going back to cut another slice does not step it back.
-        var index = store.tiles.isEmpty ? 0 : store.tiles.contains { $0.status == "unscreened" } ? 1 : 2
-        if index == 2, let reached = chat.furthest[thread] { index = max(index, reached) }
+        // The furthest stage the run's tools have reached says where it is.
+        let index = min(chat.furthest[thread] ?? 0, ToolGuide.stages.count - 1)
         return (index + 1, ToolGuide.stages[index].title, ToolGuide.stages[index].icon)
     }
 
@@ -1095,13 +948,12 @@ final class AppState: ObservableObject {
             UserDefaults.standard.removeObject(forKey: "timedProject")
             let start = Date(timeIntervalSince1970: UserDefaults.standard.double(forKey: "timedStart"))
             let touched = store.projects.map(\.path).filter { path in
-                [path + "/candidates", path + "/PROJECT.md"].contains { (FileInfo.modified($0) ?? .distantPast) >= start }
-                    && !FileManager.default.fileExists(atPath: path + "/private/state/test.json")
+                (FileInfo.modified(path + "/case/reveals") ?? .distantPast) >= start
             }
             if !touched.isEmpty {
-                chat.note("The session is over. AstroHunter is asking for second opinions on the open finds in \(touched.count) project\(touched.count == 1 ? "" : "s").")
-                Notify.say("The session is over", "It searched \(touched.count) project\(touched.count == 1 ? "" : "s"). Second opinions are being asked for.")
-                askSecondOpinions(in: touched)
+                chat.note("The session is over. AstroHunter is asking a second model about the \(touched.count) star\(touched.count == 1 ? "" : "s") it revealed.")
+                Notify.say("The session is over", "It worked on \(touched.count) star\(touched.count == 1 ? "" : "s"). Second opinions are being asked for.")
+                askSkyOpinions(in: touched)
             }
             return
         }
@@ -1111,34 +963,28 @@ final class AppState: ObservableObject {
             chat.note("The search stopped before it finished: \(why). The report covers what was done up to here.")
         }
         store.reloadIfChanged()
-        // A star's project: AstroHunter asks a different model about the revealed find itself, then writes the report.
-        if SkyCase.exists(path) {
-            if !secondOpinionModels.isEmpty, SkyCase.read(path)?.reveals.isEmpty == false {
-                reportAfterLooks = path
-                if let problem = await askSkyOpinion(path) { chat.note(problem + ". The report says what is missing.") }
-                reportAfterLooks = nil
-            }
-            await writeReport(path)
-            return
-        }
-        // The second look has to come from a different model, so AstroHunter asks for it itself, then writes the report.
-        if store.current?.path == path, !secondOpinionModels.isEmpty, let flow = ToolGuide.workflows.first(where: { $0.id == "second" }), state(of: flow).ready {
+        // AstroHunter asks a different model about the revealed find itself, then writes the report.
+        if !secondOpinionModels.isEmpty, SkyCase.read(path)?.reveals.isEmpty == false {
             reportAfterLooks = path
-            run(flow)
-        } else {
-            await writeReport(path)
+            if let problem = await askSkyOpinion(path) { chat.note(problem + ". The report says what is missing.") }
+            reportAfterLooks = nil
         }
-    }
-
-    /// When the last second look is back, write the report that was waiting for it.
-    private func afterSecondLooks() {
-        guard secondLookBusy == nil, secondLookQueue.isEmpty, let path = reportAfterLooks else { return }
-        reportAfterLooks = nil
-        Task { @MainActor in await writeReport(path) }
+        await writeReport(path)
     }
 
     /// Ask the second-opinion models in Settings, in order, until one that did not make the star's prediction answers.
     /// Returns what went wrong, or nil when an opinion was recorded.
+    /// Second opinions on the stars a timed session revealed, one after another, each with its record brought up to date.
+    func askSkyOpinions(in paths: [String]) {
+        guard !secondOpinionModels.isEmpty else { return }
+        Task { @MainActor in
+            for path in paths where SkyCase.read(path)?.reveals.isEmpty == false {
+                if let problem = await askSkyOpinion(path) { chat.note(problem) }
+                await updateRecord(of: path)
+            }
+        }
+    }
+
     func askSkyOpinion(_ root: String) async -> String? {
         let models = secondOpinionModels.map { "\($0)=\(secondOpinionLabel($0))" }.joined(separator: "|")
         do {
@@ -1197,60 +1043,12 @@ final class AppState: ObservableObject {
         Task { @MainActor in await chat.send(text, title: title) }
     }
 
-    /// Record the person's own decision on a candidate.
-    func decide(_ c: Candidate, status: String, reason: String) async throws {
-        guard let project = store.current else { return }
-        _ = try await engine.callTool("set_status", [
-            "project": project.path, "candidate": c.id, "status": status, "decided_by": userName, "reason": reason,
-        ])
-        store.reloadIfChanged()
-    }
-
-    /// Record the person's decisions on many finds at once: one call, one commit, each with its own reason.
-    func decideMany(_ items: [(Candidate, String, String)]) async throws {
-        guard let project = store.current, !items.isEmpty else { return }
-        _ = try await engine.callTool("decide_many", [
-            "project": project.path, "decided_by": userName,
-            "decisions": items.map { ["candidate": $0.0.id, "status": $0.1, "reason": $0.2] },
-        ])
-        store.reloadIfChanged()
-    }
-
-    /// Take back the person's last decision on a find.
-    func undoDecision(_ id: String) async throws {
-        guard let project = store.current else { return }
-        _ = try await engine.callTool("undo_decision", ["project": project.path, "candidate": id, "by": userName])
-        store.reloadIfChanged()
-    }
-
-    /// Record what happened to a lead: sent, answered_known, answered_new, visited, or undo.
-    func leadProgress(_ id: String, step: String, note: String) async throws {
-        guard let project = store.current else { return }
-        _ = try await engine.callTool("lead_progress", ["project": project.path, "candidate": id, "step": step, "by": userName, "note": note])
-        store.reloadIfChanged()
-    }
-
-    /// A person asks to decide a measured rise kept on the map.
-    func raiseRise(_ id: String) async throws {
-        guard let project = store.current else { return }
-        _ = try await engine.callTool("raise_rise", ["project": project.path, "candidate": id, "by": userName])
-        store.reloadIfChanged()
-    }
-
     /// Open Decide, on one find when it is given.
-    func openDecide(on id: String? = nil, limit: Int? = nil) {
-        // A star is decided on its Sky page, with its windows, pixels and reasons in view; Decide holds Dighouse's
-        // finds, which a star's project does not have.
-        if let root = store.current?.path, SkyCase.exists(root) {
-            showDecision()
-            return
-        }
-        decideFocus = id
-        decideLimit = limit
-        reviewing = true
+    /// A star is decided on its Sky page, with its windows, pixels and reasons in view.
+    func openDecide() {
+        showDecision()
     }
 
-    /// The open star's Sky page, scrolled to its decision.
     func showDecision() {
         reviewing = false
         route = .chat
@@ -1260,121 +1058,26 @@ final class AppState: ObservableObject {
     }
 
     /// A short Decide session: the strongest twenty finds that need a person.
-    static let shortSession = 20
 
-    /// Open a project, and Decide on it once its finds are read: a large project is read in the background, and
-    /// Decide opened before that said nothing waited.
-    func decide(in project: ProjectRef, on id: String? = nil, limit: Int? = nil) {
+    /// Open a project on its Sky page's decision.
+    func decide(in project: ProjectRef) {
         open(project)
-        // A star is decided on its Sky page.
-        if SkyCase.exists(project.path) {
-            showDecision()
-            return
-        }
-        Task { @MainActor in
-            for _ in 0..<150 {
-                if store.current?.path == project.path, !store.candidates.isEmpty, id == nil || store.candidate(id) != nil { break }
-                try? await Task.sleep(for: .milliseconds(100))
-            }
-            guard store.current?.path == project.path else { return }
-            openDecide(on: id, limit: limit)
-        }
+        showDecision()
     }
 
     /// Finds whose close views are being drawn now, so each is asked for once.
-    private var drawingViews = Set<String>()
-
-    /// Draw a find's close views (find_views) if they are not on disk yet. Returns once they are, or on failure.
-    func ensureViews(_ c: Candidate) async {
-        let root = (c.folder as NSString).deletingLastPathComponent
-        let surface = root + "/data/views/\(c.id)-surface.json"
-        guard engine.ready, !FileManager.default.fileExists(atPath: FindCard.viewPath(c, FindCard.views.last!.style))
-                || !FileManager.default.fileExists(atPath: surface),
-              !drawingViews.contains(root + c.id) else { return }
-        drawingViews.insert(root + c.id)
-        defer { drawingViews.remove(root + c.id) }
-        _ = try? await engine.callTool("find_views", ["project": root, "candidate": c.id])
-    }
-
-    /// Compare the oldest and newest dated flights over a find (compare_flights). The record changes on disk, and the
-    /// card follows it.
-    func compareFlights(_ c: Candidate) async {
-        let root = (c.folder as NSString).deletingLastPathComponent
-        guard engine.ready, !drawingViews.contains(root + c.id + "-flights") else { return }
-        drawingViews.insert(root + c.id + "-flights")
-        defer { drawingViews.remove(root + c.id + "-flights") }
-        _ = try? await engine.callTool("compare_flights", ["project": root, "candidate": c.id])
-    }
-
-    /// Cut the old maps and the ground beside them to one square (old_map_views), for the find card.
-    func oldMapViews(_ c: Candidate) async {
-        let root = (c.folder as NSString).deletingLastPathComponent
-        guard engine.ready else { return }
-        _ = try? await engine.callTool("old_map_views", ["project": root, "candidate": c.id])
-    }
 
     /// Projects whose finds the agent was already asked to suggest decisions for, this session.
-    private var suggestedFor = Set<String>()
-
-    /// After a run leaves finds with no suggestion, ask the agent for them once, so the person starts from a suggestion
-    /// rather than seventeen blank records. Not for blind tests, which are scored, and not while anything else runs.
-    func suggestWhereMissing(_ folder: String) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [self] in
-            guard store.current?.path == folder, !store.isBlindTest, !suggestedFor.contains(folder),
-                  chat.live.isEmpty, chat.goals.isEmpty, secondLookBusy == nil, secondLookQueue.isEmpty, reportAfterLooks == nil,
-                  store.candidates.contains(where: { $0.waiting && $0.suggestion == nil }),
-                  let flow = ToolGuide.workflows.first(where: { $0.id == "decide" }), state(of: flow).ready else { return }
-            suggestedFor.insert(folder)
-            run(flow)
-        }
-    }
 
     /// The usage left below which second opinions billed to this account wait (EASE_LOOP E1).
     static let opinionFloor = 20
 
     /// Why second opinions are waiting, when the account they are billed to is nearly used up.
     @Published private(set) var opinionsWaiting: String?
-    private var opinionsRecheck: Task<Void, Never>?
 
     /// Whether a model's opinions are billed to the account whose usage the engine reports: the engine's own models, and
     /// the router's "primary" account, which is the same sign-in.
     func onThisAccount(_ model: String) -> Bool { !model.contains("/") || model.hasPrefix("primary/") }
-
-    /// False, and second opinions wait, while the account they use has less than the floor left. Checked again every five
-    /// minutes; they carry on by themselves once there is room.
-    private func roomForOpinions() -> Bool {
-        guard let model = secondOpinionModels.first, onThisAccount(model), let left = chat.usageLeft, left < Self.opinionFloor else {
-            if opinionsWaiting != nil { opinionsWaiting = nil }   // set only on a change: each set redraws every page
-            return true
-        }
-        let words = "Second opinions wait: \(left)% of the account's usage is left. They carry on when it resets."
-        if opinionsWaiting != words { opinionsWaiting = words }
-        if opinionsRecheck == nil {
-            opinionsRecheck = Task { @MainActor [weak self] in
-                try? await Task.sleep(for: .seconds(300))
-                guard let self else { return }
-                self.opinionsRecheck = nil
-                if let read = try? await self.engine.request("account/rateLimits/read"), let limits = read["rateLimits"] as? JSON {
-                    self.chat.usageLeft = ChatModel.left(limits)
-                }
-                self.nextSecondLook()
-                self.nextSessionLook()
-            }
-        }
-        return false
-    }
-
-    private func nextSecondLook() {
-        guard secondLookBusy == nil, !secondLookQueue.isEmpty, roomForOpinions() else { return }
-        if directOpinions, let path = store.current?.path {
-            let ids = Array(secondLookQueue.prefix(40))
-            secondLookQueue.removeFirst(ids.count)
-            askDirect(ids.compactMap { id in store.candidate(id).map { SecondLookItem(path: path, id: $0.id, tile: $0.tile, x: $0.x, y: $0.y) } })
-            return
-        }
-        let id = secondLookQueue.removeFirst()
-        if let candidate = store.candidate(id) { secondLook(candidate) }
-    }
 
     /// Queue a chat for a short name, written by the agent model from the message it began with.
     func nameLater(_ chat: String, _ text: String) {
@@ -1416,133 +1119,10 @@ final class AppState: ObservableObject {
         return bare.split(separator: " ").prefix(6).joined(separator: " ")
     }
 
-    /// Ask a different model for an independent opinion on a candidate, in its own short conversation.
-    /// A second opinion that could not be had goes on the project's record, so the report says it was asked for.
-    private func recordSecondLookFailure(_ candidate: String, _ reason: String, in folder: String? = nil) {
-        // A refusal by the provider will happen again on the next find, so remember it until the person chooses another model.
-        let lower = reason.lowercased()
-        if let id = secondModelID, ["403", "401", "permission", "disabled", "forbidden", "not found", "unauthorized", "access denied"].contains(where: lower.contains) {
-            secondModelRefusal = ["model": id, "reason": String(reason.prefix(300))]
-        }
-        guard let path = folder ?? store.current?.path else { return }
-        let model = secondModelName
-        Task { @MainActor in
-            _ = try? await engine.callTool("second_look_failed", ["project": path, "candidate": candidate, "model": model, "reason": reason])
-            store.reloadIfChanged()
-        }
-    }
 
-    /// One find to ask a second opinion about, in any project folder.
-    struct SecondLookItem { let path: String; let id: String; let tile: String; let x: Double; let y: Double }
 
-    /// When a second-opinion model fails, set it aside for this run and ask the next one about the same find. Returns
-    /// false when no model is left, so the failure is recorded as before.
-    private func secondLookFellThrough(_ look: SecondLookItem, model: String?, reason: String) -> Bool {
-        guard let model else { return false }
-        secondFailed[model] = reason
-        guard !secondOpinionModels.isEmpty else { return false }
-        ask(look)
-        return true
-    }
-
-    /// Whether a find's record already holds a second opinion, read from its file.
-    static func hasSecondLook(_ look: SecondLookItem) -> Bool {
-        ((try? String(contentsOfFile: look.path + "/candidates/" + look.id + ".md", encoding: .utf8)) ?? "").contains("\"second_look\": {")
-    }
-
-    func secondLook(_ c: Candidate) {
-        guard let project = store.current else { return }
-        let look = SecondLookItem(path: project.path, id: c.id, tile: c.tile, x: c.x, y: c.y)
-        if directOpinions { askDirect([look]) } else { ask(look) }
-    }
-
-    /// Whether second opinions go straight to the model through the OpenCodex router (each find's ground 120 m around
-    /// it, the views the reviewer rating used), rather than through an agent chat per find: seconds instead of most of a
-    /// minute. Without the router, the chat is used as before.
-    private var directOpinions: Bool {
-        // -chatOpinions YES keeps the agent chat, for comparing the two ways.
-        !UserDefaults.standard.bool(forKey: "chatOpinions") && secondOpinionModels.first.map(askedDirectly) == true
-    }
-    /// Whether a model is asked straight, without an agent chat: Claude through Claude Code, or a model through the router.
-    private func askedDirectly(_ id: String) -> Bool { ModelInfo.viaClaudeCode(id) || (setup.ocxRunning && id.contains("/")) }
-    /// Finds in the batch being asked straight of the model.
-    @Published private(set) var directLeft = 0
-
-    /// Ask for second opinions on finds in one project folder, a few at a time, through the tools. A model that fails is
-    /// set aside for this run, as in the chat path; each record names the model that answered.
-    private func askDirect(_ looks: [SecondLookItem]) {
-        guard let path = looks.first?.path, secondLookBusy == nil else { return }
-        let models = secondOpinionModels.filter(askedDirectly).map { id in id + "=" + secondOpinionLabel(id) }.joined(separator: "|")
-        secondLookBusy = looks[0].id
-        directLeft = looks.count
-        for look in looks { secondLookProblem[look.id] = nil }
-        Task { @MainActor in
-            do {
-                let reply = try await engine.callTool("ask_second_opinions", ["project": path, "candidates": looks.map(\.id).joined(separator: ","), "models": models])
-                if let info = (try? JSONSerialization.jsonObject(with: Data(reply.utf8))) as? JSON {
-                    for (model, reason) in info["models_set_aside"] as? [String: String] ?? [:] { secondFailed[model] = reason }
-                    for row in info["failed"] as? [JSON] ?? [] {
-                        if let id = row["candidate"] as? String { secondLookProblem[id] = row["failed"] as? String }
-                    }
-                    if !(info["answered"] as? [JSON] ?? []).isEmpty { secondModelRefusal = nil }
-                }
-            } catch {
-                for look in looks { secondLookProblem[look.id] = error.localizedDescription }
-            }
-            secondLookBusy = nil
-            directLeft = 0
-            store.reloadIfChanged()
-            // The record and the newest report follow the opinions straight away.
-            if sessionLooks.first?.path != path || store.current?.path == path { await updateRecord(of: path) }
-            nextSecondLook()
-            nextSessionLook()
-            afterSecondLooks()
-        }
-    }
-
-    private func ask(_ look: SecondLookItem) {
-        // Claude Code's models are asked only straight, through the tools; an agent chat runs on the engine's own models.
-        guard let model = secondOpinionModels.first(where: { !ModelInfo.viaClaudeCode($0) }), secondLookBusy == nil else { return }
-        let modelName = secondOpinionLabel(model)
-        secondLookBusy = look.id
-        secondLookProblem[look.id] = nil
-        let prompt = """
-        You are giving an independent second opinion on a possible archaeological feature. Do not read the candidate's \
-        record, the notes, or any other file. The two pictures show its tile, north up, in composite and local relief; the \
-        feature is inside the orange ring. Judge only what is inside the ring: first say in a few words what is there, then \
-        decide whether it looks built by people. Then call second_look with project \(look.path), candidate \(look.id), \
-        your verdict as agrees, model "\(modelName)", and a one-sentence note. Do nothing else.
-        """
-        Task { @MainActor in
-            do {
-                let started = try await engine.request("thread/start", [
-                    "cwd": look.path, "ephemeral": true, "approvalPolicy": "never", "sandbox": "read-only", "model": model,
-                ])
-                guard let id = (started["thread"] as? JSON)?["id"] as? String else { throw EngineError(message: "No chat was created.") }
-                secondLooks[id] = look.id
-                secondLookModel[id] = model
-                secondLookOf[id] = look
-                // The same pictures the router path sends, the find ringed, made by the tools and handed over as images.
-                let made = try await engine.callTool("opinion_pictures", ["project": look.path, "candidate": look.id])
-                let pictures = ((try? JSONSerialization.jsonObject(with: Data(made.utf8))) as? JSON)?["pictures"] as? [String] ?? []
-                let input: [JSON] = [["type": "text", "text": prompt]] + pictures.map { ["type": "localImage", "path": $0] }
-                _ = try await engine.request("turn/start", ["threadId": id, "model": model, "input": input])
-            } catch {
-                secondLookBusy = nil
-                if secondLookFellThrough(look, model: model, reason: error.localizedDescription) { return }
-                secondLookQueue = []
-                secondLookProblem[look.id] = error.localizedDescription
-                recordSecondLookFailure(look.id, error.localizedDescription, in: look.path)
-                afterSecondLooks()
-            }
-        }
-    }
-
-    /// Second opinions still to come, in the open project and in projects a timed session touched.
-    /// Work a person may leave running: an agent's turn or goal, or second opinions.
-    var working: Bool { !chat.live.isEmpty || !chat.goals.isEmpty || secondOpinionsLeft > 0 }
-
-    var secondOpinionsLeft: Int { secondLookQueue.count + sessionLooks.count + (secondLookBusy == nil ? 0 : max(directLeft, 1)) }
+    /// Work a person may leave running: an agent's turn or goal, or a second opinion being asked.
+    var working: Bool { !chat.live.isEmpty || !chat.goals.isEmpty || reportAfterLooks != nil }
 
     /// Show the running timed session's chat.
     func showTimedSession() {
@@ -1562,42 +1142,6 @@ final class AppState: ObservableObject {
         }
     }
 
-    /// Finds waiting for a second opinion in projects that are not open, such as those a timed session made.
-    @Published private(set) var sessionLooks: [SecondLookItem] = []
-
-    private func nextSessionLook() {
-        guard secondLookBusy == nil, secondLookQueue.isEmpty, !sessionLooks.isEmpty, roomForOpinions() else { return }
-        if directOpinions, let path = sessionLooks.first?.path {
-            let batch = Array(sessionLooks.prefix { $0.path == path }.prefix(40))
-            sessionLooks.removeFirst(batch.count)
-            askDirect(batch)
-            return
-        }
-        ask(sessionLooks.removeFirst())
-    }
-
-    /// Queue a second opinion for every open find without one in these project folders, and start.
-    /// The folders are read in the background: a sweep's 8,065 finds took 1.4 s to read, which froze the window.
-    func askSecondOpinions(in folders: [String]) {
-        Task { @MainActor in
-            let found: [(folder: String, finds: [Candidate], ids: [String])] = await Task.detached {
-                folders.map { folder in
-                    let records = ((try? FileManager.default.contentsOfDirectory(atPath: folder + "/candidates")) ?? []).filter { $0.hasSuffix(".md") }.sorted()
-                    let all = ProjectStore.readCandidates(folder, records)
-                    return (folder, all, ProjectStore.worthAsking(all))
-                }
-            }.value
-            var queued = Set(sessionLooks.map { $0.path + "/" + $0.id })
-            for (folder, all, ids) in found {
-                let byID = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-                for id in ids where queued.insert(folder + "/" + id).inserted {
-                    guard let c = byID[id], !c.tile.isEmpty else { continue }
-                    sessionLooks.append(SecondLookItem(path: folder, id: id, tile: c.tile, x: c.x, y: c.y))
-                }
-            }
-            nextSessionLook()
-        }
-    }
 }
 
 extension View {

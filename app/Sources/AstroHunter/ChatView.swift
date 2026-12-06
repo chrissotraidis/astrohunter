@@ -571,11 +571,7 @@ private struct StepRow: View {
                 .panel(padding: 12, radius: 10)
                 .padding(.leading, 26)   // aligns under an icon
             } else if item.showsImage, let path = item.images.first {
-                if item.tool == "quick_look" {
-                    QuickLookCard(item: item, path: path).padding(.leading, 26)   // aligns under an icon
-                } else {
-                    picture(path, height: 150).padding(.leading, 26)   // aligns under an icon
-                }
+                picture(path, height: 150).padding(.leading, 26)   // aligns under an icon
             }
         }
     }
@@ -599,9 +595,7 @@ private struct EmptyChat: View {
         let all = ToolGuide.workflows
         guard store.current != nil else { return all.filter { $0.scope == .general && $0.id != "research" } }
         let ready = all.filter { $0.scope == .project && app.state(of: $0).ready }
-        if let root = store.current?.path, SkyCase.exists(root) { return ready.filter { ["full", "terrain", "screen", "check"].contains($0.id) } }
-        if store.status.tiles == 0 { return ready.filter { ["full", "terrain"].contains($0.id) } }
-        return Array(ready.filter { !["full", "terrain"].contains($0.id) }.prefix(4))
+        return ready.filter { ["full", "terrain", "screen", "check"].contains($0.id) }
     }
 
     private var heading: (String, String) {

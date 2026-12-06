@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The search report a whole search ends with, and the way into Decide for what waits on a person.
+/// The search report a whole search ends with, and the way to the star's decision.
 struct ReportSheet: View {
     let file: String
     @EnvironmentObject var app: AppState
@@ -24,30 +24,20 @@ struct ReportSheet: View {
             Hairline()
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    // A blind test opens on its scorecard; the report follows.
-                    if let root = store.current?.path, FileManager.default.fileExists(atPath: root + "/private/state/score.json") {
-                        Scorecard(root: root)
-                        Hairline()
-                    }
                     MarkdownText(text: text)
                 }
                 .padding(24).frame(maxWidth: .infinity, alignment: .leading)
             }
-            // A link to a find opens its record; the link to the research record opens it.
+            // A link to a file in the project opens the research record.
             .environment(\.openURL, OpenURLAction { url in
                 guard url.scheme == nil || url.isFileURL else { return .systemAction }
-                let name = URL(fileURLWithPath: url.relativePath).deletingPathExtension().lastPathComponent
                 app.reportShown = nil
-                if url.relativePath.contains("candidates/") { app.showRecords(name) } else { app.showNotes("record") }
+                app.showNotes("record")
                 return .handled
             })
             Hairline()
             VStack(alignment: .leading, spacing: 8) {
-                let needs = store.needsYou.count, agree = store.toAgree.count, kept = store.onMap
-                if store.isBlindTest {
-                    Text("A blind test: its finds are scored against the published key, so none waits for your decision.")
-                        .font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.dim)
-                } else if let root = store.current?.path, let sky = SkyCase.read(root) {
+                if let root = store.current?.path, let sky = SkyCase.read(root) {
                     // A star's project: the target is the one thing to decide, on its Sky page.
                     HStack(spacing: 12) {
                         Text(sky.decisions.isEmpty ? "\(sky.target["name"] as? String ?? "The target") waits for your decision."
@@ -62,24 +52,6 @@ struct ReportSheet: View {
                             }
                             .buttonStyle(PrimaryButton()).keyboardShortcut(.defaultAction)
                             .help("Opens the Sky page, where the target is decided.")
-                        }
-                    }
-                } else {
-                    // The same counts as Home and the project page: what needs a person, what to agree with, what stays on the map.
-                    HStack(spacing: 12) {
-                        Text(needs + agree == 0 ? "Nothing is waiting for your decision." + (kept > 0 ? " \(kept) find\(kept == 1 ? " stays" : "s stay") on the map." : "")
-                             : [needs > 0 ? "\(needs) need\(needs == 1 ? "s" : "") you" : nil, agree > 0 ? "\(agree) to agree with" : nil].compactMap { $0 }.joined(separator: ", ")
-                                + (kept > 0 ? ". \(kept) find\(kept == 1 ? " stays" : "s stay") on the map." : "."))
-                            .font(.system(size: 13 * Theme.scale, weight: needs + agree > 0 ? .medium : .regular))
-                            .foregroundStyle(needs + agree > 0 ? Theme.text : Theme.dim)
-                        Spacer(minLength: 8)
-                        if needs + agree > 0 {
-                            Button("Decide") {
-                                app.reportShown = nil
-                                // One sheet has to close before the next can open.
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { app.openDecide() }
-                            }
-                            .buttonStyle(PrimaryButton()).keyboardShortcut(.defaultAction)
                         }
                     }
                 }
