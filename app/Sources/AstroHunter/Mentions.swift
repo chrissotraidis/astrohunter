@@ -1,8 +1,8 @@
 import Foundation
 
-/// Something in the project a message can point at with "@": a candidate, a tile, a source, a file or another project.
+/// Something a message can point at with "@": a source, a file in the project, or another project.
 struct Mention: Identifiable, Hashable {
-    enum Kind: String { case candidate = "Candidate", tile = "Tile", source = "Source", file = "File", project = "Project" }
+    enum Kind: String { case source = "Source", file = "File", project = "Project" }
     let kind: Kind
     /// What follows "@" in the message.
     let label: String
@@ -14,8 +14,6 @@ struct Mention: Identifiable, Hashable {
 
     var icon: String {
         switch kind {
-        case .candidate: return "mappin.circle"
-        case .tile: return "square.grid.3x3"
         case .source: return "book"
         case .file: return "doc.text"
         case .project: return "folder"

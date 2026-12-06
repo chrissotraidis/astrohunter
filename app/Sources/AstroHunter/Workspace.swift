@@ -165,7 +165,7 @@ struct NotesView: View {
                         EmptyLine(icon: "checklist", text: "The record is written the next time this project opens, when a run ends, or when a decision is recorded.")
                     } else if part == "method" {
                         Text("This project was made before projects had a method file.").font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.dim)
-                        Button { app.ask("Write METHODOLOGY.md for this project: the order of work AstroHunter follows (read, get the ground, look at the tiles, mark finds, check, search what is published, suggest decisions, summarise), the rules, and a Lessons section with anything the notes so far have taught. No coordinates.") } label: {
+                        Button { app.ask("Write METHODOLOGY.md for this project: the order of work AstroHunter follows for a star (read the case record, list the observations, fetch the later ones held back, save predictions, reveal, check, read what is published, ask for a second opinion, summarise), the rules, and a Lessons section with anything the notes so far have taught.") } label: {
                             Label("Ask the agent to write it", glyph: "sky.transit")
                         }
                         .buttonStyle(SecondaryButton())

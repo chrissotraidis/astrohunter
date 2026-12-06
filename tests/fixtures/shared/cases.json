@@ -1,5 +1,5 @@
 {
- "about": "Small questions with one right answer, asked of both apps: each row is what goes in and what must come out. The Swift tests (SharedFixtureTests.swift) and the C# tests (SharedCasesTests.cs) read this file.",
+ "about": "Small questions with one right answer: each row is what goes in and what must come out. The Swift tests (SharedFixtureTests.swift) read this file.",
  "chat_titles": [
   [
    "Use find_gaps on the Middle Usumacinta region (west -91.6, south 17.4, east -91.",
@@ -68,19 +68,19 @@
    "Read RESEARCH.md"
   ],
   [
-   "sed -n '1,40p' notes/INDEX.md candidates/C-003.md",
-   "Read INDEX.md, C-003.md"
+   "sed -n '1,40p' notes/INDEX.md case/README.md",
+   "Read INDEX.md, README.md"
   ],
   [
    "head -5",
    "Read a file"
   ],
   [
-   "ls -la candidates",
+   "ls -la case",
    "Looked through the project folder"
   ],
   [
-   "rg -n mound notes/2026-11-20.md",
+   "rg -n sector notes/2026-11-20.md",
    "Searched 2026-11-20.md"
   ],
   [
@@ -223,72 +223,12 @@
  ],
  "tool_lines": [
   [
-   "find_place",
+   "find_target",
    {
-    "query": "Poverty Point"
+    "query": "TIC 1504460"
    },
-   "mappin.and.ellipse",
-   "Looked up Poverty Point"
-  ],
-  [
-   "view_tile",
-   {
-    "project": "x",
-    "tile": "t1-r002c003",
-    "style": "local_relief"
-   },
-   "eye",
-   "Looked at tile r002c003, local relief"
-  ],
-  [
-   "record_verdict",
-   {
-    "tile": "t1-r002c003",
-    "verdict": "nothing"
-   },
-   "checkmark",
-   "Tile r002c003: nothing"
-  ],
-  [
-   "cut_section",
-   {
-    "tile": "t1-r002c003"
-   },
-   "checklist",
-   "Cut a slice on tile r002c003"
-  ],
-  [
-   "cut_section",
-   {
-    "tile": "t1-r002c003",
-    "candidate": "C-004"
-   },
-   "checklist",
-   "Cut a slice through C-004"
-  ],
-  [
-   "fetch_terrain",
-   {
-    "dataset": "usgs:LA_Northeast_2020"
-   },
-   "arrow.down.circle",
-   "Fetched the ground from LA_Northeast_2020"
-  ],
-  [
-   "check_finds",
-   {
-    "candidates": "all"
-   },
-   "checklist",
-   "Checked every open find: slices, shapes, open maps"
-  ],
-  [
-   "check_finds",
-   {
-    "candidates": "C-001,C-002"
-   },
-   "checklist",
-   "Checked C-001,C-002: slices, shapes, open maps"
+   "sky.transit",
+   "Looked up TIC 1504460"
   ],
   [
    "read_source",
@@ -302,25 +242,10 @@
    "log_source",
    {
     "status": "could_not_open",
-    "title": "Barrows of the Downs"
+    "title": "Hawthorn et al. 2024"
    },
    "text.book.closed",
-   "Logged a source (could not open): Barrows of the Downs"
-  ],
-  [
-   "set_status",
-   {
-    "candidate": "C-002",
-    "status": "already_published"
-   },
-   "checkmark.seal",
-   "Marked C-002 as already published"
-  ],
-  [
-   "quick_look",
-   {},
-   "eye",
-   "Took a quick look"
+   "Logged a source (could not open): Hawthorn et al. 2024"
   ],
   [
    "some_new_tool",
@@ -459,12 +384,12 @@
  ],
  "clean_titles": [
   [
-   "\"Open lidar at Poverty Point.\"",
-   "Open lidar at Poverty Point"
+   "\"Two dips in TIC 1504460.\"",
+   "Two dips in TIC 1504460"
   ],
   [
-   "**Ring ditch in the north field**\nA second line",
-   "Ring ditch in the north field"
+   "**Two dips in sector 62**\nA second line",
+   "Two dips in sector 62"
   ],
   [
    "one two three four five six seven eight",
@@ -473,38 +398,6 @@
   [
    "",
    ""
-  ]
- ],
- "reach_place": [
-  [
-   -98.0,
-   39.0,
-   "United States"
-  ],
-  [
-   10.0,
-   61.0,
-   "Norway"
-  ],
-  [
-   -1.64,
-   42.81,
-   "Navarre, Spain"
-  ],
-  [
-   -8.0,
-   53.0,
-   "Irish waters"
-  ],
-  [
-   -30.0,
-   40.0,
-   null
-  ],
-  [
-   2.0,
-   47.0,
-   "France"
   ]
  ],
  "newer_release": [
@@ -536,8 +429,8 @@
  ],
  "clean_report": [
   [
-   "Stopped at 12.34567, -45.67891 in tile r001c002",
-   "Stopped at [removed], [removed] in tile r001c002"
+   "Stopped at 12.34567, -45.67891 in sector 62",
+   "Stopped at [removed], [removed] in sector 62"
   ],
   [
    "Engine: Codex 0.172.0",

@@ -144,7 +144,7 @@ final class AppState: ObservableObject {
     @Published var modelCheck: [String: (ok: Bool, text: String)] = [:]
     private var checkJobs: [String: String] = [:]
 
-    /// Ask a model what one lidar picture shows, in a throwaway chat, to see that it answers and can read images.
+    /// Ask a model what one NEOWISE picture shows, in a throwaway chat, to see that it answers and can read images.
     func checkModel(_ id: String) {
         guard let picture = Bundle.main.resourceURL?.appendingPathComponent("tour/wise0855-s1.jpg").path else { return }
         if ModelInfo.viaClaudeCode(id), let claude = setup.claude {
@@ -595,7 +595,7 @@ final class AppState: ObservableObject {
         return moved != nil
     }
 
-    /// Bring the general chat on screen into a project it made (the agent's init_project), with the chat as its first record.
+    /// Bring the general chat on screen into a project it made (the agent's start_target), with the chat as its first record.
     func bringChat(into path: String) {
         guard store.current == nil, let id = chat.active else {
             store.register(path: path)
@@ -603,49 +603,31 @@ final class AppState: ObservableObject {
             return
         }
         let title = chat.generalThreads.first { $0.id == id }?.title ?? "Chat"
-        let conversation = ProjectOffer.conversation(chat.items)
+        let conversation = ChatTranscript.conversation(chat.items)
         Task { @MainActor in
             _ = try? await engine.callTool("start_from_chat", ["project": path, "chat_title": title, "conversation": conversation])
             await carry(id, into: path)
         }
     }
 
-    /// Start a project at a place typed by name: the New project page opens with the place looked up and the area set.
+    /// Start a project on a star or position typed or clicked elsewhere: New project opens with it looked up.
     func startProject(at place: String) {
         let name = place.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return }
-        startProject(from: StartingPoint(
-            id: "typed-" + name, kind: .own, title: name, place: "", about: "", source: "",
-            name: name, question: "What has changed at \(name)?",
-            box: ["", "", "", ""], search: name))
+        startProject(from: StartingPoint(id: "typed-" + name, search: name))
     }
 
-    /// Make a project from the general chat on screen. With the agent's offer, the New project page opens filled in
-    /// from it, and the chat moves into the project once the person makes it. Without one, the agent is asked for an
-    /// offer, which shows as a card in the chat. An empty chat just opens New project.
-    func makeProject(_ offer: ProjectOffer? = nil) {
+    /// Make a project from the general chat on screen. A chat that already made one moves into it; otherwise the agent
+    /// is asked to make the project for the target the chat settled. An empty chat just opens New project.
+    func makeProject() {
         guard store.current == nil else { return }
-        guard let id = chat.active, chat.items.contains(where: { $0.kind == .user }) else { startProject(); return }
-        let title = chat.generalThreads.first { $0.id == id }?.title ?? "Chat"
-        // A chat that already made a project (the agent's init_project) moves into that one rather than making another.
-        if offer == nil, let made = chat.items.last(where: { $0.projectPath != nil })?.projectPath,
+        guard chat.active != nil, chat.items.contains(where: { $0.kind == .user }) else { startProject(); return }
+        if let made = chat.items.last(where: { $0.projectPath != nil })?.projectPath,
            FileManager.default.fileExists(atPath: made + "/PROJECT.md") {
             bringChat(into: made)
             return
         }
-        guard let offer = offer
-            ?? chat.items.last(where: { $0.tool == "suggest_project" && $0.state == .done }).flatMap({ ProjectOffer(reply: $0.result) }) else {
-            ask("Offer this chat as a project: call suggest_project with a name, the question, why this area, and a box under "
-                + "6 square km, from what we have settled. If the place or the question is not settled yet, ask me for what is missing.")
-            return
-        }
-        startProject(from: StartingPoint(
-            id: "chat-\(id)-\(UUID().uuidString)", kind: .chat, title: title, place: offer.place, about: "", source: "",
-            name: offer.name, question: offer.question,
-            box: offer.box.map { $0.map { String(format: "%.5f", $0) } } ?? ["", "", "", ""],
-            search: offer.box == nil && !offer.place.isEmpty ? offer.place : nil, chat: id, whyHere: [offer.purpose.capitalized, offer.whyHere, offer.feasibility].filter { !$0.isEmpty }.joined(separator: "\n\n"),
-            sources: offer.sources, ruledOut: offer.ruledOut, conversation: ProjectOffer.conversation(chat.items),
-            inGitHub: offer.inGitHub, searchNow: offer.searchNow))
+        ask("Make this chat's target a project: call start_target with the star we settled and the question. If the target is not settled yet, ask me for it.")
     }
 
     func chooseProjectFolder() {
@@ -853,7 +835,7 @@ final class AppState: ObservableObject {
             tab = .map
             await chat.open(project: path)
             let objective = flow.prompt + " The deadline is " + ISO8601DateFormatter().string(from: end)
-                + ". Save progress after every pass, including the next action and the strongest competing area. Use the existing session records after any interruption."
+                + ". Save progress after every pass, including the next action and the strongest competing star. Use the existing session records after any interruption."
             await chat.setGoal(objective, title: flow.title, deadline: end)
             TimedResearch.markClose(path, at: TimedResearch.closing(deadline: end))
             if let id = chat.active {

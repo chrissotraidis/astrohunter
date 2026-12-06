@@ -1,12 +1,9 @@
 import AppKit
 import SwiftUI
 
-/// Where a new project begins when nothing is chosen yet.
+/// New project with nothing chosen yet, and the pictures of the example stars.
 enum StartingPoints {
-    static let own = StartingPoint(
-        id: "own", kind: .own, title: "Your own target", place: "Anywhere on the sky",
-        about: "Name a star or a position, or click one on the sky, and see which surveys observed it.",
-        source: "", name: "", question: "", box: ["", "", "", ""])
+    static let own = StartingPoint(id: "own")
 
     static func image(named id: String) -> NSImage? {
         guard let folder = Bundle.main.resourceURL?.appendingPathComponent("starts/\(id).jpg") else { return nil }
@@ -438,7 +435,6 @@ private struct PathCard: View {
     }
 }
 
-/// A place to begin, with a picture of its bare ground.
 /// One of the four ways in on Home: an icon, a short title and one line on what happens.
 private struct StartChoice: View {
     let icon: String, title: String, text: String

@@ -141,10 +141,6 @@ extension AppState {
         var next = ""
         if c.workflow != nil || reason == "Needs a project", store.current == nil {
             next = " It works inside a project: start one with /new-project, or open one from the sidebar."
-        } else if reason == "Needs the ground" || reason.lowercased().contains("ground") {
-            next = " Run /ground first."
-        } else if reason.lowercased().contains("finds") {
-            next = " Run /look first, so the agent can mark finds."
         }
         chat.note("\(c.name) can't run yet: \(reason.prefix(1).lowercased() + reason.dropFirst()).\(next)")
     }
@@ -179,7 +175,7 @@ extension AppState {
             } else if let last = chat.items.last(where: { $0.kind == .user })?.text.trimmingCharacters(in: .whitespacesAndNewlines), !last.isEmpty {
                 Task { @MainActor in await chat.setGoal(last) }
             } else {
-                chat.note("Type what to finish after /goal, for example: /goal search this area and report every find. Or send a message first, then type /goal to keep going on it.")
+                chat.note("Type what to finish after /goal, for example: /goal reveal every prediction and report back. Or send a message first, then type /goal to keep going on it.")
             }
         case "status": Task { @MainActor in await showStatus() }
         case "archive": if let thread { Task { @MainActor in await chat.archive(thread) } }

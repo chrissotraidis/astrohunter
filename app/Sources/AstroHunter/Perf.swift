@@ -143,7 +143,7 @@ extension AppState {
             await Perf.step("Ten new steps in a chat of \(count) items") {
                 Task { @MainActor in
                     for i in 0..<10 {
-                        self.chat.items.append(ChatItem(id: "perf-\(i)", kind: .step, text: "Looked at tile r00\(i)", icon: "eye", state: .done))
+                        self.chat.items.append(ChatItem(id: "perf-\(i)", kind: .step, text: "Fetched sector \(60 + i)", icon: "arrow.down.circle", state: .done))
                         try? await Task.sleep(for: .milliseconds(300))
                     }
                 }

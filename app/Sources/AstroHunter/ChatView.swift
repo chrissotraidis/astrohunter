@@ -333,9 +333,6 @@ private struct ChatRow: View {
             if let path = item.projectPath {
                 StepRow(item: item)
                 ProjectCard(path: path)
-            } else if item.tool == "suggest_project", item.state == .done, let offer = ProjectOffer(reply: item.result) {
-                StepRow(item: item)
-                OfferCard(offer: offer)
             } else {
                 StepRow(item: item)
             }
@@ -430,53 +427,13 @@ private struct ProjectCard: View {
                 Text(project?.name ?? URL(fileURLWithPath: path).lastPathComponent).font(.system(size: 13.5 * Theme.scale, weight: .semibold))
                 Text(here ? "This chat is in this project now."
                      : store.current == nil ? "Project created. Open it and this chat moves in with it, as the project's first record."
-                     : "Project created. Open it to work with its map and records beside the chat.")
+                     : "Project created. Open it to work with its Sky page and case record beside the chat.")
                     .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
             if !here {
                 Button("Open project") { app.bringChat(into: path) }
                 .buttonStyle(PrimaryButton())
-            }
-        }
-        .panel(padding: 12, radius: 12)
-    }
-}
-
-/// Shown when the agent offers to make a project from a general chat. Only the person's press makes it.
-private struct OfferCard: View {
-    let offer: ProjectOffer
-    @EnvironmentObject var app: AppState
-    @EnvironmentObject var store: ProjectStore
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            IconTile(name: "folder.badge.plus")
-            VStack(alignment: .leading, spacing: 4) {
-                Text(offer.name).font(.system(size: 13.5 * Theme.scale, weight: .semibold))
-                Text(offer.question).font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
-                if !offer.purpose.isEmpty {
-                    Text(offer.purpose.prefix(1).uppercased() + offer.purpose.dropFirst()).font(.system(size: 12.5 * Theme.scale, weight: .medium))
-                        .fixedSize(horizontal: false, vertical: true)
-                    if !offer.whyHere.isEmpty {
-                        Text(offer.whyHere).font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
-                    }
-                    if !offer.feasibility.isEmpty {
-                        Text("Data: " + offer.feasibility).font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.faint).fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                if store.current == nil, !offer.folder.isEmpty {
-                    Label(Paths.short(offer.folder) + (offer.inGitHub ? ", in your GitHub folder as you asked" : ""), systemImage: "folder")
-                        .font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.dim)
-                }
-                Text(store.current == nil ? (offer.searchNow ? "One press makes the project, moves this chat into it, and runs the whole search. It ends with a report."
-                                             : "Make it a project and this chat moves into it, with its own folder and history.")
-                     : "This chat is in a project now. Its records and history are in the project's folder.")
-                    .font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.faint).fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 8)
-            if store.current == nil {
-                Button(offer.searchNow ? "Make it a project and search" : "Make this a project") { app.makeProject(offer) }.buttonStyle(PrimaryButton())
             }
         }
         .panel(padding: 12, radius: 12)

@@ -178,7 +178,7 @@ struct TopBar: View {
                 Button { app.settingsSection = .account; app.show(.settings) } label: { Badge(text: problem, color: Theme.amber) }
                     .buttonStyle(.plain)
             } else if inProject {
-                // A whole search shows the trowel in the strip, beside its stage.
+                // A whole search shows its working mark in the strip, beside its stage.
                 if chat.running, app.runningSearch == nil || width <= 640 { TransitIndicator().padding(.trailing, 2) }
                 LayoutSwitch()
             }
@@ -208,7 +208,7 @@ struct TopBar: View {
                 Text("Asking a second model, then the report").foregroundStyle(Theme.text).fontWeight(.medium)
             }
             if let root = store.current?.path, let sky = SkyCase.read(root) {
-                // A star's project counts its predictions and decision instead of tiles and finds.
+                // A star's project counts its predictions and its decision.
                 piece(sky.predictions.isEmpty ? "No prediction yet"
                       : "\(sky.reveals.count) of \(sky.predictions.count) prediction\(sky.predictions.count == 1 ? "" : "s") revealed")
                 piece(sky.decisions.isEmpty ? "Not decided" : "Decided")
