@@ -55,28 +55,3 @@ def ask_claude_code(model: str, images: list[str], question: str) -> str:
     return str(result.get("result") or "")
 
 
-def ask(model: str, images: list[str], question: str) -> tuple[bool, str]:
-    """One model's verdict on the pictures: (looks built, one sentence). Raises with the provider's words when it fails."""
-    if model.startswith(CLAUDE_CODE):
-        text = ask_claude_code(model, images, question)
-        if not text:
-            raise RuntimeError("Claude Code gave no answer")
-    else:
-        content = [{"type": "input_text", "text": question}] + [{"type": "input_image", "image_url": u} for u in images]
-        r = _client.post(ROUTER, json={"model": model, "input": [{"role": "user", "content": content}], "stream": False})
-        d = r.json()
-        text = d.get("output_text") or "".join(c.get("text", "") for o in d.get("output", []) for c in (o.get("content") or [])
-                                               if isinstance(c, dict))
-        if not text:
-            raise RuntimeError(str(d.get("error") or f"HTTP {r.status_code}")[:300])
-    v = json.loads(text[text.find("{"): text.rfind("}") + 1])
-    return bool(v["agrees"]), str(v.get("note", ""))[:300]
-
-
-def router_answers() -> bool:
-    try:
-        return _client.get(ROUTER.rsplit("/responses", 1)[0] + "/models", timeout=3).status_code == 200
-    except httpx.HTTPError:
-        return False
-
-

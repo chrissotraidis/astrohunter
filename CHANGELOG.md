@@ -21,6 +21,10 @@ What changed in each version of AstroHunter, newest first. Versions follow [Sema
 - **Home** shows each waiting project's windows as cells, gives the smaller ways to start buttons of their own, and shows the two starting stars larger.
 - **New project** offers four targets to try with one press.
 - The research record shortens checksums and leaves the file names to case/observations.json, so Notes reads cleanly.
+- **Astronomy only.** Dighouse's search of the ground is gone: its 57 tools, its modules, answer keys and scripts, the views and records for finds on the ground, its blind tests and its tutorial. The tool server offers 47 tools. The app's Swift is about 6,200 lines shorter and the tools' Python about 7,300, and four lidar packages are no longer installed.
+- **Publish to GitHub works for a star.** The check before publishing refused any record holding a number like 131.96578, a guard for the location of a dig site, so every star's case record was refused. A star's position is public: the check now keeps only private/ and data/ out of the history.
+- **The agent's instructions are for stars.** A chat with no project, and a timed session (Find something), told the agent to use tools for the ground. They now name start_target and the star's own tools.
+- The Toolbox no longer says Kepler, K2 and ZTF are not read.
 - The Sky page, Records, Data, New project and Decide fit a narrow pane: badges, controls and columns wrap or stack, and the window picker becomes a menu.
 
 ## 0.3.0, 5 December 2026

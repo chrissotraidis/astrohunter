@@ -150,11 +150,6 @@ def projects_home() -> Path:
     return Path(os.environ.get("ASTROHUNTER_PROJECTS_HOME") or Path.home() / "AstroHunter").expanduser()
 
 
-def github_home() -> Path:
-    """The person's GitHub folder, used only when they ask to work out of it: ~/GitHub, or the folder the app passes in."""
-    return Path(os.environ.get("ASTROHUNTER_GITHUB_HOME") or Path.home() / "GitHub").expanduser()
-
-
 def slug(name: str) -> str:
     """A folder name from a project name, the same way the app makes one."""
     return "-".join(part for part in "".join(c if c.isalnum() else "-" for c in name.lower()).split("-") if part) or "project"

@@ -509,7 +509,7 @@ private struct StartSheet: View {
     @State private var place = ""
     @FocusState private var typing: Bool
 
-    /// Under half an hour a session ends before its first sweep is looked at.
+    /// Under half an hour a session ends before its first star is revealed.
     private static let lengths = [30, 60, 120, 240, 300, 480]
 
     /// What happens, a line each: who does it and what.

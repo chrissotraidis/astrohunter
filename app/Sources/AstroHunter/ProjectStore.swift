@@ -14,7 +14,7 @@ final class ProjectStore: ObservableObject {
     init() {
         if let data = UserDefaults.standard.data(forKey: "projects"),
            let saved = try? JSONDecoder().decode([ProjectRef].self, from: data) {
-            // A project can be renamed while the app is closed (name_project), so names are read again at launch.
+            // A project can be renamed while the app is closed (the tools' name_project), so names are read again at launch.
             projects = saved.filter { FileManager.default.fileExists(atPath: $0.path + "/PROJECT.md") }
                 .map { ProjectRef(path: $0.path, name: Self.savedName(of: $0.path) ?? $0.name) }
             for i in projects.indices { projects[i].name = listed(projects[i].name, for: projects[i].path, among: projects[..<i]) }

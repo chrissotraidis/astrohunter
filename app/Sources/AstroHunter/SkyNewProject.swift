@@ -69,7 +69,7 @@ struct NewSkyProjectView: View {
             }
             labeled("Star, catalogue number or position") {
                 HStack(spacing: 8) {
-                    TextField("TIC 1504460, WISE 0855-0714 or 131.9658 -23.9895", text: $query)
+                    TextField("TIC 1504460, WASP-126 or 131.9658 -23.9895", text: $query)
                         .field().onSubmit { Task { await look() } }
                     Button(looking ? "Looking…" : "Find") { Task { await look() } }
                         .buttonStyle(SecondaryButton()).disabled(looking || query.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -81,9 +81,11 @@ struct NewSkyProjectView: View {
                     // Targets worth a first look, each a different kind of search.
                     Flow(spacing: 6) {
                         Text("Try").font(.system(size: 12 * Theme.scale, weight: .medium)).foregroundStyle(Theme.faint).frame(height: 26)
-                        ForEach([("TIC 1504460", "two dips, an orbit unknown"), ("WASP-126", "a known planet"),
-                                 ("WISE 0855-0714", "a brown dwarf that moves"), ("Barnard's Star", "the fastest star on the sky")], id: \.0) { name, what in
-                            Button { query = name; Task { await look() } } label: {
+                        // The name shown, what to look up (SIMBAD knows WISE 0855−0714 only by its full designation), and a line about it.
+                        ForEach([("TIC 1504460", "TIC 1504460", "two dips, an orbit unknown"), ("WASP-126", "WASP-126", "a known planet"),
+                                 ("WISE 0855−0714", "WISE J085510.83-071442.5", "a brown dwarf that moves"),
+                                 ("Barnard's Star", "Barnard's Star", "the fastest star on the sky")], id: \.0) { name, lookup, what in
+                            Button { query = lookup; Task { await look() } } label: {
                                 Text(name).font(.system(size: 12 * Theme.scale, weight: .medium))
                                     .padding(.horizontal, 10).frame(height: 26).background(Capsule().fill(Theme.ink.opacity(0.06)))
                                     .overlay(Capsule().strokeBorder(Theme.line))

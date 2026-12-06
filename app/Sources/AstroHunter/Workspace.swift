@@ -273,7 +273,7 @@ struct SourcesView: View {
                 return
             }
             app.ask("I opened \(url.absoluteString) myself and saved the text I could see. Read it with read_source using the name \(name), "
-                    + "say what it shows about this project's finds, and log it with log_source on the records it bears on, "
+                    + "say what it shows about this project's target, and log it with log_source, "
                     + "with its real title and status read. If it was logged before as could not open, logging it again under the same title replaces that entry.")
         }
     }

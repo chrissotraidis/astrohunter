@@ -187,9 +187,9 @@ private enum Block: Identifiable {
             run = []
         }
         for item in items {
-            // Steps with a card (a project made or offered) or a picture stay out of the folded run. A step that failed
+            // Steps with a card (a project made) or a picture stay out of the folded run. A step that failed
             // folds with the rest, and the run's line counts it, so a string of failed searches cannot break the fold apart.
-            if item.kind == .step, item.projectPath == nil, item.tool != "suggest_project", !item.showsImage {
+            if item.kind == .step, item.projectPath == nil, !item.showsImage {
                 // Waiting on helpers again and again reads as one wait: the latest stands for the ones before it.
                 if item.tool == "sub-agent", let last = run.last, last.tool == "sub-agent", last.text == item.text {
                     run[run.count - 1] = item

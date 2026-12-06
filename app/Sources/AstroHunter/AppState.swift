@@ -837,7 +837,6 @@ final class AppState: ObservableObject {
             let objective = flow.prompt + " The deadline is " + ISO8601DateFormatter().string(from: end)
                 + ". Save progress after every pass, including the next action and the strongest competing star. Use the existing session records after any interruption."
             await chat.setGoal(objective, title: flow.title, deadline: end)
-            TimedResearch.markClose(path, at: TimedResearch.closing(deadline: end))
             if let id = chat.active {
                 UserDefaults.standard.set(id, forKey: "timedThread")
                 UserDefaults.standard.set(path, forKey: "timedProject")

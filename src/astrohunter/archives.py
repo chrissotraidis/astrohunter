@@ -238,13 +238,6 @@ def tess_light_curves(tic: str, ra: float, dec: float) -> dict:
                    sectors=coverage["sectors"], observations=observations)
 
 
-def tess_pixels(ra: float, dec: float, sector: int, size: int = 15) -> dict:
-    """Where to cut the pixels around a position from one sector's full-frame images (TESScut)."""
-    url = f"{TESSCUT}/astrocut?" + urllib.parse.urlencode({"ra": ra, "dec": dec, "x": size, "y": size, "sector": sector})
-    return {"id": f"TESS-S{sector:04d}-PIXELS", "instrument": "TESS", "sector": str(sector), "reduction": "TESScut",
-            "product": f"tesscut-s{sector:04d}-{size}x{size}.zip", "url": url, "time_system": "BTJD"}
-
-
 # --- WISE -----------------------------------------------------------------------------------------------------------
 
 def _ipac_table(text: str) -> list[dict]:

@@ -36,10 +36,10 @@ def fake_claude(tmp_path, result: dict) -> str:
 
 def test_claude_code_answer_is_read(tmp_path, monkeypatch):
     reply = {"type": "result", "is_error": False,
-             "result": '{"inside_ring": "a low round rise", "agrees": true, "note": "A small mound."}'}
+             "result": '{"agrees": true, "summary": "Dips near the predicted windows in sectors 62 and 89."}'}
     monkeypatch.setenv("ASTROHUNTER_CLAUDE", fake_claude(tmp_path, reply))
-    agrees, note = review.ask("claude-code/claude-sonnet", ["data:image/png;base64,AAAA"], "Is it built?")
-    assert agrees is True and note == "A small mound."
+    text = review.ask_claude_code("claude-code/claude-sonnet", ["data:image/png;base64,AAAA"], "Does it dip?")
+    assert json.loads(text)["agrees"] is True
     args = (tmp_path / "args").read_text(encoding="utf-8")
     # No tools, no tool servers, none of the person's settings, no saved session, and the model by its alias.
     for flag in ("--safe-mode", "--strict-mcp-config", "--no-session-persistence", "--model sonnet"):
@@ -53,4 +53,4 @@ def test_claude_code_not_signed_in_says_what_to_do(tmp_path, monkeypatch):
     reply = {"type": "result", "is_error": True, "result": "Failed to authenticate: OAuth session expired"}
     monkeypatch.setenv("ASTROHUNTER_CLAUDE", fake_claude(tmp_path, reply))
     with pytest.raises(RuntimeError, match="not signed in"):
-        review.ask("claude-code/claude-haiku", ["data:image/png;base64,AAAA"], "Is it built?")
+        review.ask_claude_code("claude-code/claude-haiku", ["data:image/png;base64,AAAA"], "Does it dip?")
