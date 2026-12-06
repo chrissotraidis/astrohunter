@@ -82,11 +82,12 @@ struct SkyLightCurve: View {
 
     private var controls: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 16) {
+            // The controls wrap to a second line in a narrow pane.
+            Flow(spacing: 12) {
                 Picker("Binning", selection: $binMinutes) {
                     ForEach(Self.bins, id: \.minutes) { Text($0.words).tag($0.minutes) }
                 }
-                .pickerStyle(.segmented).frame(maxWidth: 300)
+                .pickerStyle(.segmented).fixedSize()
                 Toggle("Fold on a period", isOn: $folded.animation(.easeInOut(duration: 0.25)))
                     .toggleStyle(.switch)
                     .onChange(of: folded) { span = folded ? min(1, 1 / max(period, 1)) : 1; middle = 0.5; picked = nil }
@@ -94,7 +95,7 @@ struct SkyLightCurve: View {
                     Picker("Sector", selection: $sector) {
                         ForEach(sectors, id: \.self) { Text("Sector \(Int($0) ?? 0)").tag($0) }
                     }
-                    .frame(maxWidth: 160)
+                    .fixedSize()
                     .onChange(of: sector) { span = 1; middle = 0.5; picked = nil }
                 }
             }

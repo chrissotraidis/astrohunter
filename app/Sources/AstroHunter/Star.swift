@@ -106,7 +106,7 @@ struct StarView: View {
             Text(position(t)).font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.dim).textSelection(.enabled)
             let ids = (t["ids"] as? [String: String] ?? [:]).sorted { $0.key < $1.key }
             if !ids.isEmpty {
-                HStack(spacing: 8) {
+                Flow(spacing: 8) {
                     ForEach(ids, id: \.key) { id in
                         Badge(text: "\(id.key) \(id.value)", color: Theme.dim).textSelection(.enabled)
                     }
@@ -470,69 +470,145 @@ struct StarView: View {
     private func decide(_ sky: SkyCase) -> some View {
         let before = sky.reasons["before_closer_look"] as? [String] ?? []
         let blocked = decision == "closer_look" && !before.isEmpty
-        return VStack(alignment: .leading, spacing: 12) {
-            Text("Decide").font(.system(size: 16 * Theme.scale, weight: .semibold)).id("decide")
-            HStack(alignment: .top, spacing: 16) {
-                reasonList("For", sky.reasons["for"] as? [String] ?? [], icon: "plus.circle", color: Theme.green)
-                reasonList("Against", sky.reasons["against"] as? [String] ?? [], icon: "minus.circle", color: Theme.amber)
-            }
-            if let open = sky.reasons["open"] as? [String], !open.isEmpty {
-                reasonList("Still open", open, icon: "circle.dashed", color: Theme.faint)
-            }
-            HStack(spacing: 10) {
-                Text(sky.reasons.isEmpty ? "No checks yet. They search the catalogues, the quality flags, the pixels and known asteroids."
-                     : "Run the checks again after new observations.")
-                    .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
-                Button { Task { await checkNow() } } label: { Text(busy ? "Checking…" : "Run the checks") }
+        let pros = Self.grouped(sky.reasons["for"] as? [String] ?? [])
+        let cons = Self.grouped(sky.reasons["against"] as? [String] ?? [])
+        let open = Self.grouped(sky.reasons["open"] as? [String] ?? [])
+        return VStack(alignment: .leading, spacing: 16) {
+            Text("Decide").font(.system(size: 18 * Theme.scale, weight: .bold)).id("decide")
+            Flow(spacing: 8) {
+                Button { Task { await checkNow() } } label: { Label(busy ? "Checking…" : "Run the checks", systemImage: "checklist") }
                     .buttonStyle(SecondaryButton()).disabled(busy)
-                Button { Task { await opinionNow() } } label: { Text("Ask a second opinion") }
+                    .help(sky.reasons.isEmpty ? "Searches the catalogues, the quality flags, the pixels and known asteroids." : "Run them again after new observations.")
+                Button { Task { await opinionNow() } } label: { Label("Ask a second opinion", systemImage: "person.2") }
                     .buttonStyle(SecondaryButton()).disabled(busy || app.secondOpinionModels.isEmpty)
                     .help(app.secondOpinionModels.isEmpty ? "Choose a second-opinion model in Settings" : "A different model judges the same pictures and measurements")
             }
-            if let latest = sky.decisions.last {
-                Text("\(latest["words"] as? String ?? ""), by \(latest["by"] as? String ?? "") on \(Self.day(latest["decided"] as? String)): \(latest["reason"] as? String ?? "")")
-                    .font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+            ReasonBalance(pros: pros.count, cons: cons.count, open: open.count)
+            // Two columns when the pane is wide enough for both to read, one above the other when not.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 12) {
+                    reasonList("For", pros, icon: "plus.circle.fill", color: Theme.green).frame(minWidth: 280, idealWidth: 300)
+                    reasonList("Against", cons, icon: "minus.circle.fill", color: Theme.amber).frame(minWidth: 280, idealWidth: 300)
+                }
+                VStack(alignment: .leading, spacing: 12) {
+                    reasonList("For", pros, icon: "plus.circle.fill", color: Theme.green)
+                    reasonList("Against", cons, icon: "minus.circle.fill", color: Theme.amber)
+                }
             }
-            HStack(spacing: 8) {
+            if !open.isEmpty { reasonList("Still open", open, icon: "circle.dashed", color: Theme.faint) }
+            if let latest = sky.decisions.last {
+                Label("\(latest["words"] as? String ?? ""), by \(latest["by"] as? String ?? "") on \(Self.day(latest["decided"] as? String)): \(latest["reason"] as? String ?? "")",
+                      systemImage: "checkmark.seal.fill")
+                    .font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                    .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(Theme.green.opacity(0.1)))
+            }
+            Hairline()
+            Text("What do you think it is?").font(.system(size: 14 * Theme.scale, weight: .semibold))
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 10, alignment: .top)], spacing: 10) {
                 ForEach(Self.keys, id: \.id) { k in
-                    Button { decision = k.id } label: {
-                        Text(k.words).font(.system(size: 13 * Theme.scale, weight: .medium))
-                            .padding(.horizontal, 12).frame(height: 30)
-                            .background(Capsule().fill(decision == k.id ? Theme.accent.opacity(0.22) : Theme.ink.opacity(0.07)))
-                            .overlay(Capsule().strokeBorder(decision == k.id ? Theme.accent : Theme.line))
+                    let on = decision == k.id
+                    Button { withAnimation(Motion.ease(0.15)) { decision = k.id } } label: {
+                        HStack(alignment: .top, spacing: 12) {
+                            Image(systemName: Self.meaning[k.id]?.icon ?? "circle").font(.system(size: 16 * Theme.scale))
+                                .foregroundStyle(on ? Theme.accent : Theme.tan).frame(width: 24)
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack {
+                                    Text(k.words).font(.system(size: 13.5 * Theme.scale, weight: .semibold))
+                                    Spacer()
+                                    Text(k.key).font(.system(size: 11 * Theme.scale, weight: .medium).monospacedDigit()).foregroundStyle(Theme.faint)
+                                        .frame(width: 18, height: 18).background(RoundedRectangle(cornerRadius: 4).strokeBorder(Theme.line))
+                                }
+                                Text(Self.meaning[k.id]?.words ?? "").font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.dim)
+                                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .padding(12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(on ? Theme.accent.opacity(0.14) : Theme.ink.opacity(0.04)))
+                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(on ? Theme.accent : Theme.line, lineWidth: on ? 1.5 : 1))
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .keyboardShortcut(KeyEquivalent(Character(k.key)), modifiers: [])
                     .help("\(k.words) (\(k.key))")
-                    .accessibilityAddTraits(decision == k.id ? .isSelected : [])
+                    .accessibilityAddTraits(on ? .isSelected : [])
                 }
             }
-            TextField("Your reason", text: $reason, axis: .vertical).textFieldStyle(.roundedBorder).lineLimit(1...3)
-            Button { Task { await decideNow() } } label: { Text(busy ? "Saving…" : "Save decision") }
-                .buttonStyle(PrimaryButton())
-                .disabled(busy || decision.isEmpty || reason.trimmingCharacters(in: .whitespaces).isEmpty || blocked)
-                .help(decision.isEmpty ? "Choose a decision first" : blocked ? "Not yet: " + before.joined(separator: "; ")
-                      : reason.isEmpty ? "Give a reason" : "Saved with your name, \(app.userName)")
-            if blocked {
-                Label("Not yet: " + before.joined(separator: "; ") + ".", systemImage: "lock")
-                    .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+            TextField("Your reason, in a sentence or two. It is saved with your name.", text: $reason, axis: .vertical)
+                .textFieldStyle(.plain).font(.system(size: 13 * Theme.scale)).lineLimit(3...6)
+                .padding(12).background(RoundedRectangle(cornerRadius: 10).fill(Theme.ink.opacity(0.05)))
+                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.line))
+            HStack(spacing: 12) {
+                Button { Task { await decideNow() } } label: { Text(busy ? "Saving…" : "Save decision") }
+                    .buttonStyle(PrimaryButton())
+                    .disabled(busy || decision.isEmpty || reason.trimmingCharacters(in: .whitespaces).isEmpty || blocked)
+                    .help(decision.isEmpty ? "Choose a decision first" : blocked ? "Not yet: " + before.joined(separator: "; ")
+                          : reason.isEmpty ? "Give a reason" : "Saved with your name, \(app.userName)")
+                if blocked {
+                    Label("Not yet: " + before.joined(separator: "; ") + ".", systemImage: "lock")
+                        .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+                } else if !app.userName.isEmpty {
+                    Text("Signed as \(app.userName)").font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.faint)
+                }
             }
         }
         .padding(16).panel()
     }
 
-    private func reasonList(_ title: String, _ items: [String], icon: String, color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.system(size: 13 * Theme.scale, weight: .semibold)).foregroundStyle(Theme.dim)
+    /// What each decision means, in a line, with its drawing.
+    private static let meaning: [String: (icon: String, words: String)] = [
+        "artefact": ("exclamationmark.triangle", "The dip comes from the spacecraft, the detector or how the data was processed."),
+        "known_object": ("books.vertical", "It is already on record: a known planet, binary, variable star or asteroid."),
+        "other_star": ("star.leadinghalf.filled", "A nearby star lost the light, not the target."),
+        "closer_look": ("magnifyingglass", "Nothing on record explains it, and the evidence holds up. It deserves follow-up."),
+    ]
+
+    /// Reasons that differ only by the prediction they come from, such as "Dims in sector 62 (P-001)" and "(P-002)",
+    /// as one reason with the predictions listed after it.
+    static func grouped(_ items: [String]) -> [(text: String, from: [String])] {
+        var order: [String] = []
+        var from: [String: [String]] = [:]
+        for item in items {
+            var text = item
+            var pid: String?
+            if let range = item.range(of: #" \((P-\d+)\)$"#, options: .regularExpression) {
+                pid = String(item[range].dropFirst(2).dropLast())
+                text = String(item[..<range.lowerBound])
+            }
+            if from[text] == nil { order.append(text); from[text] = [] }
+            if let pid { from[text]?.append(pid) }
+        }
+        return order.map { ($0, from[$0] ?? []) }
+    }
+
+    private func reasonList(_ title: String, _ items: [(text: String, from: [String])], icon: String, color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Text(title).font(.system(size: 13 * Theme.scale, weight: .semibold))
+                Text("\(items.count)").font(.system(size: 12 * Theme.scale, weight: .semibold).monospacedDigit()).foregroundStyle(color)
+            }
             if items.isEmpty {
                 Text("None yet").font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint)
             }
-            ForEach(items, id: \.self) { item in
-                Label { Text(item).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: icon).foregroundStyle(color) }
-                    .font(.system(size: 12.5 * Theme.scale))
+            ForEach(items, id: \.text) { item in
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: icon).font(.system(size: 11 * Theme.scale)).foregroundStyle(color)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(item.text).font(.system(size: 12.5 * Theme.scale)).fixedSize(horizontal: false, vertical: true)
+                        if !item.from.isEmpty {
+                            HStack(spacing: 4) {
+                                ForEach(item.from, id: \.self) { pid in
+                                    Text(pid).font(.system(size: 10.5 * Theme.scale, weight: .medium).monospacedDigit()).foregroundStyle(Theme.dim)
+                                        .padding(.horizontal, 6).frame(height: 18).background(Capsule().fill(Theme.ink.opacity(0.07)))
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12).frame(maxWidth: .infinity, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(color.opacity(0.06)))
     }
 
     /// Draws the share card for a revealed prediction and opens it: the window that dimmed most clearly, the pixels
