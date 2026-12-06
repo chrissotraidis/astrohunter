@@ -16,8 +16,7 @@ def test_relative_links_resolve():
     broken = []
     for name in files:
         f = ROOT / name
-        # The project among the shared fixtures is a made-up project's records: they point at pictures it never had.
-        if not f.exists() or name.startswith("tests/fixtures/shared/project/"):
+        if not f.exists():
             continue
         for m in LINK.finditer(CODE.sub("", f.read_text(encoding="utf-8"))):
             target = (m.group(1) or m.group(2)).split("#")[0]

@@ -16,7 +16,7 @@ FIXTURE = Path(__file__).parent / "fixtures" / "tic1504460.json"
 
 def build(root: Path) -> tuple[Project, dict]:
     manifest = json.loads(FIXTURE.read_text())
-    p = Project.create(root, "TIC 1504460", "Do the later TESS sectors show the dips a 30.53-day orbit predicts?", [])
+    p = Project.create(root, "TIC 1504460", "Do the later TESS sectors show the dips a 30.53-day orbit predicts?")
     t = manifest["target"]
     case.set_target(p, t["name"], t["ra_deg"], t["dec_deg"], t["ids"], t["frame"], t["epoch"], t["source"])
     for product in manifest["products"]:
@@ -109,7 +109,7 @@ def test_an_observation_keeps_its_file(tmp_path):
 
 
 def test_catalogue_numbers_stay_text(tmp_path):
-    p = Project.create(tmp_path / "g", "Gaia source", "q", [])
+    p = Project.create(tmp_path / "g", "Gaia source", "q")
     with pytest.raises(ValueError, match="as text"):
         case.set_target(p, "Gaia DR3 4041396206419566464", 270.0, -30.0, {"Gaia DR3": 4041396206419566464})
     target = case.set_target(p, "Gaia DR3 4041396206419566464", 270.0, -30.0, {"Gaia DR3": "4041396206419566464"})
@@ -118,7 +118,7 @@ def test_catalogue_numbers_stay_text(tmp_path):
 
 
 def test_a_star_project_is_laid_out_for_its_case(tmp_path):
-    p = Project.create(tmp_path / "new", "TIC 1", "What changed?", [], star=True)
+    p = Project.create(tmp_path / "new", "TIC 1", "What changed?")
     assert (p.root / "case" / "README.md").exists() and (p.root / "data" / "archive").is_dir()
     assert not (p.root / "candidates").exists() and not (p.root / "data" / "tiles").exists()
     assert "Save a prediction before opening anything held back" in (p.root / "PROJECT.md").read_text()
@@ -126,7 +126,12 @@ def test_a_star_project_is_laid_out_for_its_case(tmp_path):
 
 
 def test_a_star_project_made_before_gets_the_star_layout_and_keeps_its_lessons(tmp_path):
-    p = Project.create(tmp_path / "old", "TIC 1", "What changed?", [])
+    p = Project.create(tmp_path / "old", "TIC 1", "What changed?")
+    # As an older version left it: the ground's rules and method, no case/README.md, and the ground's empty folders.
+    (p.root / "PROJECT.md").write_text("# TIC 1\n\n## Question\n\nWhat changed?\n\n## Rules for agents\n\n- Never call a site new.\n")
+    (p.root / "METHODOLOGY.md").write_text("# Method\n\n1. **Get the ground.** Fetch open lidar.\n\n## Lessons\n\nAdd a dated line.\n")
+    (p.root / "case" / "README.md").unlink()
+    (p.root / "candidates").mkdir()
     p.add_lesson("Sector 88's QLP light curve is noisy.")
     case.set_target(p, "TIC 1", 10.0, -20.0, {"TIC": "1"})
     Project(p.root).check()

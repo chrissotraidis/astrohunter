@@ -124,7 +124,7 @@ enum Theme {
     static var tan: Color { palette.tan }
     static var green: Color { palette.green }
     static var amber: Color { palette.amber }
-    /// The seafloor from sonar, the same in every look.
+    /// A cool blue for data that is not the star's own, the same in every look.
     static let water = Color(red: 0.38, green: 0.62, blue: 0.86)
     /// Two more colours for telling choices apart, the same in every look.
     static let violet = Color(red: 0.68, green: 0.6, blue: 0.92)
@@ -387,10 +387,8 @@ struct ModelInfo: Identifiable, Hashable {
         return ["google", "gemini", "antigravity"].contains { id.contains($0) }
     }
 
-    /// The second opinion, in the order AstroHunter tries them: each from a different maker than the GPT models that
-    /// run searches, and each checked on a lidar tile through the router on 2026-11-21.
     /// Second opinions by default: Claude Sonnet through OpenCodex when it is offered, a different maker from the agent's,
-    /// as Chris chose on 5 December 2026; otherwise GPT-6 Luna on the ChatGPT account (through OpenCodex's "primary", or
+    /// as chosen on 5 December 2026; otherwise GPT-6 Luna on the ChatGPT account (through OpenCodex's "primary", or
     /// the engine's own list), the lowest-cost model there that reads images. GLM and Kimi are not asked on their own: a
     /// fall-through to them used up other accounts without saying so.
     static let secondOpinionOrder = ["anthropic/claude-sonnet-5-5", "anthropic2/claude-sonnet-5-5", "primary/gpt-6-luna", "gpt-6-luna"]
@@ -415,41 +413,6 @@ struct ProjectRef: Identifiable, Codable, Hashable {
     var path: String
     var name: String
     var id: String { path }
-}
-
-struct Terrain: Identifiable {
-    let id: String
-    let dataset: String
-    let areaKm2: Double
-    let groundPerM2: Double
-    var res = 0.5
-    /// The corner and far corner of the terrain in its own metres, and the coordinate system they are in.
-    var box: [Double] = []
-    var epsg = 0
-    var source = ""
-    var collected = ""
-    var file = ""
-    var points: String?
-    /// The area of the project this ground belongs to, when the agent named it (such as "Perry A1").
-    var area: String?
-    /// Its box in degrees: west, south, east, north. Empty for ground fetched before areas were kept.
-    var lonlat: [Double] = []
-
-    /// The survey's name, without the "usgs:" or "own:" in front.
-    var name: String { dataset.split(separator: ":", maxSplits: 1).last.map(String.init) ?? dataset }
-    var isOwn: Bool { dataset.hasPrefix("own:") }
-}
-
-struct Tile: Identifiable {
-    let id: String
-    let terrain: String
-    let row: Int, col: Int, rows: Int, cols: Int
-    let status: String
-    let verdict: String?
-    let note: String?
-    let model: String?
-
-    var short: String { id.split(separator: "-").last.map(String.init) ?? id }
 }
 
 struct Source: Identifiable {
@@ -493,182 +456,6 @@ struct Source: Identifiable {
         }
         return link
     }
-}
-
-/// One of the person's own points, from a CSV: its name and where it sits on its tile. Off the ground, it has no tile.
-struct OwnPoint: Identifiable, Sendable {
-    let id: Int
-    let name: String
-    let tile: String?
-    let x: Double, y: Double
-}
-
-struct Candidate: Identifiable {
-    let id: String
-    let name: String
-    let status: String
-    let flagged: String
-    let flaggedBy: String
-    let tile: String
-    let evidence: [String]
-    let checks: JSON
-    let sources: [Source]
-    let decisions: [String]
-    let folder: String
-    /// The agent's suggested decision and its reason, if it left one.
-    var suggestion: (status: String, reason: String, by: String)?
-    /// A measured rise a person asked to decide, though it would be kept on the map.
-    var raised = false
-    /// A measured rise kept on the map rather than put to a person (ProjectStore.layer).
-    var inLayer = false
-    var x = 0.5, y = 0.5
-    /// What happened to a lead after it was marked worth reporting: sent, answered, visited (OPEN_LOOP O9).
-    var progress: [(date: String, step: String, by: String, note: String)] = []
-    static let progressWords = ["sent": "Sent to the records office", "answered_known": "Answered: already on their record",
-                                "answered_new": "Answered: recorded by them as new", "visited": "Visited"]
-
-    /// The find's tile with it ringed: a JPEG for new finds, a PNG in projects from before.
-    var relief: String {
-        let jpg = "\(folder)/img/\(id)-relief.jpg", png = "\(folder)/img/\(id)-relief.png"
-        if FileManager.default.fileExists(atPath: jpg) { return jpg }
-        if tile.isEmpty || FileManager.default.fileExists(atPath: png) { return png }
-        // A find not checked yet has no relief of its own (Decide showed "None yet" for thousands of measured rises);
-        // its tile's picture, drawn when the ground was cut, is the same whole tile.
-        let whole = (folder as NSString).deletingLastPathComponent + "/data/tiles/\(tile)-composite.png"
-        return FileManager.default.fileExists(atPath: whole) ? whole : png
-    }
-    var section: String { "\(folder)/img/\(id)-section.png" }
-    /// The same slice north to south (check_finds cuts both).
-    var sectionNS: String { "\(folder)/img/\(id)-section-ns.png" }
-    var file: String { "\(folder)/\(id).md" }
-
-    static let labels: [String: String] = [
-        "flagged": "Not yet checked",
-        "ground_confirmed": "In the ground",
-        "modern": "Modern feature",
-        "natural": "Natural feature",
-        "already_published": "Already published",
-        "no_match_in_sources_read": "No match in the sources read",
-        "reported": "Reported to the heritage authority",
-    ]
-    /// A flag with its section and its modern-features check on record is waiting for the person, not for more checks.
-    var statusLabel: String {
-        if waiting, let s = likely, let label = Self.labels[s.status] { return "Suggested: " + label.lowercased() }
-        if status == "flagged", checks["section"] != nil, checks["modern"] != nil { return "Needs your decision" }
-        return Self.labels[status] ?? status
-    }
-
-    /// One height, named for what it measures, as ledger.height_words says it: from the shape check, or from the slice
-    /// (above the line between its ends) only when there is no shape check.
-    static func heightWords(_ checks: JSON) -> String {
-        let shape = checks["shape"] as? JSON ?? [:], sec = checks["section"] as? JSON ?? [:]
-        func num(_ v: Any?) -> Double? { (v as? Double) ?? (v as? Int).map(Double.init) }
-        if let rise = num(shape["rise_m"]) {
-            if let sink = num(shape["sink_m"]), sink > max(0.2, rise) { return "\(sink.formatted()) m below the ground around it" }
-            return "rises \(rise.formatted()) m above the ground around it"
-        }
-        if let h = num(sec["feature_height_m"]) { return "\(h.formatted()) m above the line between the slice's ends" }
-        return "height not measured"
-    }
-
-    /// Still waiting for a person's decision.
-    var waiting: Bool { status == "flagged" || status == "ground_confirmed" }
-
-    /// What likely and group come to, worked out once when the project is read: in a large project they are asked
-    /// tens of thousands of times a redraw, and likely searches the sources' words.
-    private var settled: (likely: (status: String, reason: String, by: String)?, group: Group, agreement: Int)?
-    mutating func settle() {
-        settled = nil
-        let l = findLikely()
-        settled = (l, findGroup(l), countAgreement())
-    }
-
-    /// What the find probably is: the agent's suggestion, or else a read source whose finding names it, or the map check.
-    var likely: (status: String, reason: String, by: String)? { settled.map(\.likely) ?? findLikely() }
-
-    private func findLikely() -> (status: String, reason: String, by: String)? {
-        if let s = suggestion { return s }
-        if let named = sources.first(where: { $0.status == "read" && $0.finding.range(of: "\\b\(id)\\b", options: .regularExpression) != nil }) {
-            return ("already_published", named.title, "the sources on its record")
-        }
-        if (checks["modern"] as? JSON)?["likely_modern"] as? Bool == true, sources.allSatisfy({ $0.status != "read" }),
-           let summary = (checks["modern"] as? JSON)?["summary"] as? String,
-           !summary.contains("historic places mapped") {
-            // Roads and buildings beside a mapped historic place say nothing either way, so the map alone suggests nothing there.
-            return ("modern", summary, "the map check")
-        }
-        return nil
-    }
-
-    /// Where the Records list puts a find: by what it probably is, so the obvious ones can be confirmed together.
-    enum Group: Int, CaseIterable {
-        case closer, lookAgain, open, published, notAncient, layer, decided
-        var title: String {
-            ["Worth a closer look", "Look again", "No suggestion yet", "Already published", "Modern or natural",
-             "Kept on the map", "Decided"][rawValue]
-        }
-        /// Groups whose suggestions are routine enough to agree with in one step. A lead is always decided alone.
-        var confirmable: Bool { self == .published || self == .notAncient }
-    }
-
-    /// How many of three independent checks point to something built: the shape check (a coherent, round rise, or a
-    /// hollow with nothing against it), a model's eye (the agent or the bulk look marked it and the agent does not call
-    /// it natural or modern) and the second model. A ranks for three, B for two, C for one or none. It orders finds;
-    /// it never decides which ones wait for a person.
-    var agreement: Int { settled?.agreement ?? countAgreement() }
-
-    private func countAgreement() -> Int {
-        let hints = ((checks["shape"] as? JSON)?["hints"] as? [String]) ?? []
-        let shapeSays = hints == ["a coherent, round rise"] || (hints.count == 1 && hints[0].hasPrefix("a hollow"))
-        let eyeSays = !flaggedBy.hasPrefix("measured") && !["natural", "modern"].contains(likely?.status ?? "")
-        return [shapeSays, eyeSays, secondSaysBuilt == true].filter { $0 }.count
-    }
-    var rank: String { agreement >= 3 ? "A" : agreement == 2 ? "B" : "C" }
-
-    /// Whether the second model called it built (nil when there is no second opinion yet).
-    var secondSaysBuilt: Bool? { (checks["second_look"] as? JSON)?["agrees"] as? Bool }
-
-    /// Leads first, then the finds where the agent and the second model disagree, then the routine ones. A find the agent
-    /// calls natural that the second model calls built is a disagreement; a modern find is built, so "built" agrees with it.
-    var group: Group { settled?.group ?? findGroup(likely) }
-
-    private func findGroup(_ likely: (status: String, reason: String, by: String)?) -> Group {
-        guard waiting else { return .decided }
-        if inLayer { return .layer }
-        switch likely?.status {
-        case "already_published": return .published
-        case "natural": return secondSaysBuilt == true ? .lookAgain : .notAncient
-        case "modern": return .notAncient
-        case "no_match_in_sources_read": return .closer
-        default: return .open
-        }
-    }
-
-    var statusColor: Color {
-        switch status {
-        case "flagged": return Theme.amber
-        case "ground_confirmed", "no_match_in_sources_read", "reported": return Theme.accent
-        case "already_published": return Theme.tan
-        default: return Theme.faint
-        }
-    }
-
-    var flaggedOn: String {
-        let parse = DateFormatter()
-        parse.dateFormat = "yyyy-MM-dd"
-        guard let date = parse.date(from: flagged) else { return flagged }
-        return date.formatted(date: .abbreviated, time: .omitted)
-    }
-}
-
-struct RunStatus {
-    var tiles = 0, unscreened = 0, screened = 0, unreadable = 0
-    var candidates = 0
-    var controls = 0, controlsFound = 0
-    var needsPerson: [String] = []
-
-    var readable: Int { tiles - unreadable }
-    var progress: Double { readable > 0 ? Double(screened) / Double(readable) : 0 }
 }
 
 struct PlanStep: Hashable {
@@ -729,81 +516,15 @@ struct ToolServer: Identifiable, Codable, Hashable {
     var key: String { name.lowercased().map { $0.isLetter || $0.isNumber ? String($0) : "_" }.joined() }
 }
 
-/// A place to begin: a known site to learn on, or an area where searching is still useful.
+/// How New project opens: empty, or with a star or position typed elsewhere to look up at once.
 struct StartingPoint: Identifiable, Hashable {
-    enum Kind { case learn, search, own, chat }
     let id: String
-    let kind: Kind
-    let title: String
-    let place: String
-    let about: String
-    let source: String
-    let name: String
-    let question: String
-    let box: [String]
-    var dataset: String? = nil
-    /// Where the New project map opens when no area is set yet, as latitude, longitude and span in degrees.
-    var look: [Double]? = nil
-    /// A place name to look up when the New project page opens, for a project started from typed text.
+    /// A star or position to look up when the New project page opens.
     var search: String? = nil
-    /// The general chat this project is made from. It moves into the project once the project exists.
-    var chat: String? = nil
-    /// Why this area, as the chat settled it.
-    var whyHere: String? = nil
-    /// What the chat read and ruled out, and the chat itself in plain words: the project's first records.
-    var sources: [String] = []
-    var ruledOut: [String] = []
-    var conversation: String? = nil
-    /// Make the project in the person's GitHub folder rather than ~/AstroHunter. Only ever set because they asked.
-    var inGitHub = false
-    /// Run the whole search once the project is made, because the person asked for a search.
-    var searchNow = false
-
-    var centre: (lat: Double, lon: Double)? {
-        let n = box.compactMap(Double.init)
-        return n.count == 4 ? ((n[1] + n[3]) / 2, (n[0] + n[2]) / 2) : nil
-    }
 }
 
-/// A project the agent offered from a general chat (suggest_project): what the New project page is filled in with.
-struct ProjectOffer {
-    var name: String
-    var question: String
-    var purpose = ""
-    var feasibility = ""
-    var whyHere = ""
-    var place = ""
-    var box: [Double]? = nil
-    var sources: [String] = []
-    var ruledOut: [String] = []
-    var inGitHub = false
-    var folder = ""
-    var searchNow = false
-
-    init(name: String, question: String) {
-        self.name = name
-        self.question = question
-    }
-
-    /// From the tool's reply.
-    init?(reply: String?) {
-        guard let data = reply?.data(using: .utf8), let info = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-              info["offered"] as? Bool == true, let name = info["name"] as? String, let question = info["question"] as? String else { return nil }
-        self.name = name
-        self.question = question
-        purpose = info["purpose"] as? String ?? ""
-        feasibility = info["feasibility"] as? String ?? ""
-        whyHere = info["why_here"] as? String ?? ""
-        place = info["place"] as? String ?? ""
-        box = (info["box"] as? [Any])?.compactMap { ($0 as? NSNumber)?.doubleValue }
-        if box?.count != 4 { box = nil }
-        sources = info["sources"] as? [String] ?? []
-        ruledOut = info["ruled_out"] as? [String] ?? []
-        inGitHub = info["work_in_github"] as? Bool ?? false
-        folder = info["folder"] as? String ?? ""
-        searchNow = info["search_now"] as? Bool ?? false
-    }
-
+/// A chat as a record for the project it made.
+enum ChatTranscript {
     /// A chat in plain words for the project's notes: what the person said, what the agent answered, and each step.
     static func conversation(_ items: [ChatItem]) -> String {
         let lines: [String] = items.compactMap { item in
@@ -830,20 +551,6 @@ enum Images {
         return img
     }
 
-    /// A square cut from a picture around a point given as fractions (0,0 top left), its side a fraction of the width.
-    /// Kept inside the picture, so a find near an edge sits off centre rather than beside an empty band.
-    static func crop(_ path: String, x: Double, y: Double, side: Double) -> NSImage? {
-        let stamp = FileInfo.modified(path)?.timeIntervalSince1970 ?? 0
-        let key = "\(path)#\(stamp)#\(x),\(y),\(side)" as NSString
-        if let hit = cache.object(forKey: key) { return hit }
-        guard let whole = load(path), let cg = whole.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
-        let w = Double(cg.width), h = Double(cg.height), s = min(max(side, 0.02), 1) * w
-        let left = min(max(x * w - s / 2, 0), max(w - s, 0)), top = min(max(y * h - s / 2, 0), max(h - s, 0))
-        guard let part = cg.cropping(to: CGRect(x: left, y: top, width: min(s, w), height: min(s, h))) else { return nil }
-        let img = NSImage(cgImage: part, size: NSSize(width: part.width, height: part.height))
-        cache.setObject(img, forKey: key)
-        return img
-    }
 }
 
 extension String {

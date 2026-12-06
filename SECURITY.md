@@ -13,7 +13,7 @@ AstroHunter runs an AI agent on your Mac against public telescope data, with you
 | What | How |
 |---|---|
 | Your sign-in | AstroHunter uses the Codex engine's sign-in through a link to `~/.codex/auth.json`. It does not copy the file or send it anywhere. An OpenAI API key you enter is passed to the engine on this Mac. |
-| Data tokens | The few archives that ask for a free token keep it in `~/Library/Application Support/AstroHunter/keys.json`, readable only by you (mode 600), or in an `ASTROHUNTER_<NAME>_TOKEN` environment variable. |
+| Data keys | A free OpenAlex key, if you add one, is kept in `~/Library/Application Support/AstroHunter/keys.json`, readable only by you (mode 600), or in the `ASTROHUNTER_OPENALEX_TOKEN` environment variable. |
 | The agent | Project chats run in the engine's `workspace-write` sandbox with the approval policy `never`, so a request to act outside the project is refused. Second opinions and quick looks run read-only. Only AstroHunter's own tools are approved at launch. |
 | The network | The source reader refuses this Mac, private networks, link-local addresses and `file:` addresses, and an offline test covers it. The tools fetch from public archives over HTTPS. |
 | Your records | Each project is a folder of Markdown and JSON under git on your Mac. Every downloaded file is kept with its SHA-256, and a saved prediction cannot change after its reveal. The app sends nothing to an archive, ExoFOP, the Transient Name Server or the Minor Planet Center. Reports are drafts a person sends. |

@@ -1,12 +1,9 @@
 import AppKit
 import SwiftUI
 
-/// Where a new project begins when nothing is chosen yet.
+/// New project with nothing chosen yet, and the pictures of the example stars.
 enum StartingPoints {
-    static let own = StartingPoint(
-        id: "own", kind: .own, title: "Your own target", place: "Anywhere on the sky",
-        about: "Name a star or a position, or click one on the sky, and see which surveys observed it.",
-        source: "", name: "", question: "", box: ["", "", "", ""])
+    static let own = StartingPoint(id: "own")
 
     static func image(named id: String) -> NSImage? {
         guard let folder = Bundle.main.resourceURL?.appendingPathComponent("starts/\(id).jpg") else { return nil }
@@ -19,6 +16,8 @@ enum StartingPoints {
 struct HomeView: View {
     @EnvironmentObject var app: AppState
     @EnvironmentObject var store: ProjectStore
+    /// A first visit: no project yet, or only one. Home then leads with the first example star.
+    private var firstVisit: Bool { store.projects.count < 2 }
     @EnvironmentObject var engine: Engine
 
     private let cards = [GridItem(.flexible(), spacing: 12, alignment: .top), GridItem(.flexible(), spacing: 12, alignment: .top)]
@@ -32,13 +31,12 @@ struct HomeView: View {
                 CloudNotice()
                 UpdateLine()
                 if !app.modelReady, app.searchesFromClaude, !app.starting { claudeOnly }
-                if app.offersTutorial {
+                if firstVisit {
                     hero.arrives()
                     // For a first visit, and for anyone part-way through: one real search, a step at a time.
                     StartTile(icon: "sparkles", title: app.startingExample == "tic-1504460" ? "Setting up TIC 1504460…" : "Start your first project",
                               text: "Ten minutes with TIC 1504460, a star that dipped twice: open the later TESS data its prediction is about, check it and decide. You can leave and come back.",
                               strong: true) { Task { await app.startExample("tic-1504460") } }
-                        .coach(.start, radius: 14)
                         .padding(.top, -8)
                         .arrives(1)
                     if let problem = app.exampleProblem {
@@ -116,7 +114,7 @@ struct HomeView: View {
 
     /// Three ways to start a search, and a project folder to open.
     private var ways: some View {
-        PageSection(title: app.offersTutorial ? "" : "Start a new search") {
+        PageSection(title: firstVisit ? "" : "Start a new search") {
             LazyVGrid(columns: paths, spacing: 12) {
                 StartChoice(icon: "sky.transit", title: "Pick a star",
                             text: "Name a star, a catalogue number or a position, and start a project there.", tint: Theme.sky) {
@@ -142,7 +140,7 @@ struct HomeView: View {
             HStack(spacing: 8) {
                 Button { app.practicing = true } label: { Label("Practice spotting dips", systemImage: "graduationcap") }
                     .help("Five real TESS windows, some with a dip added. Answer, then see what was there.")
-                if !app.offersTutorial { Button { app.showHow() } label: { Label("How a search works", systemImage: "list.number") } }
+                if !firstVisit { Button { app.showHow() } label: { Label("How a search works", systemImage: "list.number") } }
                 // A project someone shared, or one from before: a folder, opened like any folder.
                 Button { app.chooseProjectFolder() } label: { Label("Open a project folder…", systemImage: "folder") }
                     .help("A project is a folder of Markdown records, so it opens like any folder, yours or one someone shared.")
@@ -229,15 +227,14 @@ private struct Desk: View {
         var totals = ""
         var recents: [(ref: ProjectRef, standing: String)] = []
         var session: (text: String, foot: String)?
-        var inbox: [(ref: ProjectRef, needs: Int, agree: Int)] = []
-        var leads: [(ref: ProjectRef, lead: ProjectStore.Lead)] = []
+        var inbox: [ProjectRef] = []
     }
     @State private var totals = Desk.last.totals
     /// The projects worked in last, newest first, each with where it stands.
     @State private var recents: [(ref: ProjectRef, standing: String)] = Desk.last.recents
     @State private var session: (text: String, foot: String)? = Desk.last.session
-    /// Projects with finds that wait for a person, most first: the inbox across projects.
-    @State private var inbox: [(ref: ProjectRef, needs: Int, agree: Int)] = Desk.last.inbox
+    /// Stars whose predictions are all revealed and that wait for a person's decision.
+    @State private var inbox: [ProjectRef] = Desk.last.inbox
     /// For each star's project on the list, what each window of its latest revealed prediction showed.
     @State private var windowStates: [String: [String]] = [:]
 
@@ -252,11 +249,6 @@ private struct Desk: View {
         }
         return out
     }
-    /// The strongest finds that wait for a person, across projects: where to spend ten minutes.
-    @State private var leads: [(ref: ProjectRef, lead: ProjectStore.Lead)] = Desk.last.leads
-    /// 0 lists the strongest leads, 1 the projects with finds waiting.
-    @AppStorage("homeWaiting") private var waitingKind = 0
-
     private var greeting: String {
         let hour = Calendar.current.component(.hour, from: Date())
         let part = (5..<12).contains(hour) ? "Good morning" : (12..<18).contains(hour) ? "Good afternoon" : "Good evening"
@@ -304,7 +296,7 @@ private struct Desk: View {
                 }
                 .arrives(1)
             }
-            if !leads.isEmpty || !inbox.isEmpty { waiting.arrives(1) }
+            if !inbox.isEmpty { waiting.arrives(1) }
         }
         .frame(maxWidth: .infinity)
         // The folders are read off the main thread: a project kept in iCloud can take a long time to answer.
@@ -317,32 +309,22 @@ private struct Desk: View {
         }
     }
 
-    /// The finds that wait for a person: the strongest across every project as pictures, or the projects that hold them.
+    /// The stars that wait for a person's decision, each with what its windows showed.
     private var waiting: some View {
-        // With only one of the two to show, there is nothing to switch between.
-        let both = !leads.isEmpty && !inbox.isEmpty
-        let byProject = leads.isEmpty || (both && waitingKind == 1)
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .center, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Waiting for you").font(.system(size: 16 * Theme.scale, weight: .semibold))
-                    Text(byProject ? "Projects with finds to decide, most first." : "The finds most checks agree on, from every project. Press one to decide it.")
-                        .font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 8)
-                if both {
-                    Segmented(choices: [.init(value: 0, title: "Strongest leads"), .init(value: 1, title: "By project")], pick: $waitingKind, compact: true)
-                }
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Waiting for you").font(.system(size: 16 * Theme.scale, weight: .semibold))
+                Text("Stars with every prediction revealed, waiting for your decision.")
+                    .font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
             }
-            if byProject {
                 VStack(spacing: 0) {
-                    ForEach(Array(inbox.prefix(5).enumerated()), id: \.element.ref.path) { i, row in
+                    ForEach(Array(inbox.prefix(5).enumerated()), id: \.element.path) { i, ref in
                         if i > 0 { Hairline() }
                         HStack(spacing: 12) {
-                            Text(row.ref.name).font(.system(size: 13 * Theme.scale, weight: .medium)).lineLimit(1)
+                            Text(ref.name).font(.system(size: 13 * Theme.scale, weight: .medium)).lineLimit(1)
                                 .frame(minWidth: 140, alignment: .leading)
                             // The latest revealed prediction's windows, one cell each, as on the star's Sky page.
-                            if let states = windowStates[row.ref.path], !states.isEmpty {
+                            if let states = windowStates[ref.path], !states.isEmpty {
                                 HStack(spacing: 4) {
                                     ForEach(Array(states.prefix(16).enumerated()), id: \.offset) { _, state in
                                         let style = StarView.style(state)
@@ -356,99 +338,43 @@ private struct Desk: View {
                                 .help("What each window of the latest revealed prediction showed")
                             }
                             Spacer(minLength: 8)
-                            Text([row.needs > 0 ? "\(row.needs) need\(row.needs == 1 ? "s" : "") you" : nil, row.agree > 0 ? "\(row.agree) to agree with" : nil]
-                                .compactMap { $0 }.joined(separator: " · "))
-                                .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.dim)
-                            Button("Decide") { app.decide(in: row.ref) }
+                            Button("Decide") { app.decide(in: ref) }
                             .buttonStyle(SecondaryButton())
                         }
                         .padding(.horizontal, 14).padding(.vertical, 8)
                     }
                 }
                 .panel()
-                .task(id: inbox.prefix(5).map(\.ref.path)) { windowStates = Self.windowStates(inbox.prefix(5).map(\.ref.path)) }
+                .task(id: inbox.prefix(5).map(\.path)) { windowStates = Self.windowStates(inbox.prefix(5).map(\.path)) }
                 if inbox.count > 5 {
-                    Text("\(inbox.count - 5) more project\(inbox.count - 5 == 1 ? "" : "s") with finds waiting, in the sidebar.")
+                    Text("\(inbox.count - 5) more star\(inbox.count - 5 == 1 ? "" : "s") waiting, in the sidebar.")
                         .font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.faint)
                 }
-            } else {
-                // Five across when there is room, three when the window is narrow.
-                ViewThatFits(in: .horizontal) {
-                    leadRow(leads)
-                    leadRow(Array(leads.prefix(3)))
-                }
-            }
         }
     }
 
-    private func leadRow(_ rows: [(ref: ProjectRef, lead: ProjectStore.Lead)]) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            ForEach(rows, id: \.lead) { row in
-                LeadCard(ref: row.ref, lead: row.lead) { app.decide(in: row.ref, on: row.lead.id, limit: AppState.shortSession) }
-                    .frame(minWidth: 150, idealWidth: 150, maxWidth: .infinity)
-            }
-        }
-        .fixedSize(horizontal: false, vertical: true)
-    }
-
-    /// What a running timed session has done so far: the areas it fetched since it started, their size and finds.
+    /// What a running timed session has done so far: the stars it started and how many it has revealed.
     private func readSession() async -> (text: String, foot: String)? {
         guard let thread = UserDefaults.standard.string(forKey: "timedThread"), let status = app.chat.timed.status(for: thread) else { return nil }
         let start = Date(timeIntervalSince1970: UserDefaults.standard.double(forKey: "timedStart"))
         let refs = store.projects
-        let (areas, km2, finds) = await Task.detached { () -> (Int, Double, Int) in
-            var areas = 0, km2 = 0.0, finds = 0
-            for ref in refs where (FileInfo.modified(ref.path + "/private/state/terrains.json") ?? .distantPast) >= start {
-                let terrains = (FileManager.default.contents(atPath: ref.path + "/private/state/terrains.json")
-                    .flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: JSON]) ?? [:]
-                areas += 1
-                km2 += terrains.values.compactMap { $0["area_km2"] as? Double }.reduce(0, +)
-                finds += ProjectStore.glance(ref.path).finds
-            }
-            return (areas, km2, finds)
+        let (stars, revealed) = await Task.detached { () -> (Int, Int) in
+            let made = refs.filter { (FileInfo.modified($0.path + "/case/target.json") ?? .distantPast) >= start }
+            return (made.count, made.filter { !(SkyCase.read($0.path)?.reveals.isEmpty ?? true) }.count)
         }.value
         let ends = status.components(separatedBy: " · ").last ?? status
-        return (areas == 0 ? "Choosing the first area." : "\(areas) area\(areas == 1 ? "" : "s"), \(String(format: "%.1f", km2)) square km, \(finds) find\(finds == 1 ? "" : "s") so far.",
+        return (stars == 0 ? "Choosing the first star." : "\(stars) star\(stars == 1 ? "" : "s") started, \(revealed) revealed so far.",
                 ends.hasSuffix(".") ? ends : ends + ".")
     }
 
-    /// The strongest leads across projects: most agreement first, then in the order of the projects, at most two from
-    /// one project and five in all.
-    nonisolated static func strongest(_ refs: [ProjectRef], _ all: [ProjectStore.Glance], skipping blind: Set<String>)
-        -> [(ref: ProjectRef, lead: ProjectStore.Lead)] {
-        var rows: [(ref: ProjectRef, lead: ProjectStore.Lead, order: Int)] = []
-        for (ref, glance) in zip(refs, all) where !blind.contains(ref.path) {
-            for lead in glance.leads { rows.append((ref, lead, rows.count)) }
-        }
-        rows.sort { a, b in a.lead.agreement != b.lead.agreement ? a.lead.agreement > b.lead.agreement : a.order < b.order }
-        var perProject: [String: Int] = [:]
-        var out: [(ref: ProjectRef, lead: ProjectStore.Lead)] = []
-        for row in rows where out.count < 5 {
-            perProject[row.ref.path, default: 0] += 1
-            if perProject[row.ref.path]! <= 2 { out.append((row.ref, row.lead)) }
-        }
-        return out
-    }
-
-    /// Where a project stands, in a few words, from its counts and whether it is a blind test.
-    nonisolated static func standing(_ it: ProjectStore.Glance, root: String) -> String {
-        func count(_ n: Int, _ word: String) -> String { "\(n.formatted()) \(word)\(n == 1 ? "" : "s")" }
-        if let sky = SkyCase.read(root) {
-            return sky.predictions.isEmpty ? "No prediction yet"
-                : sky.reveals.count < sky.predictions.count ? "\(count(sky.predictions.count - sky.reveals.count, "prediction")) to reveal"
-                : sky.decisions.isEmpty ? "Waiting for your decision"
-                : "Decided: \((sky.decisions.last?["words"] as? String) ?? "")"
-        }
-        let test = FileManager.default.fileExists(atPath: root + "/private/state/test.json")
-        let scored = FileManager.default.fileExists(atPath: root + "/private/state/score.json")
-        return test && scored ? "Its blind test is scored"
-            : it.tiles == 0 && it.finds == 0 ? "Its search has not started"
-            : it.unscreened > 0 ? "\(count(it.unscreened, "tile")) still to look at"
-            : test ? "Its blind test is not scored yet"
-            : it.needsYou > 0 ? "\(count(it.needsYou, "find")) \(it.needsYou == 1 ? "needs" : "need") you" + (it.toAgree > 0 ? ", \(it.toAgree.formatted()) to agree with" : "")
-            : it.toAgree > 0 ? "\(count(it.toAgree, "find")) to agree with"
-            : it.finds == 0 ? "Every tile looked at, nothing marked"
-            : "Every find is decided"
+    /// Where a star's project stands, in a few words.
+    nonisolated static func standing(root: String) -> String {
+        guard let sky = SkyCase.read(root) else { return "No target yet" }
+        let left = sky.predictions.count - sky.reveals.count
+        return sky.predictions.isEmpty ? "No prediction yet"
+            : left > 0 ? "\(left) prediction\(left == 1 ? "" : "s") to reveal"
+            : sky.decisions.isEmpty ? "Waiting for your decision"
+            : "Decided: \((sky.decisions.last?["words"] as? String) ?? "")"
     }
 
     private func read() async {
@@ -456,93 +382,23 @@ private struct Desk: View {
         defer { Perf.log("Home read \(store.projects.count) projects in \(Int(Date().timeIntervalSince(began) * 1000)) ms") }
         session = await readSession()
         let refs = store.projects
-        let file = ProjectStore.glanceFile
-        let found: ([(ref: ProjectRef, standing: String)], [ProjectStore.Glance])? = await Task.detached {
+        let (newest, stars) = await Task.detached { () -> ([(ref: ProjectRef, standing: String)], [(ref: ProjectRef, sky: SkyCase)]) in
             func written(_ ref: ProjectRef) -> Date {
                 ["/RESEARCH.md", "/PROJECT.md"].lazy.compactMap { FileInfo.modified(ref.path + $0) }.first ?? .distantPast
             }
-            guard !refs.isEmpty else { return nil }
-            let all = ProjectStore.glances(refs.map(\.path), keptIn: file)
             // The three projects whose records changed last.
-            let newest = zip(refs, all).map { (ref: $0.0, glance: $0.1, at: written($0.0)) }.sorted { $0.at > $1.at }.prefix(3)
-            return (newest.map { (ref: $0.ref, standing: Desk.standing($0.glance, root: $0.ref.path)) }, all)
+            let newest = refs.map { (ref: $0, at: written($0)) }.sorted { $0.at > $1.at }.prefix(3)
+            let stars = refs.compactMap { ref in SkyCase.read(ref.path).map { (ref: ref, sky: $0) } }
+            return (newest.map { (ref: $0.ref, standing: Desk.standing(root: $0.ref.path)) }, stars)
         }.value
-        guard let (newest, all) = found else { recents = []; inbox = []; leads = []; return }
-        let blind = Set(store.blindTests)
-        // A star whose predictions are all revealed and that is not decided waits for its one decision.
-        let stars = refs.compactMap { ref in SkyCase.read(ref.path).map { (ref: ref, sky: $0) } }
-        let starsWaiting = stars.filter { !$0.sky.predictions.isEmpty && $0.sky.reveals.count == $0.sky.predictions.count && $0.sky.decisions.isEmpty }
-        inbox = (zip(refs, all).filter { !blind.contains($0.0.path) && $0.1.needsYou + $0.1.toAgree > 0 }
-            .map { (ref: $0.0, needs: $0.1.needsYou, agree: $0.1.toAgree) }
-            + starsWaiting.map { (ref: $0.ref, needs: 1, agree: 0) })
-            .sorted { $0.needs * 10 + $0.agree > $1.needs * 10 + $1.agree }
-        leads = Self.strongest(refs, all, skipping: blind)
         recents = newest
+        // A star whose predictions are all revealed and that is not decided waits for its one decision.
+        inbox = stars.filter { !$0.sky.predictions.isEmpty
+            && $0.sky.reveals.count == $0.sky.predictions.count && $0.sky.decisions.isEmpty }.map(\.ref)
         func count(_ n: Int, _ word: String) -> String { "\(n.formatted()) \(word)\(n == 1 ? "" : "s")" }
-        // A revealed star counts as a find, and its decision as one decided.
-        let revealedStars = stars.filter { !$0.sky.reveals.isEmpty }
-        let finds = all.reduce(0) { $0 + $1.finds } + revealedStars.count
-        let decided = finds - all.reduce(0) { $0 + $1.undecided } - revealedStars.filter { $0.sky.decisions.isEmpty }.count
-        totals = "\(count(all.count, "project")) · \(count(finds, "find")) · \(decided.formatted()) decided"
-        Self.last = Reading(totals: totals, recents: recents, session: session, inbox: inbox, leads: leads)
-    }
-}
-
-/// One of the strongest leads, as a picture of its ground with its rank: a press opens Decide on it.
-private struct LeadCard: View {
-    let ref: ProjectRef
-    let lead: ProjectStore.Lead
-    let action: () -> Void
-    @State private var hover = false
-    @State private var picture: NSImage?
-
-    var body: some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 0) {
-                Theme.ink.opacity(0.04).aspectRatio(4 / 3, contentMode: .fit)
-                    .overlay {
-                        if let picture {
-                            Image(nsImage: picture).resizable().aspectRatio(contentMode: .fill).scaleEffect(hover ? 1.04 : 1)
-                        } else {
-                            Glyph(name: "moon.stars", size: 22 * Theme.scale).foregroundStyle(Theme.faint)
-                        }
-                    }
-                    .clipped()
-                    .overlay(alignment: .topLeading) {
-                        Text(lead.rank).font(.system(size: 11 * Theme.scale, weight: .bold)).foregroundStyle(.black)
-                            .frame(width: 20, height: 20).background(Circle().fill(lead.agreement >= 3 ? Theme.green : Theme.tan))
-                            .padding(8)
-                    }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(lead.name.replacingOccurrences(of: "Seen in bulk: ", with: "")).font(.system(size: 13 * Theme.scale, weight: .medium))
-                        .multilineTextAlignment(.leading).lineLimit(3).fixedSize(horizontal: false, vertical: true)
-                    Text("\(lead.id) · \(ref.name)").font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.dim)
-                        .multilineTextAlignment(.leading).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(10)
-                Spacer(minLength: 0)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .surface(hover: hover)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .help("Rank \(lead.rank): \(lead.agreement) of 3 checks say built. Opens Decide on \(ref.name)'s strongest \(AppState.shortSession).")
-        .onHover { hover = $0 }
-        .animation(.easeOut(duration: 0.12), value: hover)
-        .task(id: lead) {
-            let (root, lead) = (ref.path, lead)
-            picture = await Task.detached { Self.picture(of: lead, in: root) }.value
-        }
-    }
-
-    /// The find's own picture, cut to the ground around it where its place on the tile is known.
-    nonisolated private static func picture(of lead: ProjectStore.Lead, in root: String) -> NSImage? {
-        let base = "\(root)/candidates/img/\(lead.id)-relief"
-        guard let path = [base + ".jpg", base + ".png"].first(where: { FileManager.default.fileExists(atPath: $0) }) else { return nil }
-        if let x = lead.x, let y = lead.y, let cut = Images.crop(path, x: x, y: y, side: 0.5) { return cut }
-        return Images.load(path)
+        let revealed = stars.filter { !$0.sky.reveals.isEmpty }.count, decided = stars.filter { !$0.sky.decisions.isEmpty }.count
+        totals = "\(count(refs.count, "project")) · \(revealed.formatted()) revealed · \(decided.formatted()) decided"
+        Self.last = Reading(totals: totals, recents: recents, session: session, inbox: inbox)
     }
 }
 
@@ -579,7 +435,6 @@ private struct PathCard: View {
     }
 }
 
-/// A place to begin, with a picture of its bare ground.
 /// One of the four ways in on Home: an icon, a short title and one line on what happens.
 private struct StartChoice: View {
     let icon: String, title: String, text: String

@@ -11,7 +11,7 @@ from astrohunter.project import Project
 
 
 def revealed(root: Path) -> Project:
-    p = Project.create(root, "TIC 1", "q", [])
+    p = Project.create(root, "TIC 1", "q")
     case.set_target(p, "TIC 1", 10.0, 10.0, {"TIC": "1"})
     case.add_observation(p, {"id": "TESS-S0001-SPOC", "instrument": "TESS", "product": "x", "url": "x", "sha256": "a" * 64,
                              "time_system": "BTJD", "held_back": True, "sector": "1", "reduction": "SPOC"})

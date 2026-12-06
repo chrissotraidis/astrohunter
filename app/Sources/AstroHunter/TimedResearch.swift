@@ -57,14 +57,6 @@ final class TimedResearch {
         deadline.addingTimeInterval(-min(600, max(1, deadline.timeIntervalSince(now) / 5)))
     }
 
-    /// Tells the tool server when a session in this project closes (private/state/session_until.json), so a sweep it
-    /// prepares in the background fetches nothing and spends no usage after that.
-    static func markClose(_ project: String, at date: Date) {
-        let dir = URL(fileURLWithPath: project).appendingPathComponent("private/state")
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        try? String(date.timeIntervalSince1970).write(to: dir.appendingPathComponent("session_until.json"), atomically: true, encoding: .utf8)
-    }
-
     func restore() {
         for id in sessions.keys {
             timers[id]?.cancel()
@@ -79,14 +71,13 @@ final class TimedResearch {
     static let usageFloor = 10
 
     /// The account is nearly used up: every running session is asked to close now, as the timer does near the deadline,
-    /// and ends within ten minutes. Nothing prepared in the background is fetched after this.
+    /// and ends within ten minutes.
     func closeForUsage(left: Int, now: Date = Date()) {
         for (id, s) in sessions where !s.closing && s.closeAt > now {
             var closing = s
             closing = Session(model: s.model, deadline: min(s.deadline, now.addingTimeInterval(600)), closeAt: now,
                               retries: s.retries, reopened: true)
             sessions[id] = closing
-            if let path = folder(id) { Self.markClose(path, at: now) }
             announce(id, "Only \(left)% of the account's usage is left, so AstroHunter is closing the session now. It saves its record first.")
             schedule(id)
         }
@@ -96,7 +87,6 @@ final class TimedResearch {
         checkFailures.removeValue(forKey: id)
         timers.removeValue(forKey: id)?.cancel()
         if sessions[id] != nil {
-            if let path = folder(id) { Self.markClose(path, at: Date()) }
             sessions.removeValue(forKey: id)
         }
     }

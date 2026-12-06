@@ -187,9 +187,9 @@ private enum Block: Identifiable {
             run = []
         }
         for item in items {
-            // Steps with a card (a project made or offered) or a picture stay out of the folded run. A step that failed
+            // Steps with a card (a project made) or a picture stay out of the folded run. A step that failed
             // folds with the rest, and the run's line counts it, so a string of failed searches cannot break the fold apart.
-            if item.kind == .step, item.projectPath == nil, item.tool != "suggest_project", !item.showsImage {
+            if item.kind == .step, item.projectPath == nil, !item.showsImage {
                 // Waiting on helpers again and again reads as one wait: the latest stands for the ones before it.
                 if item.tool == "sub-agent", let last = run.last, last.tool == "sub-agent", last.text == item.text {
                     run[run.count - 1] = item
@@ -333,9 +333,6 @@ private struct ChatRow: View {
             if let path = item.projectPath {
                 StepRow(item: item)
                 ProjectCard(path: path)
-            } else if item.tool == "suggest_project", item.state == .done, let offer = ProjectOffer(reply: item.result) {
-                StepRow(item: item)
-                OfferCard(offer: offer)
             } else {
                 StepRow(item: item)
             }
@@ -430,53 +427,13 @@ private struct ProjectCard: View {
                 Text(project?.name ?? URL(fileURLWithPath: path).lastPathComponent).font(.system(size: 13.5 * Theme.scale, weight: .semibold))
                 Text(here ? "This chat is in this project now."
                      : store.current == nil ? "Project created. Open it and this chat moves in with it, as the project's first record."
-                     : "Project created. Open it to work with its map and records beside the chat.")
+                     : "Project created. Open it to work with its Sky page and case record beside the chat.")
                     .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
             if !here {
                 Button("Open project") { app.bringChat(into: path) }
                 .buttonStyle(PrimaryButton())
-            }
-        }
-        .panel(padding: 12, radius: 12)
-    }
-}
-
-/// Shown when the agent offers to make a project from a general chat. Only the person's press makes it.
-private struct OfferCard: View {
-    let offer: ProjectOffer
-    @EnvironmentObject var app: AppState
-    @EnvironmentObject var store: ProjectStore
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            IconTile(name: "folder.badge.plus")
-            VStack(alignment: .leading, spacing: 4) {
-                Text(offer.name).font(.system(size: 13.5 * Theme.scale, weight: .semibold))
-                Text(offer.question).font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
-                if !offer.purpose.isEmpty {
-                    Text(offer.purpose.prefix(1).uppercased() + offer.purpose.dropFirst()).font(.system(size: 12.5 * Theme.scale, weight: .medium))
-                        .fixedSize(horizontal: false, vertical: true)
-                    if !offer.whyHere.isEmpty {
-                        Text(offer.whyHere).font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
-                    }
-                    if !offer.feasibility.isEmpty {
-                        Text("Data: " + offer.feasibility).font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.faint).fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                if store.current == nil, !offer.folder.isEmpty {
-                    Label(Paths.short(offer.folder) + (offer.inGitHub ? ", in your GitHub folder as you asked" : ""), systemImage: "folder")
-                        .font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.dim)
-                }
-                Text(store.current == nil ? (offer.searchNow ? "One press makes the project, moves this chat into it, and runs the whole search. It ends with a report."
-                                             : "Make it a project and this chat moves into it, with its own folder and history.")
-                     : "This chat is in a project now. Its records and history are in the project's folder.")
-                    .font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.faint).fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 8)
-            if store.current == nil {
-                Button(offer.searchNow ? "Make it a project and search" : "Make this a project") { app.makeProject(offer) }.buttonStyle(PrimaryButton())
             }
         }
         .panel(padding: 12, radius: 12)
@@ -571,11 +528,7 @@ private struct StepRow: View {
                 .panel(padding: 12, radius: 10)
                 .padding(.leading, 26)   // aligns under an icon
             } else if item.showsImage, let path = item.images.first {
-                if item.tool == "quick_look" {
-                    QuickLookCard(item: item, path: path).padding(.leading, 26)   // aligns under an icon
-                } else {
-                    picture(path, height: 150).padding(.leading, 26)   // aligns under an icon
-                }
+                picture(path, height: 150).padding(.leading, 26)   // aligns under an icon
             }
         }
     }
@@ -599,20 +552,12 @@ private struct EmptyChat: View {
         let all = ToolGuide.workflows
         guard store.current != nil else { return all.filter { $0.scope == .general && $0.id != "research" } }
         let ready = all.filter { $0.scope == .project && app.state(of: $0).ready }
-        if let root = store.current?.path, SkyCase.exists(root) { return ready.filter { ["full", "terrain", "screen", "check"].contains($0.id) } }
-        if store.status.tiles == 0 { return ready.filter { ["full", "terrain"].contains($0.id) } }
-        return Array(ready.filter { !["full", "terrain"].contains($0.id) }.prefix(4))
+        return ready.filter { ["full", "terrain", "screen", "check"].contains($0.id) }
     }
 
     private var heading: (String, String) {
         if store.current == nil {
             return ("What are you looking for?", "Every chat has the astronomy tools, so the agent can look things up in the public archives as it answers.")
-        }
-        if store.status.tiles == 0, !store.terrains.isEmpty {
-            return ("Where should we start?", "The bare ground is built but not cut into tiles yet. Cut it from the map, or run the whole search.")
-        }
-        if store.status.tiles == 0 {
-            return ("Where should we start?", "This project has no ground yet. The agent can find open lidar for its area and build the bare ground.")
         }
         return ("What next?", "Tell the agent what to do, or run the next part of the search.")
     }
@@ -1196,8 +1141,8 @@ struct Composer: View {
                                 MenuEntry(title: "No project", icon: "bubble.left", checked: store.current == nil) { app.newChat() },
                                 MenuEntry(title: "A new project…", icon: "plus") { app.startProject() }]
         out.append(.divider)
-        // Your own projects, newest first. Blind tests are the app's own checks, so they stay out of this list.
-        for project in store.projects.filter({ !store.blindTests.contains($0.path) || $0 == store.current }).prefix(12) {
+        // Your own projects, newest first.
+        for project in store.projects.prefix(12) {
             out.append(MenuEntry(title: project.name, icon: "folder", checked: project == store.current) {
                 if project != store.current { app.open(project) }
             })
@@ -1222,17 +1167,9 @@ struct Composer: View {
         app.ask(text)
     }
 
-    /// What the + button offers: files from this Mac, and whatever is selected in the open project.
+    /// What the + button offers: files from this Mac.
     private var attachChoices: [MenuEntry] {
-        var out = [MenuEntry(title: "Files from this Mac…", icon: "paperclip", action: attachFiles)]
-        if let tile = store.selectedTile, let root = store.current?.path {
-            out.append(MenuEntry(title: "The selected tile", icon: "square.grid.3x3") { chat.attach("\(root)/data/tiles/\(tile)-composite.png") })
-        }
-        if let c = store.candidate(store.selectedCandidate) {
-            out.append(MenuEntry(title: "The slice through \(c.id)", icon: "chart.xyaxis.line") { chat.attach(c.section) })
-        }
-        if out.count > 1 { out.insert(.header("Attach"), at: 0); out.insert(.divider, at: 2) }
-        return out
+        [MenuEntry(title: "Files from this Mac…", icon: "paperclip", action: attachFiles)]
     }
 
     private func attachFiles() {

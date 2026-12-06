@@ -39,14 +39,14 @@ def test_the_predicted_centres_fall_inside_their_files():
 
 
 def test_a_reveal_needs_a_saved_prediction(tmp_path):
-    p = Project.create(tmp_path / "x", "x", "q", [])
+    p = Project.create(tmp_path / "x", "x", "q")
     with pytest.raises(ValueError, match="No prediction P-001"):
         server.reveal_prediction(str(p.root), "P-001", by="Test Reviewer")
 
 
 def project_with_files(root: Path, files: Path) -> Project:
     manifest = json.loads(FIXTURE.read_text())
-    p = Project.create(root, "TIC 1504460", "q", [])
+    p = Project.create(root, "TIC 1504460", "q")
     t = manifest["target"]
     case.set_target(p, t["name"], t["ra_deg"], t["dec_deg"], t["ids"])
     (root / "data" / "archive").mkdir(parents=True, exist_ok=True)
@@ -87,7 +87,7 @@ def replay_matches_reference(p: Project) -> None:
 
 
 def test_a_decision_needs_a_known_key_a_reason_and_a_name(tmp_path):
-    p = Project.create(tmp_path / "d", "d", "q", [])
+    p = Project.create(tmp_path / "d", "d", "q")
     with pytest.raises(ValueError, match="one of"):
         server.decide_target(str(p.root), "planet", "dips", "Test Reviewer")
     with pytest.raises(ValueError, match="reason"):

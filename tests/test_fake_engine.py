@@ -38,17 +38,17 @@ def test_a_saved_chat_is_replayed_with_its_tool_call(engine, tmp_path):
     assert engine.ask("thread/list", {"cwd": str(tmp_path)})["data"] == []   # a chat is listed once it holds a message
 
     first = len(engine.seen)
-    turn = engine.ask("turn/start", {"threadId": thread, "input": [{"type": "text", "text": "Where is “Poverty Point”?"}]})["turn"]["id"]
+    turn = engine.ask("turn/start", {"threadId": thread, "input": [{"type": "text", "text": "Where is “TIC 1504460”?"}]})["turn"]["id"]
     done = engine.until(lambda m: m.get("method") == "turn/completed", wait=20)
     assert done and done["params"]["turn"]["id"] == turn and done["params"]["turn"]["status"] == "completed"
     said = [m for m in engine.seen[first:] if "method" in m]
     assert all(m["params"].get("threadId", thread) == thread for m in said)
     items = [m["params"]["item"] for m in said if m["method"] == "item/completed"]
     assert [i["type"] for i in items] == ["userMessage", "agentMessage", "mcpToolCall", "reasoning", "agentMessage"]
-    assert items[0]["content"][0]["text"] == "Where is “Poverty Point”?"   # the message comes back as it was sent
+    assert items[0]["content"][0]["text"] == "Where is “TIC 1504460”?"   # the message comes back as it was sent
     call = items[2]
-    assert (call["server"], call["tool"], call["status"]) == ("astrohunter", "find_place", "completed")
-    assert "Louisiana" in call["result"]["content"][0]["text"]
+    assert (call["server"], call["tool"], call["status"]) == ("astrohunter", "find_target", "completed")
+    assert "131.96578" in call["result"]["content"][0]["text"]
     for message in (items[1], items[4]):   # the pieces of each answer add up to the whole
         pieces = [m["params"]["delta"] for m in said if m["method"] == "item/agentMessage/delta" and m["params"]["itemId"] == message["id"]]
         assert "".join(pieces) == message["text"]
@@ -63,10 +63,10 @@ def test_the_apps_own_tool_calls_reach_the_real_tools(engine):
     """Listing the tools and calling one go to the tool server itself, started as the engine starts it."""
     servers = engine.ask("mcpServerStatus/list", wait=120)["data"]
     assert [s["name"] for s in servers] == ["astrohunter"]
-    assert len(servers[0]["tools"]) == 105 and "find_target" in servers[0]["tools"]   # 68 from Dighouse, 4 for the archives (G3), 3 for predictions (G4), 1 to decide (G5), 1 for the blink (G6), 2 for checks (G7), 1 for second opinions (G8), 1 for the examples and 2 for choosing targets (G9) 1 for coverage (G10) and 4 for the scorecard (G12) 2 for the light curve (V1) 1 for the pixels (V2) 2 for the blink (V3) 2 for the sky map (V4) 3 for the batch (V5) 4 more tools (V6) and 3 for practice (V7)
+    assert len(servers[0]["tools"]) == 47 and "find_target" in servers[0]["tools"]   # the astronomy tools, and no others
     thread = engine.ask("thread/start", {"ephemeral": True, "approvalPolicy": "never"})["thread"]["id"]
-    out = engine.ask("mcpServer/tool/call", {"threadId": thread, "server": "astrohunter", "tool": "feature_guide", "arguments": {}}, wait=120)
-    assert not out.get("isError") and "Charcoal hearth" in out["content"][0]["text"]
+    out = engine.ask("mcpServer/tool/call", {"threadId": thread, "server": "astrohunter", "tool": "two_dip_orbits", "arguments": {"first_dip_btjd": 2261.124, "second_dip_btjd": 2993.842}}, wait=120)
+    assert not out.get("isError") and "732.718" in out["content"][0]["text"]
     with pytest.raises(RuntimeError, match="does not know"):
         engine.ask("not/a/method")
 

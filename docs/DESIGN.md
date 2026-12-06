@@ -12,8 +12,8 @@ AstroHunter should feel like one calm, plain tool that a first-time user can fol
 ## Layout
 
 - **One page at a time:** Home, a chat, New project, the Toolbox, Settings. A project puts its workspace beside the chat.
-- **Projects first.** A project is the home for its work: the sidebar lists projects before loose chats, each project's chats fold under it, and the project page lists them. Blind tests sit in a group of their own.
-- **A chat's title never shows a place.** `ChatThread.label` takes boxes and coordinates out; show titles through it.
+- **Projects first.** A project is the home for its work: the sidebar lists projects before loose chats, each project's chats fold under it, and the project page lists them.
+- **A chat's title stays short.** `ChatThread.label` takes boxes and long numbers out; show titles through it.
 - **One main button per screen** (`PrimaryButton`). Everything else is `SecondaryButton` or plain.
 - **A number means one thing everywhere.** If the header says 6 need you, the overview and the list say 6 too.
 - **Nothing truncates to "…".** Shorten the label, use an icon with help text, or move it.
@@ -36,7 +36,7 @@ AstroHunter should feel like one calm, plain tool that a first-time user can fol
 - Show images at a stated scale (arcseconds across, or pixels and the pixel size), with the find ringed and north and east marked.
 - Show light curves with their time system and units, each predicted window marked, and observations with too little data drawn as gaps.
 - Make every picture from archive files with AstroHunter's own tools, and name the instrument, the reduction and the date in the caption.
-- The colours come from the night sky: midnight navy surfaces, starlight cream text, pale cyan for data, and amber for what needs you. No look borrowed from lidar or maps of the ground.
+- The colours come from the night sky: midnight navy surfaces, starlight cream text, pale cyan for data, and amber for what needs you. No look borrowed from maps of the ground.
 
 ## Accessibility
 
@@ -46,6 +46,6 @@ AstroHunter should feel like one calm, plain tool that a first-time user can fol
 
 ## Checking a change
 
-- **Screenshots** of the test copy (`app/scripts/test-copy.sh`) in the Night look, at both window sizes, beside the same screen in Dighouse ([PARITY.md](PARITY.md)).
+- **Screenshots** of the test copy (`app/scripts/test-copy.sh`) in the Night look, at both window sizes, and beside the same screen in Dighouse where it has one ([PARITY.md](PARITY.md)).
 - **Words counted** on the pages you touched, with the method in [HANDOFF.md](https://github.com/chrissotraidis/dighouse/blob/d299c1b382179caef63f7e4f17b88c2f36a66040/docs/HANDOFF.md). Counts must not grow without a reason.
 - **Speed:** `-measure YES` writes `perf.log`. A change adds no new stall over 250 ms.

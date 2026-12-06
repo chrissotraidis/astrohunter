@@ -527,7 +527,7 @@ private struct LookSettings: View {
                 Segmented(choices: TextSize.all.map { .init(value: $0.id, title: $0.name) }, pick: $app.textSize, compact: true)
             }
             Hairline()
-            SettingRow(title: "A project opens as", note: "The chat, the map and work, or both side by side.") {
+            SettingRow(title: "A project opens as", note: "The chat, the workspace, or both side by side.") {
                 Segmented(choices: PaneLayout.allCases.map { .init(value: $0, title: PaneLayout.names[$0] ?? "", icon: $0.icon) },
                           pick: $app.layout, compact: true)
             }
@@ -630,7 +630,7 @@ private struct StorageSettings: View {
                     }
                 }
                 Hairline()
-                part(Theme.faint, "Catalogs and scores", "Lists of surveys and known sites, and the blind tests' scores. Small, and kept.", use.kept["other"] ?? 0) { EmptyView() }
+                part(Theme.faint, "Catalogs and scores", "The list of two-dip stars, and Test it blind's scores. Small, and kept.", use.kept["other"] ?? 0) { EmptyView() }
             }
             .panel()
             if app.working {

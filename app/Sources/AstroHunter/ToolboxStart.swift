@@ -33,7 +33,7 @@ struct StartHereTab: View {
 
     /// Projects that are not one of the worked examples.
     private var ownProjects: Int {
-        store.projects.filter { !["tic-1504460", "wise-0855"].contains(URL(fileURLWithPath: $0.path).lastPathComponent) && !store.blindTests.contains($0.path) }.count
+        store.projects.filter { !["tic-1504460", "wise-0855"].contains(URL(fileURLWithPath: $0.path).lastPathComponent) }.count
     }
 
     var body: some View {

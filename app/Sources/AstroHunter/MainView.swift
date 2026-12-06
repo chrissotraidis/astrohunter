@@ -22,7 +22,6 @@ struct MainView: View {
                 }
                 VStack(spacing: 0) {
                     TopBar(inset: !sidebar, narrow: narrow, width: width)
-                    CoachBar()
                     page(width: width)
                 }
             }
@@ -57,7 +56,6 @@ struct MainView: View {
             Color.clear.onAppear { app.windowSize = geo.size }.onChange(of: geo.size) { _, size in app.windowSize = size }
         })
         .sheet(item: $app.previewing) { flow in StartSheet(flow: flow).environmentObject(app) }
-        .sheet(isPresented: $app.reviewing) { DecideView().withApp(app) }
         .sheet(isPresented: $app.testPicking) { SkyScorecardSheet().withApp(app) }
         .sheet(isPresented: $app.batchPicking) { BatchSheet().withApp(app) }
         .sheet(isPresented: $app.practicing) { PracticeSheet().withApp(app) }
@@ -67,16 +65,8 @@ struct MainView: View {
             if let file = app.reportShown { ReportSheet(file: file).withApp(app) }
         }
         .modifier(RenameChat())
-        // The Mac stays awake while work runs, and a person who is elsewhere hears when second opinions are in.
+        // The Mac stays awake while work runs.
         .onChange(of: app.working, initial: true) { _, working in Awake.set(working) }
-        .onChange(of: app.secondOpinionsLeft) { old, new in
-            if old > 0, new == 0 { Notify.say("Second opinions are in", "Every find that was waiting has its second opinion.") }
-        }
-        // The tutorial moves on when the project or the page changes in the way its step asked for.
-        // Built only while the tutorial runs: it filters every tile and find, and MainView redraws often.
-        .onChange(of: !app.tutorialOn ? "" : "\(app.tab.rawValue) \(store.tiles.count) \(store.tiles.filter { $0.status == "unscreened" }.count) \(store.candidates.count) \(store.candidates.filter { !$0.decisions.isEmpty }.count) \(chat.running) \(store.current?.path ?? "")") { _, _ in
-            app.advanceTutorial()
-        }
     }
 
     @ViewBuilder private func page(width: CGFloat) -> some View {
@@ -176,46 +166,30 @@ struct TopBar: View {
     }
 
     var body: some View {
-        let s = store.status
         HStack(spacing: 8) {
             Button {
                 if narrow { app.sidebarPeek.toggle() } else { app.sidebarVisible.toggle() }
             } label: { Image(systemName: "sidebar.left") }
                 .buttonStyle(IconButton()).help("Show or hide the sidebar")
             Text(title).font(.system(size: 14 * Theme.scale, weight: .semibold)).lineLimit(1)
-            if inProject, width > 640 { stats(s) }
+            if inProject, width > 640 { stats }
             Spacer(minLength: 8)
             if let problem = engine.problem {
                 Button { app.settingsSection = .account; app.show(.settings) } label: { Badge(text: problem, color: Theme.amber) }
                     .buttonStyle(.plain)
             } else if inProject {
-                // A whole search shows the trowel in the strip, beside its stage.
+                // A whole search shows its working mark in the strip, beside its stage.
                 if chat.running, app.runningSearch == nil || width <= 640 { TransitIndicator().padding(.trailing, 2) }
-                // The same count the overview and Decide show.
-                if !store.decideWords.isEmpty {
-                    Button { app.openDecide() } label: { Badge(text: store.decideWords, color: Theme.accent) }
-                        .buttonStyle(.plain).help("Open Decide")
-                }
                 LayoutSwitch()
             }
         }
         .padding(.leading, inset ? 84 : 10).padding(.trailing, 12)
         .frame(height: 48)
         .background(WindowDragArea())
-        .overlay(alignment: .bottomLeading) {
-            GeometryReader { geo in
-                ZStack(alignment: .bottomLeading) {
-                    Hairline().frame(maxHeight: .infinity, alignment: .bottom)
-                    if inProject, s.progress > 0 {
-                        Rectangle().fill(Theme.accent).frame(width: geo.size.width * s.progress, height: 2)
-                    }
-                }
-            }
-            .allowsHitTesting(false)
-        }
+        .overlay(alignment: .bottom) { Hairline() }
     }
 
-    @ViewBuilder private func stats(_ s: RunStatus) -> some View {
+    @ViewBuilder private var stats: some View {
         HStack(spacing: 8) {
             if let search = app.runningSearch {
                 // A whole search: the stage it is on, and a way to stop it.
@@ -233,45 +207,13 @@ struct TopBar: View {
                 TransitIndicator(size: 13)
                 Text("Asking a second model, then the report").foregroundStyle(Theme.text).fontWeight(.medium)
             }
-            if let d = store.download {
-                let name = d.dataset.split(separator: ":").last.map(String.init) ?? d.dataset
-                piece(d.total > 0 ? "Downloading \(name): \(d.done) of \(d.total) parts" + (d.left.map { ", \($0)" } ?? "") : "Downloading \(name)")
-                Button("Cancel") {
-                    // The tools check for this file between parts, since stopping the agent does not stop a tool already running.
-                    if let root = store.current?.path {
-                        FileManager.default.createFile(atPath: root + "/private/state/stop-download", contents: Data())
-                    }
-                    Task { await chat.stopAll() }
-                }
-                    .buttonStyle(.plain).font(.system(size: 12.5 * Theme.scale, weight: .medium)).foregroundStyle(Theme.accent)
-                    .help("Stop the download and the agent. Nothing half-downloaded is added to the project.")
-            } else if let root = store.current?.path, let sky = SkyCase.read(root) {
-                // A star's project counts its predictions and decision instead of tiles and finds.
+            if let root = store.current?.path, let sky = SkyCase.read(root) {
+                // A star's project counts its predictions and its decision.
                 piece(sky.predictions.isEmpty ? "No prediction yet"
                       : "\(sky.reveals.count) of \(sky.predictions.count) prediction\(sky.predictions.count == 1 ? "" : "s") revealed")
                 piece(sky.decisions.isEmpty ? "Not decided" : "Decided")
-            } else if s.tiles == 0 {
-                piece(store.terrains.isEmpty ? (store.screenedBefore.map { "Shared with you, \($0) tile\($0 == 1 ? "" : "s") looked at before" } ?? "No ground yet")
-                      : "Ground ready, not cut into tiles")
             } else {
-                piece("\(s.screened) of \(s.readable) tiles looked at")
-                if s.unreadable > 0, width > 900 { piece("\(s.unreadable) unreadable") }
-                if s.controls > 0, width > 900 { piece("\(s.controlsFound) of \(s.controls) known sites found again") }
-            }
-            let isStarProject = store.current.map { SkyCase.exists($0.path) } ?? false
-            if !isStarProject {
-                piece("\(s.candidates) find\(s.candidates == 1 ? "" : "s")")
-            }
-            if let next = app.nextStep, store.download == nil {
-                Button { app.run(next) } label: {
-                    HStack(spacing: 6) {
-                        Glyph(name: next.icon, size: 12.5 * Theme.scale, weight: .medium)
-                        Text("Next: \(next.title)").font(.system(size: 12.5 * Theme.scale, weight: .medium))
-                    }
-                }
-                .buttonStyle(.plain).foregroundStyle(Theme.accent).padding(.leading, 6)
-                .help(next.summary)
-                .coach(next.id == "screen" ? .screen : nil, radius: 8)
+                piece("No target yet")
             }
         }
         .font(.system(size: 12.5 * Theme.scale)).lineLimit(1)
@@ -308,7 +250,6 @@ struct Sidebar: View {
     @EnvironmentObject var engine: Engine
     /// Projects whose fold the person flipped: the open project is unfolded unless flipped, any other folded unless flipped.
     @State private var flipped: Set<String> = []
-    @AppStorage("sidebarTestsOpen") private var testsOpen = false
     /// The row under the pointer and the row whose menu is open. A right-click opens the menu of the row it lands on.
     @State private var hovered: String?
     @State private var menuFor: String?
@@ -322,13 +263,13 @@ struct Sidebar: View {
                 // The mark and the name are the way home, as a logo is on a website.
                 Button { app.goHome() } label: {
                     HStack(spacing: 10) {
-                        TransitMark(working: !chat.live.isEmpty || app.secondLookBusy != nil || app.starting, lively: true).frame(width: 30, height: 22)
+                        TransitMark(working: !chat.live.isEmpty || app.reportAfterLooks != nil || app.starting, lively: true).frame(width: 30, height: 22)
                         Text("AstroHunter").font(.system(size: 15 * Theme.scale, weight: .bold))
                     }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help(chat.live.isEmpty && app.secondLookBusy == nil ? "Go to Home" : "The agent is working. Go to Home")
+                .help(chat.live.isEmpty && app.reportAfterLooks == nil ? "Go to Home" : "The agent is working. Go to Home")
                 .accessibilityLabel("AstroHunter, go to Home")
                 Spacer()
             }
@@ -349,7 +290,7 @@ struct Sidebar: View {
                         Button { app.startProject() } label: { Image(systemName: "plus") }
                             .buttonStyle(IconButton(size: 24, active: app.route == .newProject)).help("New project")
                     }
-                    ForEach(store.projects.filter { !store.blindTests.contains($0.path) }) { project in projectRows(project) }
+                    ForEach(store.projects) { project in projectRows(project) }
                     if store.projects.isEmpty {
                         EmptyLine(icon: "square.grid.3x3", text: "No projects yet. Start one from Home.").padding(.horizontal, 10)
                     }
@@ -357,7 +298,6 @@ struct Sidebar: View {
                         header("Chats")
                         ForEach(chat.generalThreads) { thread in chatRow(thread, in: nil, indent: 0) }
                     }
-                    blindTestRows
                 }
             }
             .background(place(Self.listID))
@@ -374,15 +314,6 @@ struct Sidebar: View {
                     Label("Engine not running", systemImage: "exclamationmark.triangle").font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.amber)
                 }
                 .buttonStyle(RowButton())
-            }
-            // Work going on in the background, from every page: one quiet line with a count.
-            if app.secondOpinionsLeft > 0 {
-                HStack(spacing: 8) {
-                    if app.opinionsWaiting == nil { TransitIndicator() } else { Image(systemName: "pause.circle").foregroundStyle(Theme.amber) }
-                    Text("Second opinions: \(app.secondOpinionsLeft) left").font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.faint)
-                }
-                .padding(.horizontal, 12).padding(.bottom, 4)
-                .help(app.opinionsWaiting ?? "A second model is looking at each open find on its own. The records fill in as the answers come back.")
             }
             nav("gearshape", "Settings", selected: app.route == .settings) { app.toggleSettings() }
         }
@@ -472,29 +403,6 @@ struct Sidebar: View {
         .onHover { hover(thread.id, $0) }
         .background(place(thread.id))
         .padding(.leading, indent)
-    }
-
-    /// Blind tests, folded into one group under the chats: each is a known site scored against its key.
-    @ViewBuilder private var blindTestRows: some View {
-        let tests = store.projects.filter { store.blindTests.contains($0.path) }
-        if !tests.isEmpty {
-            let open = testsOpen || tests.contains { $0 == store.current }
-            Button { testsOpen.toggle() } label: {
-                HStack(spacing: 6) {
-                    Text("Blind tests").font(.system(size: 12 * Theme.scale, weight: .medium)).foregroundStyle(Theme.faint)
-                    Text("\(tests.count)").font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.faint.opacity(0.7))
-                    Image(systemName: "chevron.right").font(.system(size: 8 * Theme.scale, weight: .bold)).foregroundStyle(Theme.faint)
-                        .rotationEffect(.degrees(open ? 90 : 0))
-                    Spacer()
-                }
-                .padding(.leading, 10).padding(.top, 12).padding(.bottom, 2).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help(open ? "Hide the blind tests" : "Show the blind tests: known cases the method was scored on")
-            if open {
-                ForEach(tests) { project in projectRows(project) }
-            }
-        }
     }
 
     @ViewBuilder private func projectRows(_ project: ProjectRef) -> some View {
@@ -601,7 +509,7 @@ private struct StartSheet: View {
     @State private var place = ""
     @FocusState private var typing: Bool
 
-    /// Under half an hour a session ends before its first sweep is looked at.
+    /// Under half an hour a session ends before its first star is revealed.
     private static let lengths = [30, 60, 120, 240, 300, 480]
 
     /// What happens, a line each: who does it and what.

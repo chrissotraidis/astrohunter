@@ -53,7 +53,7 @@ def test_no_asteroid_is_an_answer(answers):
 
 
 def test_closer_look_waits_for_pixels_a_catalogue_and_a_second_opinion(tmp_path):
-    p = Project.create(tmp_path / "t", "t", "q", [])
+    p = Project.create(tmp_path / "t", "t", "q")
     case.set_target(p, "TIC 1", 10.0, 10.0, {"TIC": "1"})
     case.add_observation(p, {"id": "TESS-S0001-SPOC", "instrument": "TESS", "product": "x", "url": "x", "sha256": "a" * 64,
                              "time_system": "BTJD", "held_back": True})
@@ -71,7 +71,7 @@ def test_closer_look_waits_for_pixels_a_catalogue_and_a_second_opinion(tmp_path)
 
 
 def test_reasons_sort_checks_into_for_against_and_open(tmp_path):
-    p = Project.create(tmp_path / "r", "r", "q", [])
+    p = Project.create(tmp_path / "r", "r", "q")
     case.add_checks(p, [{"check": "pixels", "status": "matched", "words": "Most light lost 0.3 pixel (6″) from the target", "source": "SPOC target pixels", "about": "sector 89"},
                         {"check": "tess_eb", "status": "matched", "words": "A known eclipsing binary", "source": "Prša et al. 2022", "about": "target"},
                         {"check": "vsx", "status": "could_not_check", "words": "The variable star index did not answer", "source": "VSX", "about": "target"},
@@ -85,7 +85,7 @@ def test_reasons_sort_checks_into_for_against_and_open(tmp_path):
 
 def test_a_check_that_could_not_be_done_leaves_the_earlier_answer(tmp_path):
     """Run again offline, or while an archive is down, a check keeps what it found before."""
-    p = Project.create(tmp_path / "o", "o", "q", [])
+    p = Project.create(tmp_path / "o", "o", "q")
     case.add_checks(p, [{"check": "toi", "status": "matched", "words": "TOI-114", "source": "NASA Exoplanet Archive", "about": "target"}])
     case.add_checks(p, [{"check": "toi", "status": "could_not_check", "words": "did not answer", "source": "NASA Exoplanet Archive", "about": "target"},
                         {"check": "vsx", "status": "could_not_check", "words": "did not answer", "source": "VSX", "about": "target"}])

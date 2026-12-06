@@ -150,9 +150,6 @@ enum ToolGuide {
         prompt: "This project was shared with me. Read its case record with reasons_for_target and the files in case/, then tell me in a few lines what was already done and what is left. Then do what is left that needs no new prediction: run check_target if checks are missing or open, and say what is still open. Do not save or reveal predictions without asking me. End with write_summary.",
         scope: .project, steps: [])
 
-    /// Asked when a finished search is widened, from the overview and from the Data tab.
-    static let widen = "List the later observations of this project's target that are not in the case yet, fetch them held back, and tell me which predictions they could test."
-
     static let workflows: [Workflow] = [
         Workflow(id: "research", title: "What should I look at?", icon: "sparkle.magnifyingglass",
                  summary: "The agent reads the published lists and proposes three targets whose public data can test something.",
@@ -305,8 +302,7 @@ enum ToolGuide {
     ]
 
     static let notYet: [(String, String)] = [
-        ("Kepler and K2", "MAST holds them, but the tools list TESS light curves only."),
-        ("ZTF and Pan-STARRS", "Years of images from telescopes on the ground. Not read yet."),
+        ("Pan-STARRS", "Years of images from a telescope on the ground. Not read yet."),
         ("Gaia epoch photometry", "Published for a small share of stars. Not read yet."),
         ("ADS", "NASA's literature search needs a personal key. arXiv and OpenAlex are read instead."),
         ("Spectra", "No spectra are read: a dip or a moving point is judged from light curves and images."),
@@ -324,8 +320,6 @@ enum ToolGuide {
     /// A step line for the chat: an icon and a sentence for one tool call.
     static func describe(_ tool: String, _ a: JSON) -> (String, String) {
         func s(_ key: String) -> String { a[key] as? String ?? "" }
-        let tile = s("tile").split(separator: "-").last.map(String.init) ?? ""
-        let style = s("style").isEmpty ? "" : ", " + s("style").replacingOccurrences(of: "_", with: " ")
         switch tool {
         case "find_target": return ("sky.transit", "Looked up \(s("query"))")
         case "set_target": return ("sky.transit", "Made \(s("query")) the target")
@@ -343,63 +337,15 @@ enum ToolGuide {
         case "reasons_for_target": return ("list.bullet", "Listed the reasons for and against")
         case "ask_sky_opinion": return ("person.2", "Asked a second model")
         case "decide_target": return ("hand.point.up", "Recorded a decision")
-        case "find_place": return ("mappin.and.ellipse", "Looked up \(s("query"))")
-        case "open_surveys": return ("square.grid.3x3", "Read the open survey catalog")
-        case "find_gaps": return ("square.grid.3x3.topleft.filled", "Ranked a region by open lidar and recorded sites")
-        case "open_resources": return ("building.columns", "Listed the open archives")
-        case "search_records": return ("magnifyingglass", "Searched published records: \(s("query"))")
-        case "survey_area": return ("binoculars", "Sized up an area: lidar coverage and recorded sites")
-        case "init_project": return ("folder.badge.plus", "Created the project \(s("name"))")
-        case "suggest_project": return ("folder.badge.plus", "Offered a project: \(s("name"))")
-        case "find_data": return ("magnifyingglass", "Looked for open lidar over the area")
-        case "import_terrain": return ("tray.and.arrow.down", "Added your own file")
-        case "add_points": return ("mappin.and.ellipse", "Added your own points")
-        case "follow_height": return ("water.waves", "Shaded the ground below a height")
-        case "export_ground": return ("square.and.arrow.up", "Saved the ground for mapping software")
-        case "suggest_decision": return ("hand.raised", "Suggested a decision for \(s("candidate"))")
-        case "fetch_terrain": return ("arrow.down.circle", "Fetched the ground from \(s("dataset").split(separator: ":").last.map(String.init) ?? "")")
-        case "view_terrain": return ("moon.stars", "Looked at all of the ground")
-        case "make_tiles": return ("square.grid.3x3", "Cut the ground into tiles")
-        case "next_tiles": return ("square.grid.3x3", "Picked the next tiles")
-        case "view_tile": return ("eye", "Looked at tile \(tile)\(style)")
-        case "record_verdict": return ("checkmark", "Tile \(tile): \(s("verdict"))")
-        case "flag_candidate": return ("flag", "Marked a find: \(s("name"))")
-        case "cut_section": return ("checklist", "Cut a slice" + (s("candidate").isEmpty ? " on tile \(tile)" : " through \(s("candidate"))"))
-        case "second_look": return ("person.2", "Second opinion on \(s("candidate")) by \(s("model"))")
-        case "check_modern": return ("building.2", "Checked open maps near \(s("candidate"))")
-        case "compare_flights": return ("clock.arrow.circlepath", "Compared two flights over \(s("candidate"))")
-        case "old_map_views": return ("map", "Cut the old maps beside the ground at \(s("candidate"))")
-        case "check_finds": return ("checklist", "Checked " + (s("candidates").isEmpty || s("candidates") == "all" ? "every open find" : s("candidates")) + ": slices, shapes, open maps")
         case "search_literature": return ("magnifyingglass", "Searched the literature: \(s("query"))")
         case "read_source": return ("doc.text.magnifyingglass", "Opened a source: \(URL(string: s("url"))?.host ?? s("url"))")
         case "log_source": return ("text.book.closed", "Logged a source (\(s("status").replacingOccurrences(of: "_", with: " "))): \(s("title"))")
-        case "add_evidence": return ("plus", "Added evidence to \(s("candidate"))")
-        case "set_status": return ("checkmark.seal", "Marked \(s("candidate")) as \(Candidate.labels[s("status")]?.lowercased() ?? s("status"))")
-        case "list_candidates": return ("list.bullet", "Reviewed the finds")
-        case "add_control": return ("sky.transit", "Registered a control: \(s("name"))")
         case "write_summary": return ("doc.richtext", "Wrote the run summary")
         case "write_report": return ("doc.richtext", "Wrote the search report")
         case "document_project": return ("book.closed", "Updated the research record")
-        case "list_tests": return ("checklist", "Listed the test sites")
-        case "feature_guide": return ("book", "Read the feature guide")
-        case "find_mounds": return ("smallcircle.filled.circle", "Measured small mounds")
-        case "add_measured_rises": return ("smallcircle.filled.circle", "Added measured rises as finds")
-        case "check_old_maps": return ("map", "Checked old maps near \(s("candidate"))")
-        case "record_old_maps": return ("map", "Filed the old maps for \(s("candidate"))")
-        case "shape_check": return ("smallcircle.filled.circle", "Measured the shape of \(s("candidate"))")
         case "view_source_page": return ("doc.text.magnifyingglass", "Looked at a page of a source")
-        case "render_tiles": return ("square.grid.3x3", "Drew the tiles")
-        case "export_finds": return ("square.and.arrow.up", "Exported the finds")
-        case "second_look_failed": return ("person.2", "No second opinion on \(s("candidate"))")
         case "start_from_chat": return ("folder.badge.plus", "Wrote the chat into the project")
         case "check_before_publishing": return ("checkmark.shield", "Checked the project before publishing")
-        case "calibration_site": return ("sky.transit", "Picked a calibration site")
-        case "record_calibration": return ("checkmark.seal", "Recorded the calibration")
-        case "start_calibration": return ("eye.slash", "Started the calibration test")
-        case "quick_look": return ("eye", s("place").isEmpty ? "Took a quick look" : "Took a quick look at \(s("place"))")
-        case "start_test": return ("eye.slash", "Started a blind test")
-        case "score_test": return ("target", "Scored the blind test")
-        case "run_status": return ("gauge", "Checked the run status")
         default: return ("sky.transit", tool)
         }
     }

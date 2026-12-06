@@ -1,27 +1,18 @@
 import SwiftUI
 
-/// ⌘K: jump to any project, chat, candidate, page or command by typing a few letters.
+/// ⌘K: jump to any project, chat, page or command by typing a few letters.
 struct CommandPalette: View {
     @EnvironmentObject var app: AppState
     @EnvironmentObject var store: ProjectStore
     @EnvironmentObject var chat: ChatModel
     @State private var term = ""
     @State private var picked = 0
-    /// Every find in every project, with the lowercased words each is found by: a sweep leaves thousands, and lowercasing
-    /// 27,000 finds on each key press stalled the window for up to half a second.
-    @State private var records: [Find] = []
     /// What the typed words match, worked out when the words change rather than on every redraw.
     @State private var rows: [Item] = []
     @FocusState private var focused: Bool
 
-    /// A find as plain words, made in the background. Rows are made only for the few that match: a row for each of
-    /// 27,000 finds took a third of a second to make on opening and as long to free on closing.
-    struct Find: Sendable {
-        let path: String, id: String, title: String, detail: String, hay: String
-    }
-
     struct Item: Identifiable {
-        enum Kind: String { case page = "Go to", project = "Project", candidate = "Candidate", chat = "Chat", command = "Command" }
+        enum Kind: String { case page = "Go to", project = "Project", chat = "Chat", command = "Command" }
         let id: String
         let kind: Kind
         let title: String
@@ -84,23 +75,21 @@ struct CommandPalette: View {
     private func match() -> [Item] {
         let words = term.lowercased().split(separator: " ").map(String.init)
         guard !words.isEmpty else { return Array((pages.prefix(5) + projects.prefix(6) + chats.prefix(6)).prefix(20)) }
-        let order: [Item.Kind: Int] = [.project: 0, .candidate: 1, .page: 2, .chat: 3, .command: 2]
+        let order: [Item.Kind: Int] = [.project: 0, .page: 2, .chat: 3, .command: 2]
         func score(_ title: String, _ hay: String, _ kind: Item.Kind, blocked: Bool) -> Int? {
             guard words.allSatisfy({ hay.contains($0) }) else { return nil }
             let title = title.lowercased()
             return (title.hasPrefix(words[0]) ? 0 : title.contains(words[0]) ? 1 : 2) * 100 + (blocked ? 50 : 0) + (order[kind] ?? 4)
         }
-        // In the order pages, projects, finds, chats, commands, which breaks ties.
+        // In the order pages, projects, chats, commands, which breaks ties.
         let before = pages + projects, after = chats + commands
         var ranked: [(item: Item, score: Int, n: Int)] = []
         for (n, it) in before.enumerated() {
             if let sc = score(it.title, Self.hay(it.title, it.detail, it.kind), it.kind, blocked: it.blocked != nil) { ranked.append((it, sc, n)) }
         }
-        let finds = records.indices.compactMap { i in score(records[i].title, records[i].hay, .candidate, blocked: false).map { ($0, i) } }
-        for (sc, i) in finds.sorted(by: <).prefix(40) { ranked.append((item(records[i]), sc, before.count + i)) }
         for (n, it) in after.enumerated() {
             if let sc = score(it.title, Self.hay(it.title, it.detail, it.kind), it.kind, blocked: it.blocked != nil) {
-                ranked.append((it, sc, before.count + records.count + n))
+                ranked.append((it, sc, before.count + n))
             }
         }
         return ranked.sorted { ($0.score, $0.n) < ($1.score, $1.n) }.prefix(40).map(\.item)
@@ -151,10 +140,6 @@ struct CommandPalette: View {
             DispatchQueue.main.async { focused = true }
         }
         .onChange(of: term) { _, _ in picked = 0; rows = match() }
-        .task {
-            records = await Self.candidates(in: store.projects, app: app)
-            if !term.isEmpty { rows = match() }
-        }
     }
 
     private func row(_ item: Item, selected: Bool) -> some View {
@@ -180,41 +165,4 @@ struct CommandPalette: View {
         close()
         item.action()
     }
-
-    /// Every candidate in every project, read from the records' front matter.
-    /// The row for a find, made when it matches.
-    private func item(_ find: Find) -> Item {
-        Item(id: "r-\(find.path)-\(find.id)", kind: .candidate, title: find.title, detail: find.detail, icon: "mappin") { [app] in
-            guard let project = app.store.projects.first(where: { $0.path == find.path }) else { return }
-            if app.store.current?.path != project.path { app.open(project) }
-            app.showRecords(find.id)
-        }
-    }
-
-    private static func candidates(in projects: [ProjectRef], app: AppState) async -> [Find] {
-        await Task.detached {
-            var out: [Find] = []
-            for p in projects {
-                let dir = p.path + "/candidates"
-                for file in ((try? FileManager.default.contentsOfDirectory(atPath: dir)) ?? []).sorted() where file.hasSuffix(".md") {
-                    guard let text = try? String(contentsOfFile: dir + "/" + file, encoding: .utf8) else { continue }
-                    let head = text.components(separatedBy: "---\n").dropFirst().first ?? ""
-                    var meta: [String: String] = [:]
-                    for line in head.split(separator: "\n") {
-                        guard let split = line.range(of: ": ") else { continue }
-                        let key = String(line[..<split.lowerBound]), raw = String(line[split.upperBound...])
-                        guard ["id", "name", "status"].contains(key) else { continue }
-                        meta[key] = (try? JSONSerialization.jsonObject(with: Data(raw.utf8), options: .fragmentsAllowed)) as? String ?? raw
-                    }
-                    if let id = meta["id"] {
-                        let status = meta["status"] ?? ""
-                        let title = "\(id) \(meta["name"] ?? "")", detail = "\(p.name) · \(Candidate.labels[status] ?? status)"
-                        out.append(Find(path: p.path, id: id, title: title, detail: detail, hay: hay(title, detail, .candidate)))
-                    }
-                }
-            }
-            return out
-        }.value
-    }
 }
-

@@ -86,7 +86,7 @@ extension Perf {
 }
 
 extension AppState {
-    /// The scripted tour: Home, the largest project and each of its tabs, the Toolbox, Settings, New project, and the
+    /// The scripted tour: Home, a project and each of its tabs, the Toolbox, Settings, New project, and the
     /// longest chat. Run with -measure YES -measureTour YES; it leaves the app on Home.
     func measureTour() async {
         guard Perf.on, Perf.tour else { return }
@@ -94,34 +94,22 @@ extension AppState {
         try? await Task.sleep(for: .seconds(3))
         Perf.log("tour start: \(store.projects.count) projects")
         await Perf.step("Home") { self.route = .home }
-        let sizes: [Int] = await Task.detached { [refs = store.projects, file = ProjectStore.glanceFile] in ProjectStore.glances(refs.map(\.path), keptIn: file).map(\.finds) }.value
-        if let i = sizes.indices.max(by: { sizes[$0] < sizes[$1] }) {
-            let p = store.projects[i]
-            await Perf.step("Open the largest project (\(sizes[i]) finds)",
-                            ready: { self.store.current?.path == p.path && self.store.candidates.count >= sizes[i] }) { self.open(p) }
+        // Each star's project and each of its tabs, then clicking between projects the way a person goes back and forth.
+        if let p = store.projects.first {
+            await Perf.step("Open \(p.name)", ready: { self.store.current?.path == p.path }) { self.open(p) }
             for tab in [WorkTab.records, .notes, .sources, .data, .map] { await Perf.step("Tab \(tab.rawValue)") { self.tab = tab } }
-            // ⌘+ and ⌘− on the largest project, with the map showing: the size a person feels.
             Perf.log("window views: \(Perf.views())")
-            // ⌘K over the largest project: the palette reads every project's finds.
-            await Perf.step("Open ⌘K over the largest project") { self.jumping = true }
+            await Perf.step("Open ⌘K in a project") { self.jumping = true }
             await Perf.step("Close ⌘K") { self.jumping = false }
-            await Perf.step("Open Decide on the largest project") { self.openDecide() }
-            await Perf.step("Close Decide") { self.reviewing = false }
             let size = textSize
             await Perf.step("Bigger text (⌘+)") { self.textSize = "large" }
             await Perf.step("Smaller text (⌘−)") { self.textSize = size }
-            // What a running search costs: the project is polled every 2 seconds, and read again whenever a file changes.
-            var start = Date()
+            let start = Date()
             for _ in 0..<10 { store.reloadIfChanged() }
             Perf.log("poll with nothing changed: \(Int(Date().timeIntervalSince(start) * 100)) ms each")
-            start = Date()
-            for _ in 0..<5 { store.reloadNow() }
-            Perf.log("read the project again after a change: \(Int(Date().timeIntervalSince(start) * 200)) ms each")
         }
-        // Clicking between ordinary projects, the way a person goes back and forth.
-        let small = store.projects.indices.filter { sizes.indices.contains($0) && sizes[$0] > 0 && sizes[$0] < 400 }.prefix(3).map { store.projects[$0] }
-        for p in small + small.prefix(1) {
-            await Perf.step("Switch to \(p.name)", ready: { self.store.current?.path == p.path && !self.store.candidates.isEmpty }) { self.open(p) }
+        for p in store.projects.prefix(3) {
+            await Perf.step("Switch to \(p.name)", ready: { self.store.current?.path == p.path }) { self.open(p) }
         }
         await Perf.step("Home from a project") { self.goHome() }
         Perf.log("window views on Home: \(Perf.views())")
@@ -155,7 +143,7 @@ extension AppState {
             await Perf.step("Ten new steps in a chat of \(count) items") {
                 Task { @MainActor in
                     for i in 0..<10 {
-                        self.chat.items.append(ChatItem(id: "perf-\(i)", kind: .step, text: "Looked at tile r00\(i)", icon: "eye", state: .done))
+                        self.chat.items.append(ChatItem(id: "perf-\(i)", kind: .step, text: "Fetched sector \(60 + i)", icon: "arrow.down.circle", state: .done))
                         try? await Task.sleep(for: .milliseconds(300))
                     }
                 }

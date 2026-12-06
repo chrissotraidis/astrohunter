@@ -8,9 +8,8 @@ struct ChatThread: Identifiable, Hashable, Codable {
     /// Whether the chat has a name of its own, rather than the start of its first message.
     var named: Bool? = nil
 
-    /// The title as a person sees it: a chat named from the start of a prompt can carry a box or a pair of coordinates,
-    /// and a location never shows outside private/. ("Use find_gaps on the region (west -91.6, south 17.4, …" becomes
-    /// "Use find_gaps on the region".)
+    /// The title as a person sees it: a chat named from the start of a prompt can carry a box or a long pair of numbers,
+    /// which make a poor title, so they are taken out.
     var label: String { Self.withoutPlaces(title) }
 
     static func withoutPlaces(_ text: String) -> String {
@@ -123,11 +122,11 @@ final class ChatModel: ObservableObject {
     var onUntitled: ((String, String) -> Void)?
     var onToolFinished: ((String, JSON) -> Void)?
 
-    /// A tool call's arguments, with the folder init_project actually made in place of the one asked for:
+    /// A tool call's arguments, with the folder start_target actually made in place of the one asked for:
     /// a taken name gets a number, and a bare name goes in the projects folder.
     static func withMadeFolder(_ raw: JSON) -> JSON {
         var args = raw["arguments"] as? JSON ?? [:]
-        guard raw["tool"] as? String == "init_project",
+        guard raw["tool"] as? String == "start_target",
               let text = ((raw["result"] as? JSON)?["content"] as? [JSON])?.compactMap({ $0["text"] as? String }).first,
               let reply = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? JSON,
               let made = reply["project"] as? String else { return args }
@@ -765,10 +764,6 @@ final class ChatModel: ObservableObject {
         }
     }
 
-    func stopAll() async {
-        for thread in Set(live.keys).union(goals).union(timed.threadIDs) { await stop(chat: thread) }
-    }
-
     func answer(_ allow: Bool) {
         guard let approval else { return }
         engine?.respond(to: approval.id, result: ["action": allow ? "accept" : "decline", "content": [:] as JSON])
@@ -833,7 +828,7 @@ final class ChatModel: ObservableObject {
         if method == "thread/goal/cleared" { timed.remove(thread); goals.remove(thread) }
         // A project made in any chat joins the list, including one a timed session makes while another page is showing.
         if method == "item/completed", let raw = params["item"] as? JSON, raw["type"] as? String == "mcpToolCall",
-           raw["server"] as? String == "astrohunter", raw["tool"] as? String == "init_project",
+           raw["server"] as? String == "astrohunter", raw["tool"] as? String == "start_target",
            let path = Self.withMadeFolder(raw)["project"] as? String {
             onProjectMade?(path)
         }
@@ -904,20 +899,6 @@ final class ChatModel: ObservableObject {
         }
     }
 
-    /// Where the picture a tool made was saved, so the chat can show the file.
-    private func pictures(_ tool: String, _ args: JSON) -> [String] {
-        guard let root = project else { return [] }
-        let tile = args["tile"] as? String ?? "", style = args["style"] as? String ?? "composite"
-        switch tool {
-        case "view_tile": return ["\(root)/data/tiles/\(tile)-\(style).png"]
-        case "view_terrain": return ["\(root)/data/tiles/\(args["terrain"] as? String ?? "")-overview-\(style).png"]
-        case "cut_section":
-            if let candidate = args["candidate"] as? String, !candidate.isEmpty { return ["\(root)/candidates/img/\(candidate)-section.png"] }
-            return ["\(root)/data/tiles/\(tile)-section.png"]
-        default: return []
-        }
-    }
-
 
     /// A tool's reply as kept in the chat: a source read in full can be hundreds of thousands of characters, which the
     /// chat never shows and which slows every update of the list, so only the start is kept. The agent has the rest.
@@ -984,14 +965,7 @@ final class ChatModel: ObservableObject {
             s.result = Self.shortened(content.compactMap { $0["text"] as? String }.joined(separator: "\n"))
             if let failure = (raw["error"] as? JSON)?["message"] as? String { s.result = failure }
             if ours, finished, !failed {
-                s.images = pictures(tool, args)
-                s.showsImage = tool == "cut_section"
-                if tool == "quick_look", let data = s.result?.data(using: .utf8),
-                   let info = (try? JSONSerialization.jsonObject(with: data)) as? JSON, let picture = info["picture"] as? String {
-                    s.images = [picture]
-                    s.showsImage = true
-                }
-                if tool == "init_project" { s.projectPath = Self.withMadeFolder(raw)["project"] as? String }
+                if tool == "start_target" { s.projectPath = Self.withMadeFolder(raw)["project"] as? String }
             }
             return s
         case "commandExecution":

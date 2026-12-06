@@ -1,6 +1,6 @@
 # Parity with Dighouse
 
-AstroHunter is built from Dighouse and should be as good as Dighouse wherever the two do the same job. This list holds every feature of Dighouse for Mac at the copied commit, what AstroHunter does with it, and what was seen when both apps were run side by side.
+AstroHunter is built from Dighouse and should be as good as Dighouse wherever the two do the same job. Since 6 December 2026 AstroHunter carries none of Dighouse's search of the ground: the rows marked Dropped below, and the code behind them, are gone from this repository. This list holds every feature of Dighouse for Mac at the copied commit, what AstroHunter does with it, and what was seen when both apps were run side by side.
 
 - **Same** means AstroHunter keeps the feature as it is, renamed and themed.
 - **Adapted** means the same job done for the sky. The row says how.
@@ -13,7 +13,7 @@ A goal that touches a row updates it in the same pull request. Before a goal is 
 |---|---|---|---|---|
 | Install, open, and the update check | The same, reading this repository's releases | Same | Works: opens beside Dighouse with its own settings, and a copy with an empty home sets itself up. A gap: the update check is not checked, as there are no releases | 2026-12-05 |
 | Welcome guide: the engine and tools set themselves up | The same, with the astronomy tools | Same | Works: in a copy with fresh settings and an empty home, the engine and the 25 tools set themselves up while the WISE 0855 blink plays. A separate macOS account was not used, and sign-in there was not done | 2026-12-05 |
-| Sign in with ChatGPT, an OpenAI API key, or Claude through Claude Code | The same | Same | In part: the three choices show on a first run, and ChatGPT and Claude Code read as signed in on the owner's account. Signing in from a fresh account needs Chris | 2026-12-05 |
+| Sign in with ChatGPT, an OpenAI API key, or Claude through Claude Code | The same | Same | In part: the three choices show on a first run, and ChatGPT and Claude Code read as signed in on the owner's account. Signing in from a fresh account needs the owner | 2026-12-05 |
 | The engine's sandbox and approvals | The same settings, or tighter | Same | Same: Engine.swift passes the same sandbox, approval and tool-timeout settings as Dighouse's, apart from the renamed environment variables (checked by diff); chats run with approval never and a workspace-write sandbox as in Dighouse | 2026-12-05 |
 | Home: Find something, Start your first project, Places to start, Test it blind, Waiting for you | Find something, Start your first project (TIC 1504460), Stars to start with, Test it blind, Waiting for you | Adapted | Works: every button opens the right place, and the first visit has Dighouse's sections in the same order, 327 words against Dighouse's 377. Gap: Find something was not run for a whole session, and the stars to start with are two cards where Dighouse has tabs of places | 2026-12-05 |
 | Home's slider that takes the trees off Serpent Mound | A blink between WISE dates of WISE 0855−0714, from the archive files | Adapted | Works: four NEOWISE seasons, automatic and by the handle | 2026-12-05 |

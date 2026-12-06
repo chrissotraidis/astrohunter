@@ -13,7 +13,7 @@ import json
 import random
 
 from . import case, lightcurves, scorecard
-from .sources import cache_dir
+from .system import cache_dir
 
 DEPTHS_PPM = (0, 0, 800, 1500, 3000, 6000)
 HOURS = scorecard.WINDOW_HOURS
