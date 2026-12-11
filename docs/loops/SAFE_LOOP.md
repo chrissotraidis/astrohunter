@@ -121,3 +121,11 @@ Each goal is done when its check passes (offline tests, Swift tests, and in the 
 - Added real subprocess test `testToolsClientRunsDirectMCPWithoutCodex` in `BasicsTests.swift`.
 - **Checked:** `uv run pytest -q` (75 passed, 5 deselected), `cd app && swift build && swift test` (28 executed, 1 skipped, 0 failures), `scripts/check_human_authors.sh`.
 - **Not checked yet:** Interactive zero-Codex press-through in the test copy (scheduled in S11).
+
+### 2026-12-11 · S7, native Claude Code harness inside AstroHunter
+
+- Added `app/Sources/AstroHunter/ClaudeHarness.swift` running Anthropic's official `claude` CLI directly (`claude auth status --json`, `claude auth login --claudeai` with inline OAuth code paste over stdin, `claude auth logout`, and interactive `stream-json` turns with `--mcp-config`, `--strict-mcp-config`, `--allowedTools mcp__astrohunter__*,Read,Glob,Grep`, `--permission-mode dontAsk`, `--resume`, multi-segment assistant text bubbles, base64 image scrubbing, serial I/O drain on exit, and `.corrupt` backup preservation for `threads.json`).
+- Added `ModelInfo.claudeHarness` (`claude/sonnet`, `claude/haiku`, `claude/opus`), `viaClaudeHarness`, and `claudeAlias` in `Core.swift`; wired `ClaudeHarness` into `AppState`, `ChatModel` (list, select, send, stop, stopAll, rename, fork, move, undo, compact, goal, search, archive/unarchive), `Controls.swift` (`ModelList`), `ChatView.swift` (`ModelControl` and `Composer` with harness label and Claude usage dial/badge), `MainView.swift`, `SettingsView.swift` (`AccountSettings`, `ClaudeAccount`, `RunSettings`), and `WelcomeView.swift` (`SetupChecklist`, `claudeChoice`).
+- Added shared stream fixture `tests/fixtures/shared/claude-stream.jsonl`, `testClaudeStreamFixture` in `SharedFixtureTests.swift`, and real subprocess tests `testClaudeHarnessSubprocessMultiSegmentAndResume`, `testClaudeHarnessSignInSubmitsCodeOverStdin`, and `testClaudeHarnessPreservesCorruptThreadIndexBackup` in `BasicsTests.swift`.
+- **Checked:** `uv run pytest -q` (75 passed, 5 deselected, including `test_app_spacing.py`), `cd app && swift build && swift test` (32 executed, 1 skipped, 0 failures), `scripts/check_human_authors.sh`.
+- **Not checked yet:** Live Claude OAuth browser sign-in against claude.ai and live interactive Claude Code chat in the test copy (scheduled in S11).

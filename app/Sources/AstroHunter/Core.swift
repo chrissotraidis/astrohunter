@@ -443,6 +443,22 @@ struct ModelInfo: Identifiable, Hashable {
                   isDefault: false, efforts: [], defaultEffort: nil),
     ]
 
+    /// Claude models run interactively inside AstroHunter through Anthropic's official Claude Code CLI harness
+    /// (never proxied through Codex).
+    static let claudeHarness = [
+        ModelInfo(id: "claude/sonnet", name: "Claude Sonnet 5.5", readsImages: true, hearsAudio: false,
+                  isDefault: true, efforts: ["low", "medium", "high"], defaultEffort: "medium",
+                  effortNotes: ["low": "Fast replies for quick checks.", "medium": "Balanced for everyday searches.", "high": "Deeper reasoning on tricky light curves."]),
+        ModelInfo(id: "claude/haiku", name: "Claude Haiku 5.5", readsImages: true, hearsAudio: false,
+                  isDefault: false, efforts: ["low", "medium", "high"], defaultEffort: "low",
+                  effortNotes: ["low": "Fastest and lightest on usage.", "medium": "Balanced.", "high": "More thorough."]),
+        ModelInfo(id: "claude/opus", name: "Claude Opus 5.5", readsImages: true, hearsAudio: false,
+                  isDefault: false, efforts: ["low", "medium", "high"], defaultEffort: "medium",
+                  effortNotes: ["low": "Lighter Opus reasoning.", "medium": "Strongest reasoning on complex cases.", "high": "Deepest analysis (uses plan quota fastest)."]),
+    ]
+
+    static func viaClaudeHarness(_ id: String) -> Bool { id.hasPrefix("claude/") }
+    static func claudeAlias(_ id: String) -> String { String(id.dropFirst("claude/".count)) }
     static func viaDirectAPI(_ id: String) -> Bool { id.hasPrefix("anthropic/") || id.hasPrefix("openai/") || id.hasPrefix("local/") }
     static func viaAnthropicAPI(_ id: String) -> Bool { id.hasPrefix("anthropic/") }
     static func viaOpenAIAPI(_ id: String) -> Bool { id.hasPrefix("openai/") }

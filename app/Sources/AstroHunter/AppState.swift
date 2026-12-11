@@ -24,6 +24,7 @@ enum SettingsSection: String, CaseIterable {
 final class AppState: ObservableObject {
     let setup = Setup()
     let engine = Engine()
+    let claude = ClaudeHarness()
     let store = ProjectStore()
     let chat = ChatModel()
 
@@ -202,12 +203,12 @@ final class AppState: ObservableObject {
     /// The models a second opinion is asked of, in order: the person's choice, then AstroHunter's order, keeping only
     /// models on offer that read images and have not failed this run.
     /// Every model a second opinion can be asked of: direct official APIs (Anthropic, OpenAI), an optional local vision
-    /// server, and Codex's own models that read images.
+    /// server, and Codex's own models that read images (only when signed in).
     var opinionChoices: [ModelInfo] {
         (hasAnthropicKey ? ModelInfo.anthropicAPI : [])
             + (hasOpenAIKey ? ModelInfo.openAIAPI : [])
             + (hasLocalModel ? [ModelInfo.localModel(localModel)] : [])
-            + engine.models.filter(\.readsImages)
+            + (engine.account != nil ? engine.models.filter(\.readsImages) : [])
     }
 
     var secondOpinionModels: [String] {
@@ -216,8 +217,9 @@ final class AppState: ObservableObject {
         let chosen = ([secondModelID].compactMap { $0 } + ModelInfo.secondOpinionOrder)
             .filter { offered.contains($0) && secondFailed[$0] == nil && seen.insert($0).inserted }
         if !chosen.isEmpty { return chosen }
-        // With only a ChatGPT sign-in (no OpenCodex), every model comes from one maker: ask a different one than the
-        // agent's, and say on the record that it is from the same maker.
+        // With only a ChatGPT sign-in (no Anthropic API key), every model comes from one maker: ask a different one than
+        // the agent's, and say on the record that it is from the same maker.
+        guard engine.account != nil else { return [] }
         return engine.models.filter { $0.readsImages && $0.id != (modelID ?? engine.defaultModel) && secondFailed[$0.id] == nil }
             .map(\.id).prefix(2).map { $0 }
     }
@@ -229,10 +231,11 @@ final class AppState: ObservableObject {
         return same ? name + " (same maker as the agent)" : name
     }
 
-    /// After the model list loads: silently replace any saved model that is no longer offered (including legacy routed IDs).
+    /// After the model list or API keys change: silently replace any saved model that is no longer offered or came
+    /// from a deprecated proxy or CLI wrapper (SAFE_LOOP S1, S2, S7).
     func reconcileModels() {
-        let offered = Set(engine.models.map(\.id))
-        if !engine.models.isEmpty, let id = modelID, !offered.contains(id) || ModelInfo.unsupported(id) {
+        let offered = Set(availableModels.map(\.id))
+        if !availableModels.isEmpty, let id = modelID, !offered.contains(id) || (!ModelInfo.viaClaudeHarness(id) && ModelInfo.unsupported(id)) {
             modelID = nil
         }
         let validSecond = secondModelID.map { id in
@@ -240,15 +243,15 @@ final class AppState: ObservableObject {
         } ?? false
         if !validSecond {
             if let next = ModelInfo.secondOpinionOrder.first(where: { id in opinionChoices.contains { $0.id == id && $0.readsImages } })
-                ?? opinionChoices.first(where: { $0.readsImages && $0.id != (modelID ?? engine.defaultModel) })?.id
+                ?? opinionChoices.first(where: { $0.readsImages && $0.id != (model?.id ?? engine.defaultModel) })?.id
                 ?? opinionChoices.first(where: \.readsImages)?.id {
                 secondModelID = next
             } else if secondModelID != nil {
                 secondModelID = nil
             }
         }
-        if !engine.models.isEmpty {
-            recentModels.removeAll { !offered.contains($0) || ModelInfo.unsupported($0) }
+        if !availableModels.isEmpty {
+            recentModels.removeAll { !offered.contains($0) || (!ModelInfo.viaClaudeHarness($0) && ModelInfo.unsupported($0)) }
         }
         modelNotice = nil
     }
@@ -271,11 +274,21 @@ final class AppState: ObservableObject {
     private var titled: Set<String> = []
 
 
+    /// Every interactive search model available right now, across whichever official harnesses are signed in
+    /// (OpenAI Codex and/or Anthropic Claude Code).
+    var availableModels: [ModelInfo] {
+        (engine.account != nil ? engine.models : []) + (claude.loggedIn ? ModelInfo.claudeHarness : [])
+    }
+
     var model: ModelInfo? {
-        let id = modelID ?? engine.defaultModel
-        return engine.models.first { $0.id == id }
+        let all = availableModels
+        if let id = modelID, let found = all.first(where: { $0.id == id }) { return found }
+        if let def = engine.defaultModel, let found = all.first(where: { $0.id == def }) { return found }
+        return all.first
     }
     var modelName: String { model?.name ?? modelID ?? engine.defaultModel ?? "Default model" }
+    /// The official harness running the currently selected search model ("Codex" or "Claude Code").
+    var activeHarnessName: String { ModelInfo.harnessName(model?.id ?? modelID ?? "") }
     var secondModelName: String { opinionChoices.first { $0.id == secondModelID }?.name ?? "Choose a model" }
     var activeEffort: String? {
         guard let model, !model.efforts.isEmpty else { return nil }
@@ -286,8 +299,13 @@ final class AppState: ObservableObject {
     init() {
         route = store.current == nil ? .home : .chat
         chat.engine = engine
+        chat.claude = claude
+        chat.claudeBinary = { [weak self] in self?.setup.claude }
+        chat.toolsBinary = { [weak self] in self?.setup.toolsBinary ?? "" }
+        chat.pathEnv = { [weak self] in self?.setup.path ?? "/usr/bin:/bin" }
         chat.model = { [weak self] in self?.model }
-        chat.modelID = { [weak self] in self?.modelID }
+        chat.modelID = { [weak self] in self?.model?.id ?? self?.modelID }
+        claude.onNotification = { [weak self] method, params in self?.chat.handle(method, params) }
         chat.onUntitled = { [weak self] chat, text in self?.nameLater(chat, text) }
         // A run that ends, however it ends, leaves the research record up to date. No model is used.
         // When the person stopped it, the record also says which stage it was on.
@@ -380,8 +398,8 @@ final class AppState: ObservableObject {
         Task { await boot() }
     }
 
-    /// True when the app can open its main screens: either Codex or the direct local MCP tools server is ready.
-    var appReady: Bool { engine.ready || engine.directToolsReady }
+    /// True when the app can open its main screens: either Codex is up or direct tools + Claude Code are ready.
+    var appReady: Bool { engine.ready || (engine.toolsReady && (claude.ready || searchesFromClaude)) }
 
     /// Find the engine and the tools, then start the direct tools server and (when present) Codex.
     func boot() async {
@@ -395,6 +413,7 @@ final class AppState: ObservableObject {
         if !quick { await setup.detect() }
         // After an update the tools may need new parts. Fetch them without asking, since nothing else works until then.
         if onboarded, !setup.toolsReady, setup.uv != nil, setup.toolsSource != nil { await setup.prepareTools() }
+        await claude.refreshAuth(claude: setup.claude)
         if setup.toolsReady {
             await engine.startTools(toolsBinary: setup.toolsBinary, path: setup.path)
         }
@@ -456,7 +475,11 @@ final class AppState: ObservableObject {
         }
         starting = false
         // Started from what the last check found: check again now, for the next start and for Settings.
-        if quick { await setup.detect() }
+        if quick {
+            await setup.detect()
+            await claude.refreshAuth(claude: setup.claude)
+            refreshAPIKeys()
+        }
     }
 
     // MARK: moving around
@@ -555,9 +578,8 @@ final class AppState: ObservableObject {
         if layout == .chat { layout = .split }
     }
 
-    /// Whether a model can answer: the engine runs, and someone is signed in or a router on this Mac offers models. The
-    /// engine lists models to a person who has not signed in, and none of them would answer.
-    var modelReady: Bool { engine.ready && (engine.account != nil || engine.models.contains { $0.id.contains("/") }) }
+    /// Whether a model can answer: either Codex is signed in (ChatGPT or OpenAI API key) or Claude Code is signed in.
+    var modelReady: Bool { (engine.ready && engine.account != nil) || (claude.ready && setup.toolsReady) }
 
     /// On a first run, fetch what is missing without a press: the engine, then the tools, then start the engine so a
     /// sign-in can follow. A step that failed waits for its Try again in the checklist.
@@ -565,10 +587,10 @@ final class AppState: ObservableObject {
         // The check of this Mac at launch has to finish first: before it has, the engine only looks missing.
         while starting { try? await Task.sleep(for: .milliseconds(200)) }
         if setup.codex == nil, !setup.engineBusy, setup.engineProblem == nil { await setup.installEngine() }
-        if setup.codex != nil, !setup.toolsReady, !setup.toolsBusy, setup.uv != nil, setup.toolsSource != nil, setup.toolsProblem == nil {
+        if !setup.toolsReady, !setup.toolsBusy, setup.uv != nil, setup.toolsSource != nil, setup.toolsProblem == nil {
             await setup.prepareTools()
         }
-        if setup.codex != nil, setup.toolsReady, !engine.running, !starting { await boot() }
+        if setup.toolsReady, !starting, (!engine.directToolsReady || (setup.codex != nil && !engine.running)) { await boot() }
     }
 
     func finishOnboarding() {
@@ -1062,9 +1084,20 @@ final class AppState: ObservableObject {
     private func nextTitle() {
         guard titleJobs.isEmpty, !titleQueue.isEmpty else { return }
         let job = titleQueue.removeFirst()
+        // Never route Claude threads or Claude model IDs through Codex.
+        if ChatModel.isClaudeThread(job.chat) {
+            nextTitle()
+            return
+        }
         Task { @MainActor in
             for _ in 0..<60 where !engine.ready { try? await Task.sleep(for: .seconds(1)) }
-            guard let model = self.model else { return }
+            guard engine.ready, engine.account != nil,
+                  let model = engine.models.first(where: { $0.id == self.modelID })
+                    ?? engine.models.first(where: { $0.id == engine.defaultModel })
+                    ?? engine.models.first else {
+                nextTitle()
+                return
+            }
             do {
                 let started = try await engine.request("thread/start", [
                     "cwd": Paths.support.path, "ephemeral": true, "approvalPolicy": "never", "sandbox": "read-only", "model": model.id,
@@ -1120,6 +1153,7 @@ extension View {
         self.environmentObject(app)
             .environmentObject(app.setup)
             .environmentObject(app.engine)
+            .environmentObject(app.claude)
             .environmentObject(app.store)
             .environmentObject(app.chat)
     }
