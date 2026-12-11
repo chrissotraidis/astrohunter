@@ -103,3 +103,12 @@ Each goal is done when its check passes (offline tests, Swift tests, and in the 
 - Added `testTimedResearchGuardRequiresOpenAIAPIKey` in `BasicsTests.swift`.
 - **Checked:** `uv run pytest -q` (71 passed, 5 deselected), Python 3.11 `compileall`, `cd app && swift build && swift test` (27 executed, 1 skipped, 0 failures, zero compiler warnings), `scripts/check_human_authors.sh`.
 - **Not checked yet:** Live interactive press-through of `StartSheet` on a ChatGPT-signed-in test copy (scheduled in S11).
+
+### 2026-12-11 · S5, token accounting and per-project dollar spend caps
+
+- Added `src/astrohunter/spend.py` tracking uncached input, output, prompt-cache read (0.1×), and prompt-cache write (1.25×) tokens and estimated USD per project in `private/state/spend.json` (atomic writes under `Project.change`), enforcing `ASTROHUNTER_SPEND_CAP_USD` and `keys.json` (`spend_cap_usd`), with `local/` models costing `$0`.
+- Wired `spend.check_cap` and `spend.record` into `src/astrohunter/review.py`, `src/astrohunter/sky_review.py` (catching `SpendCapReached` cleanly and returning `"spend"`), and `src/astrohunter/server.py` (`reasons_for_target` reports `"spend"` when non-zero).
+- Added `AppState.spendCapUSD` (default `$5`, persisted to `keys.json`) and `spendCapChoices` (`$1`, `$2`, `$5`, `$10`, `$25`, `No cap`), added the **API spend limit** picker to `SettingsView.swift` and `StartSheet` (`MainView.swift`), and added the recorded API spend readout with an amber **Raise limit** shortcut in `ProjectOverview.swift`.
+- Added offline tests in `tests/test_spend.py`.
+- **Checked:** `uv run pytest -q` (75 passed, 5 deselected), Python 3.11 `compileall`, `cd app && swift build && swift test` (27 executed, 1 skipped, 0 failures), `scripts/check_human_authors.sh`.
+- **Not checked yet:** Live paid API calls recording real provider usage in the running app.
