@@ -189,7 +189,6 @@ private struct AccountSettings: View {
     /// Whose account a second opinion runs on, as one sentence.
     private var opinionCost: String {
         guard let id = app.secondModelID else { return "" }
-        if ModelInfo.viaClaudeCode(id) { return "It runs on your Claude account, through Claude Code." }
         if app.onThisAccount(id) { return withKey ? "It is billed to your API key." : "It runs on your ChatGPT plan, and waits while under \(AppState.opinionFloor)% is left." }
         return "It runs on an official provider API."
     }
@@ -402,8 +401,6 @@ private struct ClaudeAccount: View {
     @State private var busy = false
     @State private var problem: String?
 
-    private var givesOpinions: Bool { app.secondModelID.map(ModelInfo.viaClaudeCode) ?? false }
-
     var body: some View {
         VStack(spacing: 0) {
             HStack(alignment: .center, spacing: 14) {
@@ -417,8 +414,8 @@ private struct ClaudeAccount: View {
                     } else {
                         Text("Claude Code is not on this Mac").font(.system(size: 12.5 * Theme.scale, weight: .medium)).foregroundStyle(Theme.faint)
                     }
-                    Text(setup.claude != nil ? "Runs second opinions, and whole searches from Claude Code, on your Claude plan."
-                         : "With Claude Code on this Mac, a Claude plan runs second opinions, and whole searches from Claude Code.")
+                    Text(setup.claude != nil ? "Runs whole searches from Claude Code with AstroHunter's tools, on your Claude plan."
+                         : "With Claude Code on this Mac, a Claude plan runs whole searches from Claude Code with AstroHunter's tools.")
                         .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.dim).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 8)
@@ -430,14 +427,6 @@ private struct ClaudeAccount: View {
             }
             .padding(14)
             if let claude = setup.claude {
-                Hairline()
-                SettingRow(title: "Second opinions",
-                           note: givesOpinions ? "\(app.secondModelName) gives an opinion on each find a person will see."
-                           : "Claude Sonnet gives an opinion on each find a person will see, in place of \(app.secondModelName).") {
-                    if givesOpinions { StatusWord(ok: true, text: "In use") } else {
-                        Button("Use Claude") { app.secondModelID = ModelInfo.claudeCode[0].id; app.modelNotice = nil }.buttonStyle(SecondaryButton())
-                    }
-                }
                 if setup.toolsReady {
                     Hairline()
                     SettingRow(title: "Search from Claude Code",

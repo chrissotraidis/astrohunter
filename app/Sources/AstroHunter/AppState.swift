@@ -150,11 +150,6 @@ final class AppState: ObservableObject {
     /// Ask a model what one NEOWISE picture shows, in a throwaway chat, to see that it answers and can read images.
     func checkModel(_ id: String) {
         guard let picture = Bundle.main.resourceURL?.appendingPathComponent("tour/wise0855-s1.jpg").path else { return }
-        if ModelInfo.viaClaudeCode(id), let claude = setup.claude {
-            modelCheck[id] = (true, "Asking…")
-            Task { @MainActor in modelCheck[id] = await ClaudeCode.describe(claude, model: id, picture: picture) }
-            return
-        }
         guard engine.ready else { return }
         modelCheck[id] = (true, "Asking…")
         Task { @MainActor in
@@ -173,8 +168,8 @@ final class AppState: ObservableObject {
 
     /// The models a second opinion is asked of, in order: the person's choice, then AstroHunter's order, keeping only
     /// models on offer that read images and have not failed this run.
-    /// Every model a second opinion can be asked of: the engine's that read images, and Claude through Claude Code.
-    var opinionChoices: [ModelInfo] { engine.models.filter(\.readsImages) + (setup.claude != nil ? ModelInfo.claudeCode : []) }
+    /// Every model a second opinion can be asked of: the engine's that read images.
+    var opinionChoices: [ModelInfo] { engine.models.filter(\.readsImages) }
 
     var secondOpinionModels: [String] {
         let offered = Set(opinionChoices.map(\.id))
@@ -202,7 +197,7 @@ final class AppState: ObservableObject {
         if let id = modelID, !offered.contains(id) || ModelInfo.unsupported(id) {
             modelID = nil
         }
-        if secondModelID == nil || !opinionChoices.contains(where: { $0.id == secondModelID }) || (ModelInfo.unsupported(secondModelID ?? "") && !ModelInfo.viaClaudeCode(secondModelID ?? "")) {
+        if secondModelID == nil || !opinionChoices.contains(where: { $0.id == secondModelID }) || ModelInfo.unsupported(secondModelID ?? "") {
             if let next = ModelInfo.secondOpinionOrder.first(where: { id in opinionChoices.contains { $0.id == id && $0.readsImages } })
                 ?? opinionChoices.first(where: { $0.readsImages && $0.id != (modelID ?? engine.defaultModel) })?.id {
                 secondModelID = next
@@ -352,7 +347,7 @@ final class AppState: ObservableObject {
         // After an update the tools may need new parts. Fetch them without asking, since nothing else works until then.
         if onboarded, !setup.toolsReady, setup.uv != nil, setup.toolsSource != nil { await setup.prepareTools() }
         if let codex = setup.codex, setup.toolsReady {
-            await engine.start(codex: codex, toolsBinary: setup.toolsBinary, path: setup.path, extraServers: toolServers, claude: setup.claude)
+            await engine.start(codex: codex, toolsBinary: setup.toolsBinary, path: setup.path, extraServers: toolServers)
             if engine.ready {
                 reconcileModels()
                 if let read = try? await engine.request("account/rateLimits/read"), let limits = read["rateLimits"] as? JSON {

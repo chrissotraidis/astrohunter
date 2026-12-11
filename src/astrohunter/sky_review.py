@@ -115,9 +115,9 @@ def evidence(p: Project) -> tuple[list[str], str, list[str]]:
 
 
 def ask_raw(model: str, images: list[str], question: str) -> str:
-    """The model's reply text, through Claude Code or the OpenCodex router, as review.py asks."""
-    if model.startswith(review.CLAUDE_CODE):
-        return review.ask_claude_code(model, images, question)
+    """The model's reply text."""
+    if model.startswith("claude-code/"):
+        raise RuntimeError("Claude Code CLI wrapping is removed to protect your Claude account. Use the official Anthropic API instead.")
     content = [{"type": "input_text", "text": question}] + [{"type": "input_image", "image_url": u} for u in images]
     r = review._client.post(review.ROUTER, json={"model": model, "input": [{"role": "user", "content": content}], "stream": False})
     d = r.json()
@@ -156,7 +156,7 @@ def second_opinion(project: str, models: list[tuple[str, str]]) -> dict:
         except Exception as exc:
             tried.append({"model": name, "reason": str(exc)[:200]})
             continue
-        opinion = {"model": name, "model_id": model, "provider": "Claude Code" if model.startswith(review.CLAUDE_CODE) else "OpenCodex router",
+        opinion = {"model": name, "model_id": model, "provider": "OpenAI API",
                    "question_version": QUESTION_VERSION, "agrees": bool(v.get("agrees")), "summary": str(v.get("what_it_shows", ""))[:200],
                    "note": str(v.get("note", ""))[:300], "cited": [c for c in v.get("cited", []) if c in shown], "shown": shown,
                    "asked": dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat()}

@@ -414,17 +414,7 @@ struct ModelInfo: Identifiable, Hashable {
     /// official API, else Codex's own GPT-6 Luna.
     static let secondOpinionOrder = ["anthropic/claude-sonnet-5-5", "openai/gpt-6-luna", "gpt-6-luna"]
 
-    /// Claude models asked through Claude Code, on the person's own Claude plan, for second opinions only: the agent runs
-    /// through Codex (EASE_LOOP E5). Sonnet found 19 of 24 published features on the known views; Haiku 9.
-    static let claudeCode = [
-        ModelInfo(id: "claude-code/claude-sonnet", name: "Claude Sonnet, through Claude Code", readsImages: true, hearsAudio: false,
-                  isDefault: false, efforts: [], defaultEffort: nil),
-        ModelInfo(id: "claude-code/claude-haiku", name: "Claude Haiku, through Claude Code", readsImages: true, hearsAudio: false,
-                  isDefault: false, efforts: [], defaultEffort: nil),
-    ]
-    static func viaClaudeCode(_ id: String) -> Bool { id.hasPrefix("claude-code/") }
-
-    /// Who makes a model, from its id: "anthropic/claude-sonnet-5-5" and "primary/gpt-6-luna" give "claude" and "gpt".
+    /// Who makes a model, from its id: "anthropic/claude-sonnet-5-5" and "openai/gpt-6-luna" give "claude" and "gpt".
     static func maker(_ id: String) -> String {
         (id.split(separator: "/").last.map(String.init) ?? id).split(separator: "-").first.map { $0.lowercased() } ?? id
     }
