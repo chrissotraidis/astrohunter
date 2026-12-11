@@ -201,4 +201,177 @@ final class BasicsTests: XCTestCase {
             XCTAssertTrue(error.localizedDescription.contains("boom"))
         }
     }
+
+    @MainActor
+    func testClaudeHarnessSubprocessMultiSegmentAndResume() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("astrohunter-claude-test-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let argsLog = dir.appendingPathComponent("argv.log")
+        let script = dir.appendingPathComponent("fake-claude.py")
+        // Emits: text delta -> tool_use -> tool_result (with huge base64 data) -> post-tool text delta -> rate_limit_event -> result (NO trailing newline!)
+        let py = """
+        #!/usr/bin/env python3
+        import json, sys
+        with open(\(String(reflecting: argsLog.path)), "a") as f:
+            f.write(json.dumps(sys.argv[1:]) + "\\n")
+        _ = sys.stdin.readline()
+        events = [
+            {"type": "stream_event", "session_id": "sess-live-1", "event": {"type": "content_block_delta", "delta": {"type": "text_delta", "text": "Checking TESS..."}}},
+            {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "tu-42", "name": "mcp__astrohunter__find_target", "input": {"query": "TIC 1504460"}}]}},
+            {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "tu-42", "content": [{"type": "text", "text": "found TIC 1504460"}, {"type": "image", "source": {"data": "A" * 10000}}], "is_error": False}]}},
+            {"type": "stream_event", "session_id": "sess-live-1", "event": {"type": "content_block_delta", "delta": {"type": "text_delta", "text": "Found TIC 1504460."}}},
+            {"type": "rate_limit_event", "rate_limit_info": {"utilization": 0.2, "rateLimitType": "five_hour"}},
+            {"type": "result", "session_id": "sess-live-1", "is_error": False, "result": "Found TIC 1504460.", "usage": {"input_tokens": 120, "output_tokens": 30}},
+        ]
+        for idx, ev in enumerate(events):
+            line = json.dumps(ev)
+            # Omit trailing newline on the final line to prove termination drain flushes partial buffers.
+            sys.stdout.write(line + ("\\n" if idx < len(events) - 1 else ""))
+            sys.stdout.flush()
+        """
+        try py.write(to: script, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+
+        let harness = ClaudeHarness()
+        harness.directoryOverride = dir
+        let thread = harness.createThread(cwd: dir.path, title: "Test", named: true, model: "claude/sonnet")
+
+        func runTurn(_ prompt: String) async -> [(String, JSON)] {
+            var seen: [(String, JSON)] = []
+            await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+                harness.onNotification = { method, params in
+                    seen.append((method, params))
+                    if method == "turn/completed" { done.resume() }
+                }
+                harness.sendTurn(
+                    threadID: thread.id, cwd: dir.path, model: "claude/sonnet", effort: "medium",
+                    instructions: "test", text: prompt, imagePaths: [],
+                    claudeBinary: script.path, toolsBinary: "/bin/echo", pathEnv: "/usr/bin:/bin"
+                )
+            }
+            return seen
+        }
+
+        let events1 = await runTurn("Check TIC 1504460")
+        let startedTypes = events1.filter { $0.0 == "item/started" }.compactMap { ($0.1["item"] as? JSON)?["type"] as? String }
+        XCTAssertEqual(startedTypes, ["agentMessage", "mcpToolCall", "agentMessage"])
+        let completedTurn = events1.last { $0.0 == "turn/completed" }?.1["turn"] as? JSON
+        XCTAssertEqual(completedTurn?["status"] as? String, "completed")
+        XCTAssertEqual(harness.usageLeft, 80)
+        XCTAssertEqual(harness.usageNote, "five_hour")
+        XCTAssertEqual(harness.thread(id: thread.id)?.sessionId, "sess-live-1")
+        XCTAssertTrue(events1.contains { $0.0 == "thread/tokenUsage/updated" })
+
+        // Turn 2 must pass `--resume sess-live-1` to Claude Code.
+        _ = await runTurn("Next step")
+        let logged = try String(contentsOf: argsLog, encoding: .utf8).split(separator: "\n")
+        XCTAssertEqual(logged.count, 2)
+        XCTAssertFalse(logged[0].contains("--resume"))
+        XCTAssertTrue(logged[1].contains("--resume"))
+        XCTAssertTrue(logged[1].contains("sess-live-1"))
+
+        // Fork (duplicate), move into a project folder, and undo last turn all work locally without Codex.
+        let copy = harness.duplicate(threadID: thread.id, title: "Copy of Test")
+        XCTAssertNotNil(copy)
+        XCTAssertNotEqual(copy?.id, thread.id)
+        XCTAssertNil(copy?.sessionId)
+        XCTAssertEqual(copy?.messages.count, harness.thread(id: thread.id)?.messages.count)
+
+        let projectDir = dir.appendingPathComponent("tic-project").path
+        let moved = harness.move(threadID: thread.id, toCwd: projectDir, title: "Choosing TIC 1504460")
+        XCTAssertEqual(moved?.cwd, projectDir)
+        XCTAssertEqual(moved?.title, "Choosing TIC 1504460")
+        XCTAssertNil(moved?.sessionId)
+        XCTAssertEqual(harness.listThreads(cwd: projectDir).map(\.id), [thread.id])
+
+        let undone = harness.undoLastTurn(threadID: thread.id)
+        XCTAssertEqual(undone, "Next step")
+        XCTAssertEqual(harness.readItems(threadID: thread.id).filter { $0.kind == .user }.count, 1)
+
+        // Claude OAuth URL extraction strips ANSI escapes cleanly.
+        let osc = "Opening browser to sign in…\r\nIf the browser didn't open, visit: \u{001B}]8;;https://claude.com/cai/oauth/authorize?code=true\u{0007}https://claude.com/cai/oauth/authorize?code=true\u{001B}]8;;\u{0007}\r\nPaste code here if prompted > "
+        XCTAssertEqual(ClaudeHarness.extractAuthURL(from: osc)?.absoluteString, "https://claude.com/cai/oauth/authorize?code=true")
+
+        // Clean environment strips IDE/proxy vars that break Claude browser OAuth or nested CLI runs.
+        let cleaned = ClaudeHarness.cleanEnvironment(
+            from: ["HOME": "/Users/test", "BROWSER": "/bad/browser", "CLAUDECODE": "1", "CLAUDE_CODE_ENTRYPOINT": "cli", "ANTHROPIC_BASE_URL": "http://127.0.0.1:10100"],
+            pathEnv: "/usr/bin:/bin"
+        )
+        XCTAssertNil(cleaned["BROWSER"])
+        XCTAssertNil(cleaned["CLAUDECODE"])
+        XCTAssertNil(cleaned["CLAUDE_CODE_ENTRYPOINT"])
+        XCTAssertNil(cleaned["ANTHROPIC_BASE_URL"])
+        XCTAssertEqual(cleaned["PATH"], "/usr/bin:/bin")
+        XCTAssertEqual(cleaned["HOME"], "/Users/test")
+    }
+
+    @MainActor
+    func testClaudeHarnessSignInSubmitsCodeOverStdin() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("astrohunter-claude-auth-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let marker = dir.appendingPathComponent("logged-in.txt")
+        let script = dir.appendingPathComponent("fake-claude-auth.py")
+        let py = """
+        #!/usr/bin/env python3
+        import json, os, sys
+        marker = \(String(reflecting: marker.path))
+        if len(sys.argv) >= 3 and sys.argv[1] == "auth" and sys.argv[2] == "status":
+            if os.path.exists(marker):
+                print(json.dumps({"loggedIn": True, "email": "ada@example.org", "subscriptionType": "pro", "authMethod": "claude.ai"}))
+            else:
+                print(json.dumps({"loggedIn": False, "authMethod": "none"}))
+            sys.exit(0)
+        if len(sys.argv) >= 3 and sys.argv[1] == "auth" and sys.argv[2] == "login":
+            sys.stdout.write("Opening browser to sign in…\\nIf the browser didn't open, visit: https://claude.com/cai/oauth/authorize?code=true&redirect_uri=https%3A%2F%2Fplatform.claude.com%2Foauth%2Fcode%2Fcallback\\nPaste code here if prompted > ")
+            sys.stdout.flush()
+            code = sys.stdin.readline().strip()
+            if code == "test-code#state1":
+                with open(marker, "w") as f:
+                    f.write(code)
+                sys.exit(0)
+            sys.stderr.write("Invalid code\\n")
+            sys.exit(1)
+        """
+        try py.write(to: script, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+
+        let harness = ClaudeHarness()
+        let loginTask = Task { @MainActor in
+            try await harness.signIn(claude: script.path, pathEnv: "/usr/bin:/bin")
+        }
+        for _ in 0..<40 where !harness.awaitingCode {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        XCTAssertTrue(harness.signingIn)
+        XCTAssertTrue(harness.awaitingCode)
+        XCTAssertEqual(harness.signInURL?.host, "claude.com")
+        harness.submitSignInCode("test-code#state1")
+
+        try await loginTask.value
+        XCTAssertTrue(harness.loggedIn)
+        XCTAssertEqual(harness.account, "ada@example.org")
+        XCTAssertEqual(harness.plan, "pro")
+        XCTAssertFalse(harness.signingIn)
+    }
+
+    @MainActor
+    func testClaudeHarnessPreservesCorruptThreadIndexBackup() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("astrohunter-claude-corrupt-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let store = dir.appendingPathComponent("threads.json")
+        try "{not valid json".write(to: store, atomically: true, encoding: .utf8)
+
+        let harness = ClaudeHarness()
+        harness.directoryOverride = dir
+        XCTAssertTrue(harness.loadStore().isEmpty)
+        let backup = dir.appendingPathComponent("threads.json.corrupt")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: backup.path))
+        XCTAssertEqual(try String(contentsOf: backup, encoding: .utf8), "{not valid json")
+    }
 }

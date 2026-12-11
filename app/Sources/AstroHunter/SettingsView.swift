@@ -166,6 +166,7 @@ struct SettingRow<Content: View>: View {
 private struct AccountSettings: View {
     @EnvironmentObject var app: AppState
     @EnvironmentObject var engine: Engine
+    @EnvironmentObject var claude: ClaudeHarness
     @EnvironmentObject var setup: Setup
     @EnvironmentObject var chat: ChatModel
     @State private var signingIn = false
@@ -213,7 +214,7 @@ private struct AccountSettings: View {
         account
         ClaudeAccount()
         LocalModelAccount()
-        Text("The search inside AstroHunter runs through Codex using your ChatGPT account or an OpenAI API key. With Claude alone, search from Claude Code and decide here.")
+        Text("Sign in to ChatGPT (Codex), Claude (Claude Code), or both. Each runs strictly on its own official harness — never proxied across providers.")
             .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
 
         VStack(spacing: 0) {
@@ -225,17 +226,23 @@ private struct AccountSettings: View {
 
         GroupTitle("The search") {
             HStack(spacing: 10) {
-                StatusWord(ok: engine.ready ? true : app.starting ? nil : false,
-                           text: engine.ready ? "Codex \(Self.version(setup.codexVersion)) is running" : app.starting ? "Starting"
-                            : (engine.problem ?? (setup.codex == nil ? "Codex is not on this Mac" : "The engine is not running")))
+                let anyReady = (engine.ready && engine.account != nil) || claude.ready
+                let statusText: String = {
+                    if app.starting { return "Starting" }
+                    if engine.ready && engine.account != nil && claude.ready { return "Codex & Claude Code ready" }
+                    if claude.ready { return "Claude Code ready" }
+                    if engine.ready { return "Codex \(Self.version(setup.codexVersion)) is running" }
+                    return engine.problem ?? (setup.codex == nil ? "Sign in to ChatGPT or Claude above" : "The engine is not running")
+                }()
+                StatusWord(ok: anyReady ? true : app.starting ? nil : false, text: statusText)
                 if !engine.ready, !app.starting, setup.codex != nil {
                     Button("Restart") { Task { await app.boot() } }.buttonStyle(SecondaryButton())
                 }
             }
         }
         VStack(spacing: 0) {
-            SettingRow(title: "Model", note: "Runs the search and looks at the light curves and images, so it must read images.") {
-                ModelPicker(title: app.modelName, models: engine.models, current: app.model?.id) { app.modelID = $0.id; app.modelNotice = nil }
+            SettingRow(title: "Model", note: "Runs on \(app.activeHarnessName). Must read images to look at light curves and blinks.") {
+                ModelPicker(title: app.modelName, models: app.availableModels, current: app.model?.id) { app.modelID = $0.id; app.modelNotice = nil }
             }
             Hairline()
             effortRow
@@ -256,7 +263,7 @@ private struct AccountSettings: View {
         }
         .panel()
 
-        Text("\(engine.models.count) official models from your Codex sign-in. AstroHunter connects directly to official provider endpoints and never routes through third-party proxies.")
+        Text("\(app.availableModels.count) official search model\(app.availableModels.count == 1 ? "" : "s") across \(engine.account != nil && claude.loggedIn ? "Codex and Claude Code" : claude.loggedIn ? "Claude Code" : "Codex")\(app.hasAnthropicKey ? ", plus Anthropic API for second opinions" : ""). No third-party proxies.")
             .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
 
         GroupTitle("API spend limit") {
@@ -413,13 +420,16 @@ private struct AccountSettings: View {
     }
 }
 
-/// Claude, beside ChatGPT: what a Claude plan does here, and one press for each. Second opinions run on the Claude plan
-/// through Claude Code, and Claude Code can run a whole search itself with AstroHunter's tools.
+/// Claude, beside ChatGPT: runs interactive searches right inside AstroHunter through Anthropic's official Claude Code
+/// harness (signed in via `claude auth login`, never proxied through Codex), plus an optional Anthropic API key for
+/// fast direct second opinions.
 private struct ClaudeAccount: View {
     @EnvironmentObject var app: AppState
-    @EnvironmentObject var engine: Engine
+    @EnvironmentObject var claude: ClaudeHarness
     @EnvironmentObject var setup: Setup
     @State private var connected: Bool?
+    @State private var signInProblem: String?
+    @State private var authCode = ""
     @State private var busy = false
     @State private var problem: String?
 
@@ -431,25 +441,93 @@ private struct ClaudeAccount: View {
                 Glyph(name: "asterisk", size: 17 * Theme.scale, weight: .semibold).foregroundStyle(Theme.tan)
                     .frame(width: 42, height: 42).background(Circle().fill(Theme.tan.opacity(0.13))).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Claude").font(.system(size: 15 * Theme.scale, weight: .semibold))
-                    if setup.claude != nil {
-                        Label("Claude Code is on this Mac", systemImage: "checkmark.seal.fill")
+                    Text("Claude (Claude Code)").font(.system(size: 15 * Theme.scale, weight: .semibold))
+                    if claude.loggedIn {
+                        Label("Signed in as \(claude.account ?? "Claude")", systemImage: "checkmark.seal.fill")
                             .font(.system(size: 12.5 * Theme.scale, weight: .medium)).foregroundStyle(Theme.green)
+                    } else if setup.claude != nil {
+                        Text("Not signed in").font(.system(size: 12.5 * Theme.scale, weight: .medium)).foregroundStyle(Theme.faint)
                     } else {
                         Text("Claude Code is not on this Mac").font(.system(size: 12.5 * Theme.scale, weight: .medium)).foregroundStyle(Theme.faint)
                     }
-                    Text(setup.claude != nil ? "Runs whole searches from Claude Code with AstroHunter's tools, on your Claude plan."
-                         : "With Claude Code on this Mac, a Claude plan runs whole searches from Claude Code with AstroHunter's tools.")
-                        .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.dim).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+                    Text(signInProblem ?? (claude.loggedIn
+                         ? "Runs interactive searches right inside AstroHunter on Anthropic's own Claude Code harness. AstroHunter never sees your password."
+                         : setup.claude != nil
+                         ? "Sign in with your Claude plan in your browser to chat and search with Claude inside AstroHunter."
+                         : "Install Claude Code to sign in with your Claude plan, or paste an Anthropic API key below for second opinions."))
+                        .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(signInProblem == nil ? Theme.dim : Theme.amber)
+                        .lineSpacing(2).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 8)
-                if setup.claude == nil, let url = URL(string: "https://docs.claude.com/en/docs/claude-code/setup") {
+                if claude.loggedIn, let bin = setup.claude {
+                    Badge(text: claude.plan.map { "Claude \($0.capitalized)" } ?? "Claude Code", color: Theme.tan)
+                    if let left = claude.usageLeft {
+                        VStack(spacing: 2) {
+                            UsageDial(left: left, size: 46, number: true)
+                            Text("left").font(.system(size: 11 * Theme.scale)).foregroundStyle(Theme.faint)
+                        }
+                        .help("\(left)% of your Claude usage window is left.")
+                    }
+                    Button("Sign out") {
+                        Task { await claude.signOut(claude: bin); app.refreshAPIKeys() }
+                    }
+                    .buttonStyle(SecondaryButton())
+                } else if claude.signingIn {
+                    HStack(spacing: 8) {
+                        TransitIndicator()
+                        Button("Cancel") { claude.cancelSignIn(); authCode = "" }.buttonStyle(SecondaryButton())
+                    }
+                } else if let bin = setup.claude {
+                    Button("Sign in with Claude") {
+                        signInProblem = nil
+                        authCode = ""
+                        Task {
+                            do {
+                                try await claude.signIn(claude: bin, pathEnv: setup.path)
+                                app.refreshAPIKeys()
+                                app.reconcileModels()
+                            } catch {
+                                signInProblem = error.localizedDescription
+                            }
+                        }
+                    }
+                    .buttonStyle(SecondaryButton())
+                } else if let url = URL(string: "https://docs.claude.com/en/docs/claude-code/setup") {
                     Button { NSWorkspace.shared.open(url) } label: { Label("Get Claude Code", systemImage: "arrow.up.right") }.buttonStyle(SecondaryButton())
-                } else if let version = setup.claudeVersion.split(separator: " ").first {
-                    Badge(text: "Claude Code \(version)", color: Theme.tan)
                 }
             }
             .padding(14)
+            if claude.signingIn {
+                Hairline()
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(claude.awaitingCode
+                         ? "Finish signing in in your browser, then paste the code Anthropic shows below."
+                         : "Finish signing in in your browser. If Anthropic shows a code, paste it below.")
+                        .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 8) {
+                        TextField("Paste code from browser", text: $authCode)
+                            .textFieldStyle(.plain).font(.system(size: 13 * Theme.scale))
+                            .padding(.horizontal, 10).frame(height: 30)
+                            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.ink.opacity(0.06)))
+                            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
+                            .onSubmit {
+                                claude.submitSignInCode(authCode)
+                                authCode = ""
+                            }
+                        Button("Submit") {
+                            claude.submitSignInCode(authCode)
+                            authCode = ""
+                        }
+                        .buttonStyle(PrimaryButton())
+                        .disabled(authCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        if let url = claude.signInURL {
+                            Button { NSWorkspace.shared.open(url) } label: { Label("Open browser", systemImage: "arrow.up.right") }
+                                .buttonStyle(SecondaryButton())
+                        }
+                    }
+                }
+                .padding(14)
+            }
             Hairline()
             KeyRow(name: "anthropic_api_key", service: "Anthropic", title: "Anthropic API key (optional)", field: "key", get: "Get a key",
                    note: "Runs fast Claude Sonnet and Haiku second opinions over Anthropic's official API, billed per use.",
@@ -466,25 +544,26 @@ private struct ClaudeAccount: View {
                     }
                 }
             }
-            if let claude = setup.claude {
-                if setup.toolsReady {
-                    Hairline()
-                    SettingRow(title: "Search from Claude Code",
-                               note: problem ?? (connected == true
-                               ? "Claude Code has AstroHunter's tools and search guide. Ask it to search a place, and the project appears here."
-                               : "Gives Claude Code AstroHunter's tools and search guide. The projects it makes appear here.")) {
-                        if busy || connected == nil { TransitIndicator() } else if connected == true {
-                            Button("Remove") { Task { await change(claude, add: false) } }.buttonStyle(SecondaryButton())
-                        } else {
-                            Button("Add to Claude Code") { Task { await change(claude, add: true) } }.buttonStyle(SecondaryButton())
-                        }
+            if let bin = setup.claude, setup.toolsReady {
+                Hairline()
+                SettingRow(title: "Terminal Claude Code (optional)",
+                           note: problem ?? (connected == true
+                           ? "AstroHunter's MCP tools are also registered in Terminal Claude Code."
+                           : "Also add AstroHunter's tools to Terminal Claude Code if you like working there.")) {
+                    if busy || connected == nil { TransitIndicator() } else if connected == true {
+                        Button("Remove") { Task { await change(bin, add: false) } }.buttonStyle(SecondaryButton())
+                    } else {
+                        Button("Add to Terminal") { Task { await change(bin, add: true) } }.buttonStyle(SecondaryButton())
                     }
                 }
             }
         }
         .panel()
         .task(id: setup.claude) {
-            if let claude = setup.claude { connected = await ClaudeCode.connected(claude) }
+            if let bin = setup.claude {
+                connected = await ClaudeCode.connected(bin)
+                await claude.refreshAuth(claude: bin)
+            }
         }
     }
 
@@ -1162,6 +1241,7 @@ private struct ToolsSettings: View {
 private struct RunSettings: View {
     @EnvironmentObject var app: AppState
     @EnvironmentObject var engine: Engine
+    @EnvironmentObject var claude: ClaudeHarness
     @EnvironmentObject var setup: Setup
 
     /// The makers behind the models, read from each model's name, with how many of theirs there are.
@@ -1169,7 +1249,7 @@ private struct RunSettings: View {
         let known: [(String, String)] = [("claude", "Claude"), ("gpt", "GPT"), ("grok", "Grok"), ("kimi", "Kimi"),
                                          ("glm", "GLM"), ("qwen", "Qwen"), ("deepseek", "DeepSeek"), ("llama", "Llama")]
         var counts: [String: Int] = [:]
-        for m in engine.models {
+        for m in app.availableModels {
             let text = (m.id + " " + m.name).lowercased()
             counts[known.first { text.contains($0.0) }?.1 ?? "Other", default: 0] += 1
         }
@@ -1179,34 +1259,40 @@ private struct RunSettings: View {
 
     var body: some View {
         GroupTitle("When you ask for something") {
-            StatusWord(ok: app.appReady && engine.toolsReady ? true : app.starting ? nil : false,
-                       text: app.appReady && engine.toolsReady ? "All four are ready" : app.starting ? "Starting" : "Something is not ready")
+            let allReady = app.appReady && setup.toolsReady
+            StatusWord(ok: allReady ? true : app.starting ? nil : false,
+                       text: allReady ? "All four are ready" : app.starting ? "Starting" : "Something is not ready")
         }
         VStack(spacing: 0) {
             part(1, "You", "type what you want, in your own words.", ok: true, status: app.userName) { EmptyView() }
             Hairline().padding(.leading, 48)   // aligns under the names
             part(2, "The model", "reads it and chooses the next step.",
-                 ok: engine.ready && !app.starting ? true : nil, status: app.starting ? "Starting" : engine.ready ? app.modelName : "Waiting") {
-                Button("Change") { app.settingsSection = .account }.buttonStyle(SecondaryButton()).disabled(!engine.ready)
+                 ok: app.modelReady && !app.starting ? true : nil, status: app.starting ? "Starting" : app.modelReady ? app.modelName : "Waiting") {
+                Button("Change") { app.settingsSection = .account }.buttonStyle(SecondaryButton()).disabled(!app.appReady)
             }
             Hairline().padding(.leading, 48)   // aligns under the names
-            part(3, "The engine", "is Codex, a program on this Mac. It carries the step out.",
-                 ok: setup.codex == nil ? false : app.starting ? nil : engine.ready,
-                 // The short version here; About has the full one.
-                 status: setup.codex == nil ? "Codex not found" : app.starting ? "Starting"
-                    : engine.ready ? "Codex " + AccountSettings.version(setup.codexVersion)
-                    : (engine.problem ?? "Not running")) {
-                if setup.codex == nil, let url = URL(string: "https://github.com/openai/codex") {
+            let harnessOK = engine.ready || claude.ready
+            let harnessStatus: String = {
+                if app.starting { return "Starting" }
+                if engine.ready && claude.ready { return "Codex & Claude Code" }
+                if engine.ready { return "Codex " + AccountSettings.version(setup.codexVersion) }
+                if claude.ready { return "Claude Code" }
+                return setup.codex == nil ? "Not set up" : (engine.problem ?? "Not running")
+            }()
+            part(3, "The harness", "is Codex or Claude Code on this Mac. It carries the step out.",
+                 ok: app.starting ? nil : harnessOK,
+                 status: harnessStatus) {
+                if !harnessOK, setup.codex == nil, let url = URL(string: "https://github.com/openai/codex") {
                     Button("Get Codex") { NSWorkspace.shared.open(url) }.buttonStyle(PrimaryButton())
                 } else {
                     Button("Restart") { Task { await app.boot() } }.buttonStyle(SecondaryButton()).disabled(app.starting)
-                        .help("Use this after signing in to Codex or changing its settings. Running work stops.")
+                        .help("Use this after signing in or changing harness settings. Running work stops.")
                 }
             }
             Hairline().padding(.leading, 48)   // aligns under the names
             part(4, "The tools", "do the work: fetch light curves and images, check a find, keep the record.",
-                 ok: setup.toolsReady ? true : setup.toolsBusy ? nil : false,
-                 status: setup.toolsReady ? "\(ToolGuide.toolCount) ready" : setup.toolsBusy ? "Preparing" : setup.uv == nil ? "Needs uv" : (setup.toolsProblem ?? "Not prepared")) {
+                 ok: engine.toolsReady ? true : setup.toolsBusy ? nil : false,
+                 status: engine.toolsReady ? "\(max(engine.toolCount, ToolGuide.toolCount)) ready" : setup.toolsBusy ? "Preparing" : setup.uv == nil ? "Needs uv" : (setup.toolsProblem ?? "Not prepared")) {
                 if setup.toolsReady || setup.toolsBusy {
                     Button("See them") { app.settingsSection = .tools }.buttonStyle(SecondaryButton())
                 } else if setup.uv == nil, let url = URL(string: "https://docs.astral.sh/uv/getting-started/installation/") {
@@ -1226,15 +1312,15 @@ private struct RunSettings: View {
         .panel()
 
         GroupTitle("Models you can use") {
-            if engine.ready { StatusWord(ok: true, text: "\(engine.models.count) in all") }
+            if app.appReady { StatusWord(ok: true, text: "\(app.availableModels.count) in all") }
         }
         VStack(spacing: 0) {
-            SettingRow(title: "\(engine.models.count) official models from Codex",
+            SettingRow(title: "\(app.availableModels.count) official models across \(engine.ready && claude.ready ? "Codex & Claude Code" : claude.ready ? "Claude Code" : "Codex")",
                        note: app.hasAnthropicKey ? "Anthropic's official API is also connected for Claude second opinions."
                         : "AstroHunter connects directly to official provider endpoints and never routes through third-party proxies.") {
                 Button("Accounts") { app.settingsSection = .account }.buttonStyle(SecondaryButton())
             }
-            if engine.ready {
+            if app.appReady, !makers.isEmpty {
                 Flow(spacing: 6) {
                     ForEach(makers, id: \.family) { m in
                         HStack(spacing: 6) {

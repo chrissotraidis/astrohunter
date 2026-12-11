@@ -703,12 +703,17 @@ enum Effort {
 struct ModelControl: View {
     @EnvironmentObject var app: AppState
     @EnvironmentObject var engine: Engine
+    @EnvironmentObject var claude: ClaudeHarness
     @State private var open = false
 
     var body: some View {
         Button { open = true } label: {
             HStack(spacing: 6) {
                 Text(app.modelName).foregroundStyle(Theme.text).lineLimit(1).layoutPriority(1)
+                // Always show which official harness is active when both Codex and Claude Code are signed in.
+                if engine.account != nil && claude.loggedIn {
+                    Text(app.activeHarnessName).foregroundStyle(Theme.tan).lineLimit(1)
+                }
                 // The effort gives way first when the box is narrow, so the model's name stays whole.
                 if let effort = app.activeEffort { Text(Effort.label(effort)).foregroundStyle(Theme.faint).lineLimit(1) }
                 Image(systemName: "chevron.down").font(.system(size: 8.5 * Theme.scale, weight: .bold)).foregroundStyle(Theme.dim)
@@ -719,7 +724,7 @@ struct ModelControl: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .help("Choose the model and how hard it thinks")
+        .help("Running on \(app.activeHarnessName). Choose the model and how hard it thinks.")
         .onChange(of: app.pickerRequest) { _, request in
             guard request != nil else { return }
             open = true
@@ -742,7 +747,7 @@ struct ModelControl: View {
                     .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 10)
                     Hairline()
                 }
-                ModelList(models: engine.models, current: app.model?.id, recent: app.recentModels) { model in
+                ModelList(models: app.availableModels, current: app.model?.id, recent: app.recentModels) { model in
                     app.modelID = model.id
                     open = false
                 }
@@ -757,6 +762,7 @@ struct ModelControl: View {
 struct Composer: View {
     @EnvironmentObject var app: AppState
     @EnvironmentObject var chat: ChatModel
+    @EnvironmentObject var claude: ClaudeHarness
     @EnvironmentObject var store: ProjectStore
     @State private var showFlows = false
     @State private var showWhere = false
@@ -1089,15 +1095,17 @@ struct Composer: View {
             if chat.preparing {
                 TransitIndicator().padding(.trailing, 4).help("Reading the attachments")
             }
-            if let left = chat.usageLeft {
-                // How much of the plan is left, as a dial in the box rather than a line of its own under it.
-                // Under the pointer the dial says its number, in a label of its own just above it.
+            let onClaude = ModelInfo.viaClaudeHarness(app.model?.id ?? "")
+            let activeLeft = onClaude ? claude.usageLeft : chat.usageLeft
+            if let left = activeLeft {
+                // How much of the active harness's plan is left, as a dial in the box rather than a line under it.
                 Button { app.settingsSection = .account; app.show(.settings) } label: { UsageDial(left: left).frame(width: 30, height: 30).contentShape(Rectangle()) }
                     .buttonStyle(.plain)
                     .onHover { dialHover = $0 }
                     .overlay(alignment: .top) {
                         if dialHover {
-                            Text("\(left)% of your plan's usage is left")
+                            Text(onClaude ? "\(left)% of your Claude usage window is left\(claude.usageNote.map { " (\($0))" } ?? "")"
+                                 : "\(left)% of your ChatGPT plan's usage is left")
                                 .font(.system(size: 12 * Theme.scale, weight: .medium)).foregroundStyle(Theme.text).fixedSize()
                                 .padding(.horizontal, 10).frame(height: 26)
                                 .background(Capsule().fill(Theme.pop).shadow(color: .black.opacity(0.35), radius: 8, y: 2))
@@ -1108,6 +1116,15 @@ struct Composer: View {
                     }
                     .animation(Motion.ease(0.12), value: dialHover)
                     .accessibilityHint("Opens your account in Settings")
+            } else if onClaude, claude.loggedIn {
+                Button { app.settingsSection = .account; app.show(.settings) } label: {
+                    Text(claude.plan.map { "Claude \($0.capitalized)" } ?? "Claude Code")
+                        .font(.system(size: 11.5 * Theme.scale, weight: .medium)).foregroundStyle(Theme.dim)
+                        .padding(.horizontal, 8).frame(height: 24)
+                        .background(Capsule().fill(Theme.ink.opacity(0.06)))
+                }
+                .buttonStyle(.plain)
+                .help("Running on Claude Code (\(claude.account ?? "signed in")). Click to manage accounts.")
             }
             ModelControl().layoutPriority(1)
             // A run can always be stopped, even with words in the box; the words then go to the agent with Send.

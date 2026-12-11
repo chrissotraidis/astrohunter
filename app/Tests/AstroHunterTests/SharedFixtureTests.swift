@@ -11,6 +11,24 @@ final class SharedFixtureTests: XCTestCase {
         return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? JSON)
     }
 
+    @MainActor
+    func testClaudeStreamFixture() throws {
+        let text = try String(contentsOf: Self.shared.appendingPathComponent("claude-stream.jsonl"), encoding: .utf8)
+        var tools: [String: (server: String?, tool: String, args: JSON)] = [:]
+        var deltas: [String] = [], steps: [String] = []
+        for line in text.split(separator: "\n") {
+            let object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(line.utf8)) as? JSON)
+            let turn = ClaudeHarness.translateStreamJSON(object, threadID: "claude-test", turnID: "t", assistantItemID: "m", toolMeta: &tools)
+            for (method, payload) in turn.events {
+                if let delta = payload["delta"] as? String { deltas.append(delta) }
+                if method == "item/started", let item = payload["item"] as? JSON, let tool = item["tool"] as? String { steps.append(tool) }
+            }
+            if object["type"] as? String == "rate_limit_event" { XCTAssertEqual(turn.usageLeft, 75) }
+        }
+        XCTAssertEqual(deltas, ["I will check.", "TIC 1504460 is ready."])
+        XCTAssertEqual(steps, ["find_target"])
+    }
+
     static func rows(_ name: String) throws -> [[Any]] {
         try XCTUnwrap(try json("cases.json")[name] as? [[Any]])
     }

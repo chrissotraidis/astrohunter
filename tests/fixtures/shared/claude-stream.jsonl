@@ -1,0 +1,6 @@
+{"type":"stream_event","session_id":"astrohunter-test","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"I will check."}}}
+{"type":"assistant","message":{"content":[{"type":"tool_use","id":"internal","name":"ToolSearch","input":{}},{"type":"tool_use","id":"tool","name":"mcp__astrohunter__find_target","input":{"query":"TIC 1504460"}}],"usage":{"input_tokens":15,"cache_read_input_tokens":5,"output_tokens":3}}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"tool","content":"TIC 1504460 found."}]}}
+{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"TIC 1504460 is ready."}}}
+{"type":"rate_limit_event","rate_limit_info":{"utilization":0.25}}
+{"type":"result","result":"TIC 1504460 is ready.","usage":{"input_tokens":600},"modelUsage":{"haiku":{"contextWindow":2000}}}

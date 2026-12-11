@@ -4,6 +4,7 @@ import SwiftUI
 struct MainView: View {
     @EnvironmentObject var app: AppState
     @EnvironmentObject var engine: Engine
+    @EnvironmentObject var claude: ClaudeHarness
     @EnvironmentObject var store: ProjectStore
     @EnvironmentObject var setup: Setup
     @EnvironmentObject var chat: ChatModel
@@ -73,11 +74,11 @@ struct MainView: View {
         if !app.appReady {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    let stopped = !app.starting && setup.codex != nil && setup.toolsReady && engine.problem != nil
+                    let stopped = !app.starting && setup.codex != nil && setup.toolsReady && engine.problem != nil && !claude.ready
                     Text(app.starting ? "Starting AstroHunter" : stopped ? "The engine stopped" : "AstroHunter needs a few things")
                         .font(.system(size: 22 * Theme.scale, weight: .semibold))
                     if stopped {
-                        Text("The Codex engine is not running right now. Your projects, records and chats are safe on this Mac. Restart it to carry on; a run that was going will need to be started again.")
+                        Text("The Codex engine is not running right now. Your projects, records and chats are safe on this Mac. Restart it, or sign in with Claude Code in Settings.")
                             .font(.system(size: 14 * Theme.scale)).foregroundStyle(Theme.dim).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
                         if let problem = engine.problem, problem != "The Codex engine stopped." {
                             Text(problem).font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint).fixedSize(horizontal: false, vertical: true)

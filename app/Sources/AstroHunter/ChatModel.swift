@@ -113,11 +113,17 @@ final class ChatModel: ObservableObject {
     }()
 
     var engine: Engine?
+    var claude: ClaudeHarness?
+    var claudeBinary: () -> String? = { nil }
+    var toolsBinary: () -> String = { "" }
+    var pathEnv: () -> String = { "/usr/bin:/bin" }
     var instructions: () -> String = { "" }
     var model: () -> ModelInfo? = { nil }
     var timedInstructions: () -> String = { "" }
     var modelID: () -> String? = { nil }
     var effort: () -> String? = { nil }
+
+    nonisolated static func isClaudeThread(_ id: String) -> Bool { id.hasPrefix("claude-") }
     /// Called for a chat that has no name yet, with the text it began with.
     var onUntitled: ((String, String) -> Void)?
     var onToolFinished: ((String, JSON) -> Void)?
@@ -195,7 +201,7 @@ final class ChatModel: ObservableObject {
     }
 
     func refreshThreads() async {
-        guard let engine, engine.ready else { return }
+        guard engine?.ready == true || claude?.ready == true else { return }
         let scope = project
         async let general = list(Paths.general.path)
         async let own = list(scope)
@@ -228,25 +234,34 @@ final class ChatModel: ObservableObject {
         return missing + fresh
     }
 
-    /// The chats stored for a folder, or nil when there is no folder or the engine did not answer.
+    /// The chats stored for a folder across both official harnesses (Codex and Claude Code).
     private func list(_ cwd: String?) async -> [ChatThread]? {
-        guard let cwd, let listed = try? await engine?.request("thread/list", ["cwd": cwd, "limit": 40]) else { return nil }
-        // A chat taken back to an earlier message can be listed twice; it is one chat.
-        var seen = Set<String>()
-        return (listed["data"] as? [JSON] ?? []).compactMap { t in
-            guard let id = t["id"] as? String, seen.insert(id).inserted else { return nil }
-            let name = (t["name"] as? String) ?? ""
-            let title = name.isEmpty ? (t["preview"] as? String) ?? "" : name
-            let thread = ChatThread(id: id, title: title.isEmpty ? "New chat" : String(title.prefix(80)), named: !name.isEmpty)
-            if name.isEmpty, !title.isEmpty { onUntitled?(id, title) }
-            return thread
+        guard let cwd else { return nil }
+        var out: [ChatThread] = claude?.listThreads(cwd: cwd) ?? []
+        if let engine, engine.ready, let listed = try? await engine.request("thread/list", ["cwd": cwd, "limit": 40]) {
+            // A chat taken back to an earlier message can be listed twice; it is one chat.
+            var seen = Set<String>()
+            let codexThreads: [ChatThread] = (listed["data"] as? [JSON] ?? []).compactMap { t in
+                guard let id = t["id"] as? String, seen.insert(id).inserted else { return nil }
+                let name = (t["name"] as? String) ?? ""
+                let title = name.isEmpty ? (t["preview"] as? String) ?? "" : name
+                let thread = ChatThread(id: id, title: title.isEmpty ? "New chat" : String(title.prefix(80)), named: !name.isEmpty)
+                if name.isEmpty, !title.isEmpty { onUntitled?(id, title) }
+                return thread
+            }
+            out += codexThreads
         }
+        return out
     }
 
     /// Give a chat a name by its id, wherever it is listed.
     func setTitle(_ id: String, _ name: String) async {
-        guard let engine, !name.isEmpty else { return }
-        _ = try? await engine.request("thread/name/set", ["threadId": id, "name": name])
+        guard !name.isEmpty else { return }
+        if Self.isClaudeThread(id) {
+            claude?.rename(threadID: id, to: name)
+        } else if let engine {
+            _ = try? await engine.request("thread/name/set", ["threadId": id, "name": name])
+        }
         if let i = threads.firstIndex(where: { $0.id == id }) { threads[i].title = name; threads[i].named = true }
         if let i = generalThreads.firstIndex(where: { $0.id == id }) { generalThreads[i].title = name; generalThreads[i].named = true }
         remember()
@@ -268,10 +283,17 @@ final class ChatModel: ObservableObject {
     }
 
     func select(_ thread: ChatThread) async {
-        guard let engine else { return }
         if let previous = active, !items.isEmpty { remember(previous, items) }
         dropExample()
         active = thread.id
+        if Self.isClaudeThread(thread.id) {
+            items = claude?.readItems(threadID: thread.id) ?? shown[thread.id] ?? []
+            running = live[thread.id] != nil
+            turn = live[thread.id]
+            loading = false
+            return
+        }
+        guard let engine else { return }
         // A chat opened before shows at once from memory while the engine reads it again.
         items = shown[thread.id] ?? []
         running = live[thread.id] != nil
@@ -354,8 +376,12 @@ final class ChatModel: ObservableObject {
 
     func rename(_ thread: ChatThread, to name: String) async {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let engine, !name.isEmpty else { return }
-        _ = try? await engine.request("thread/name/set", ["threadId": thread.id, "name": name])
+        guard !name.isEmpty else { return }
+        if Self.isClaudeThread(thread.id) {
+            claude?.rename(threadID: thread.id, to: name)
+        } else if let engine {
+            _ = try? await engine.request("thread/name/set", ["threadId": thread.id, "name": name])
+        }
         if let i = threads.firstIndex(of: thread) { threads[i].title = name }
         if let i = generalThreads.firstIndex(of: thread) { generalThreads[i].title = name }
         remember()
@@ -386,7 +412,22 @@ final class ChatModel: ObservableObject {
 
     /// Copy the open chat into a new one and open it, whole or up to and including one turn.
     func fork(through turn: String? = nil) async {
-        guard let engine, let active else { return }
+        guard let active else { return }
+        if Self.isClaudeThread(active) {
+            let title = "Copy of " + ((threads + generalThreads).first { $0.id == active }?.title ?? "chat")
+            guard let copied = claude?.duplicate(threadID: active, title: title) else {
+                note("Could not copy the chat.")
+                return
+            }
+            let copy = ChatThread(id: copied.id, title: copied.title, named: true)
+            startedHere.insert(copied.id)
+            if project == nil { generalThreads.insert(copy, at: 0) } else { threads.insert(copy, at: 0) }
+            remember()
+            await select(copy)
+            note("This is a copy of the chat. What you do here leaves the original as it was.")
+            return
+        }
+        guard let engine else { return }
         do {
             var params: JSON = ["threadId": active]
             if let turn { params["lastTurnId"] = turn }
@@ -410,16 +451,30 @@ final class ChatModel: ObservableObject {
     /// Carry a general chat into a project. The engine lists chats by the folder they started in, so the chat is
     /// copied whole into the project's folder, keeps its name, and the general one is archived. Returns the copy.
     func move(_ id: String, into path: String, projectName: String? = nil) async throws -> ChatThread {
-        guard let engine else { throw EngineError(message: "The engine is not running.") }
-        var settings = threadSettings(["threadId": id])
-        settings["cwd"] = path
-        let forked = try await engine.request("thread/fork", settings)
-        guard let copy = (forked["thread"] as? JSON)?["id"] as? String else { throw EngineError(message: "The chat could not be moved.") }
         var title = (generalThreads + threads).first { $0.id == id }?.title ?? "Chat"
         // A chat still named after the workflow that began it ("What should I research? 4") is named for what it did.
         if let projectName, ToolGuide.workflows.contains(where: { title == $0.title || title.hasPrefix($0.title + " ") }) {
             title = "Choosing \(projectName)"
         }
+        if Self.isClaudeThread(id) {
+            guard let movedStored = claude?.move(threadID: id, toCwd: path, title: title) else {
+                throw EngineError(message: "The Claude chat could not be moved.")
+            }
+            let moved = ChatThread(id: movedStored.id, title: movedStored.title, named: true)
+            generalThreads.removeAll { $0.id == id }
+            startedHere.insert(moved.id)
+            self.moved[path, default: []].insert(moved, at: 0)
+            known[path] = [moved] + (known[path] ?? []).filter { $0.id != moved.id }
+            if project == path { threads = known[path] ?? [] }
+            if active == id { newChat() }
+            remember()
+            return moved
+        }
+        guard let engine else { throw EngineError(message: "The engine is not running.") }
+        var settings = threadSettings(["threadId": id])
+        settings["cwd"] = path
+        let forked = try await engine.request("thread/fork", settings)
+        guard let copy = (forked["thread"] as? JSON)?["id"] as? String else { throw EngineError(message: "The chat could not be moved.") }
         let moved = ChatThread(id: copy, title: title, named: true)
         _ = try? await engine.request("thread/name/set", ["threadId": copy, "name": title])
         _ = try? await engine.request("thread/archive", ["threadId": id])
@@ -458,7 +513,13 @@ final class ChatModel: ObservableObject {
 
     /// Take back the last message and its answer. Returns the message, so it can be edited and sent again.
     func undo() async -> String? {
-        guard let engine, let active, !running else { return nil }
+        guard let active, !running else { return nil }
+        if Self.isClaudeThread(active) {
+            guard let text = claude?.undoLastTurn(threadID: active) else { return nil }
+            items = claude?.readItems(threadID: active) ?? []
+            return text
+        }
+        guard let engine else { return nil }
         let lastMessage = items.last { $0.kind == .user }
         let last = lastMessage.map { $0.result ?? $0.text }
         do {
@@ -487,7 +548,12 @@ final class ChatModel: ObservableObject {
 
     /// Ask the engine to summarise the chat so far, so a long run has room to keep going.
     func compact() async {
-        guard let engine, let active else { return }
+        guard let active else { return }
+        if Self.isClaudeThread(active) {
+            note("Claude Code manages its own context window automatically as the chat grows.")
+            return
+        }
+        guard let engine else { return }
         do {
             try await resume(active)
             _ = try await engine.request("thread/compact/start", ["threadId": active])
@@ -501,7 +567,14 @@ final class ChatModel: ObservableObject {
     /// A workflow sets its name as the title, so the chat and its note show the name rather than the instructions.
     func setGoal(_ objective: String, title: String? = nil, deadline: Date? = nil) async {
         let objective = objective.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let engine, !objective.isEmpty else { return }
+        guard !objective.isEmpty else { return }
+        let selectedForGoal = modelID() ?? engine?.defaultModel ?? ""
+        // Interactive whole searches on Claude Code run as a standard Claude Code turn (native multi-step tool loop).
+        if deadline == nil, ModelInfo.viaClaudeHarness(selectedForGoal) || (active.map(Self.isClaudeThread) == true) {
+            await send(objective, title: title)
+            return
+        }
+        guard let engine else { return }
         let title = title.map(fresh)
         var selectedModel = modelID() ?? engine.defaultModel
         var goalThread = active
@@ -568,7 +641,26 @@ final class ChatModel: ObservableObject {
     /// and took over a minute here, so this lists AstroHunter's folders and reads only their chat files.
     func search(_ term: String, folders: Set<String>) async -> [Found] {
         let words = term.lowercased().split(separator: " ").map(String.init).filter { !$0.isEmpty }
-        guard let engine, !words.isEmpty else { return [] }
+        guard !words.isEmpty else { return [] }
+        var claudeHits: [Found] = []
+        if let claude {
+            for t in claude.loadStore() where !t.archived && folders.contains(t.cwd) {
+                let messages = ([t.title] + t.messages.map(\.text)).filter { !$0.isEmpty }
+                let all = messages.joined(separator: "\n").lowercased()
+                guard words.allSatisfy({ all.contains($0) }) else { continue }
+                let hit = messages.first { m in words.contains { m.lowercased().contains($0) } } ?? t.title
+                let snippet: String
+                if let r = hit.lowercased().range(of: words[0]) {
+                    let start = hit.index(r.lowerBound, offsetBy: -60, limitedBy: hit.startIndex) ?? hit.startIndex
+                    let end = hit.index(r.upperBound, offsetBy: 100, limitedBy: hit.endIndex) ?? hit.endIndex
+                    snippet = (start > hit.startIndex ? "…" : "") + hit[start..<end].replacingOccurrences(of: "\n", with: " ") + (end < hit.endIndex ? "…" : "")
+                } else {
+                    snippet = String(hit.prefix(160))
+                }
+                claudeHits.append(Found(thread: ChatThread(id: t.id, title: t.title, named: t.named), folder: t.cwd, snippet: snippet))
+            }
+        }
+        guard let engine, engine.ready else { return claudeHits }
         if library.isEmpty {
             library = await withTaskGroup(of: [(found: Found, path: String)].self) { group in
                 for folder in folders {
@@ -586,12 +678,13 @@ final class ChatModel: ObservableObject {
             }
         }
         let shelf = library
-        return await Task.detached {
+        let codexHits = await Task.detached {
             shelf.compactMap { entry -> Found? in
                 guard let snippet = Self.match(words, in: entry.path) else { return nil }
                 return Found(thread: entry.found.thread, folder: entry.found.folder, snippet: snippet)
             }
         }.value
+        return claudeHits + codexHits
     }
 
     /// The first message in a chat file that holds every word, cut down to a line around the first word, or nil.
@@ -621,11 +714,17 @@ final class ChatModel: ObservableObject {
 
     /// AstroHunter's archived chats, newest first.
     func archived(folders: Set<String>) async -> [Found] {
-        guard let engine else { return [] }
         var out: [Found] = []
-        for folder in folders {
-            guard let listed = try? await engine.request("thread/list", ["cwd": folder, "archived": true, "limit": 40]) else { continue }
-            out += (listed["data"] as? [JSON] ?? []).compactMap { makeFound($0, snippet: "", folders: folders) }
+        if let claude {
+            for folder in folders {
+                out += claude.listThreads(cwd: folder, archived: true).map { Found(thread: $0, folder: folder, snippet: "") }
+            }
+        }
+        if let engine, engine.ready {
+            for folder in folders {
+                guard let listed = try? await engine.request("thread/list", ["cwd": folder, "archived": true, "limit": 40]) else { continue }
+                out += (listed["data"] as? [JSON] ?? []).compactMap { makeFound($0, snippet: "", folders: folders) }
+            }
         }
         return out
     }
@@ -641,7 +740,11 @@ final class ChatModel: ObservableObject {
 
     /// Bring an archived chat back to the sidebar.
     func unarchive(_ found: Found) async -> Bool {
-        guard let engine, (try? await engine.request("thread/unarchive", ["threadId": found.thread.id])) != nil else { return false }
+        if Self.isClaudeThread(found.thread.id) {
+            claude?.setArchived(threadID: found.thread.id, archived: false)
+        } else {
+            guard let engine, (try? await engine.request("thread/unarchive", ["threadId": found.thread.id])) != nil else { return false }
+        }
         if found.folder == scope {
             if project == nil { generalThreads.insert(found.thread, at: 0) } else { threads.insert(found.thread, at: 0) }
         } else {
@@ -652,8 +755,11 @@ final class ChatModel: ObservableObject {
     }
 
     func archive(_ thread: ChatThread) async {
-        guard let engine else { return }
-        _ = try? await engine.request("thread/archive", ["threadId": thread.id])
+        if Self.isClaudeThread(thread.id) {
+            claude?.setArchived(threadID: thread.id, archived: true)
+        } else if let engine {
+            _ = try? await engine.request("thread/archive", ["threadId": thread.id])
+        }
         threads.removeAll { $0.id == thread.id }
         generalThreads.removeAll { $0.id == thread.id }
         remember()
@@ -668,7 +774,10 @@ final class ChatModel: ObservableObject {
     /// Send a message. A title names the chat when this message starts one.
     func send(_ text: String, title: String? = nil) async {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let engine, !text.isEmpty || !attachments.isEmpty else { return }
+        guard !text.isEmpty || !attachments.isEmpty else { return }
+        let chosenModel = active.flatMap({ timed.model(for: $0) }) ?? modelID() ?? engine?.defaultModel ?? ""
+        let useClaude = active.map(Self.isClaudeThread) ?? ModelInfo.viaClaudeHarness(chosenModel)
+        if !useClaude, engine == nil { return }
         let title = active == nil ? title.map(fresh) : title
         let sending = attachments
         attachments = []
@@ -679,18 +788,20 @@ final class ChatModel: ObservableObject {
         items.append(shown)
 
         var input: [JSON] = []
+        var imagePaths: [String] = []
         var notes: [String] = []
         preparing = true
         for file in sending {
             switch file.kind {
             case .image:
                 input.append(["type": "localImage", "path": file.path])
+                imagePaths.append(file.path)
             case .audio:
                 if model()?.hearsAudio == true { input.append(["type": "localAudio", "path": file.path]) }
                 else { notes.append("Attached audio file, which this model cannot hear directly: \(file.path)") }
             case .video:
                 let frames = await Media.frames(from: file.path)
-                frames.forEach { input.append(["type": "localImage", "path": $0]) }
+                frames.forEach { input.append(["type": "localImage", "path": $0]); imagePaths.append($0) }
                 notes.append(frames.isEmpty ? "Attached video file: \(file.path)"
                              : "The \(frames.count) images above are frames sampled evenly through the video \(file.name) (\(file.path)).")
             case .file:
@@ -700,6 +811,32 @@ final class ChatModel: ObservableObject {
         preparing = false
         let full = ([text] + notes).filter { !$0.isEmpty }.joined(separator: "\n\n")
         if !full.isEmpty { input.append(["type": "text", "text": full]) }
+
+        if useClaude {
+            guard let claude, let bin = claudeBinary(), claude.ready else {
+                items.append(problem("Claude Code is not signed in. Press Sign in with Claude in Settings, Account and models."))
+                return
+            }
+            let claudeModel = ModelInfo.viaClaudeHarness(chosenModel) ? chosenModel : (claude.thread(id: active ?? "")?.model ?? "claude/sonnet")
+            if active == nil {
+                let stored = claude.createThread(cwd: scope, title: title ?? String((text.isEmpty ? sending.first?.name ?? "Chat" : text).prefix(80)), named: title != nil, model: claudeModel)
+                active = stored.id
+                startedHere.insert(stored.id)
+                let new = ChatThread(id: stored.id, title: stored.title, named: stored.named)
+                if project == nil { generalThreads.insert(new, at: 0) } else { threads.insert(new, at: 0) }
+                remember()
+            }
+            guard let threadID = active else { return }
+            running = true
+            claude.sendTurn(
+                threadID: threadID, cwd: scope, model: claudeModel, effort: effort(),
+                instructions: instructions(), text: full, imagePaths: imagePaths,
+                claudeBinary: bin, toolsBinary: toolsBinary(), pathEnv: pathEnv()
+            )
+            return
+        }
+
+        guard let engine else { return }
 
         do {
             if let active { try await resume(active) }
@@ -731,8 +868,13 @@ final class ChatModel: ObservableObject {
     }
 
     func stop() async {
-        guard let engine, let active, let turn else { return }
+        guard let active else { return }
         stoppedByPerson.insert(active)
+        if Self.isClaudeThread(active) {
+            claude?.interrupt(active)
+            return
+        }
+        guard let engine, let turn else { return }
         timed.remove(active)
         // A chat with a goal would start its next turn on its own, so pause the goal first.
         if goals.contains(active) { _ = try? await engine.request("thread/goal/set", ["threadId": active, "status": "paused"]) }
@@ -741,7 +883,13 @@ final class ChatModel: ObservableObject {
 
     /// Stop the goal in the chat on screen: pause it so no next turn starts, and end the turn running now, if any.
     func stopGoal() async {
-        guard let engine, let active else { return }
+        guard let active else { return }
+        if Self.isClaudeThread(active) {
+            stoppedByPerson.insert(active)
+            claude?.interrupt(active)
+            return
+        }
+        guard let engine else { return }
         stoppedByPerson.insert(active)
         timed.remove(active)
         _ = try? await engine.request("thread/goal/set", ["threadId": active, "status": "paused"])
@@ -751,8 +899,12 @@ final class ChatModel: ObservableObject {
 
     /// Stop the run in one chat, whichever chat is on screen.
     func stop(chat thread: String) async {
-        guard let engine else { return }
         stoppedByPerson.insert(thread)
+        if Self.isClaudeThread(thread) {
+            claude?.interrupt(thread)
+            return
+        }
+        guard let engine else { return }
         let hadTimer = timed.model(for: thread) != nil
         let currentTurn = live[thread]
         timed.remove(thread)
@@ -762,6 +914,10 @@ final class ChatModel: ObservableObject {
         if let currentTurn, !currentTurn.isEmpty {
             _ = try? await engine.request("turn/interrupt", ["threadId": thread, "turnId": currentTurn])
         }
+    }
+
+    func stopAll() async {
+        for thread in Set(live.keys).union(goals).union(timed.threadIDs) { await stop(chat: thread) }
     }
 
     func answer(_ allow: Bool) {

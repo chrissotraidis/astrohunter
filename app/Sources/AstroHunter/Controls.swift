@@ -798,8 +798,9 @@ struct ModelList: View {
     }
 
     private func row(_ model: ModelInfo) -> some View {
-        // The same row as every other menu, with what the model list says about the model on the right.
-        MenuRow(entry: MenuEntry(title: model.name, note: model.readsImages ? nil : "text only", checked: model.id == current)) { pick(model) }
+        // Show which official harness or direct API runs each model, transparently on every picker row.
+        let note = model.readsImages ? ModelInfo.harnessName(model.id) : "text only"
+        return MenuRow(entry: MenuEntry(title: model.name, note: note, checked: model.id == current)) { pick(model) }
     }
 }
 
