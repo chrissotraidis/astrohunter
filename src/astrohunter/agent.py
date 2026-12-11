@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -294,10 +295,13 @@ def _run_local(
             _save_project_record(project, "Agent run stopped at the deadline.")
             return {"status": "deadline", "turns": turn - 1, "tool_calls": tool_calls_made, "text": final_text, "spend": spend.summary(project, cap_usd=cap_usd)}
         emit({"type": "turn_start", "turn": turn, "model": model})
+        headers = {}
+        if key := os.environ.get("ASTROHUNTER_LOCAL_API_KEY", "").strip():
+            headers["Authorization"] = f"Bearer {key}"
         r = review.post_with_retry(
             _agent_client,
             f"{base}/chat/completions",
-            headers={},
+            headers=headers,
             payload={"model": bare, "messages": messages, "tools": tools, "stream": False},
         )
         if r.status_code >= 400:

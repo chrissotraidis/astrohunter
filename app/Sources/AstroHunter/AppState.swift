@@ -203,12 +203,31 @@ final class AppState: ObservableObject {
     /// The models a second opinion is asked of, in order: the person's choice, then AstroHunter's order, keeping only
     /// models on offer that read images and have not failed this run.
     /// Every model a second opinion can be asked of: direct official APIs (Anthropic, OpenAI), an optional local vision
-    /// server, and Codex's own models that read images (only when signed in).
-    var opinionChoices: [ModelInfo] {
+    /// server, and Codex's own OpenAI models only when an OpenAI API key is configured (because `ask_sky_opinion`
+    /// sends requests straight to official APIs or a local server and never uses a consumer ChatGPT subscription).
+    static func opinionChoices(
+        hasAnthropicKey: Bool,
+        hasOpenAIKey: Bool,
+        hasLocalModel: Bool,
+        localModel: String,
+        codexSignedIn: Bool,
+        codexModels: [ModelInfo]
+    ) -> [ModelInfo] {
         (hasAnthropicKey ? ModelInfo.anthropicAPI : [])
             + (hasOpenAIKey ? ModelInfo.openAIAPI : [])
             + (hasLocalModel ? [ModelInfo.localModel(localModel)] : [])
-            + (engine.account != nil ? engine.models.filter(\.readsImages) : [])
+            + (hasOpenAIKey && codexSignedIn ? codexModels.filter(\.readsImages) : [])
+    }
+
+    var opinionChoices: [ModelInfo] {
+        Self.opinionChoices(
+            hasAnthropicKey: hasAnthropicKey,
+            hasOpenAIKey: hasOpenAIKey,
+            hasLocalModel: hasLocalModel,
+            localModel: localModel,
+            codexSignedIn: engine.account != nil,
+            codexModels: engine.models
+        )
     }
 
     var secondOpinionModels: [String] {
@@ -217,9 +236,8 @@ final class AppState: ObservableObject {
         let chosen = ([secondModelID].compactMap { $0 } + ModelInfo.secondOpinionOrder)
             .filter { offered.contains($0) && secondFailed[$0] == nil && seen.insert($0).inserted }
         if !chosen.isEmpty { return chosen }
-        // With only a ChatGPT sign-in (no Anthropic API key), every model comes from one maker: ask a different one than
-        // the agent's, and say on the record that it is from the same maker.
-        guard engine.account != nil else { return [] }
+        // Only fall back to Codex's own OpenAI models when an OpenAI API key is saved for direct API calls.
+        guard hasOpenAIKey, engine.account != nil else { return [] }
         return engine.models.filter { $0.readsImages && $0.id != (modelID ?? engine.defaultModel) && secondFailed[$0.id] == nil }
             .map(\.id).prefix(2).map { $0 }
     }

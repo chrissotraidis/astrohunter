@@ -177,7 +177,7 @@ private struct AccountSettings: View {
         var out: [String] = []
         if let notice = app.modelNotice { out.append(notice) }
         if let m = app.model, !m.readsImages { out.append("\(m.name) cannot read images, so it cannot look at light curves or blinks. Choose a model that reads images.") }
-        if app.secondModelID == nil { out.append("No second opinion model is chosen, so finds cannot get an independent second opinion.") }
+        if app.secondModelID == nil { out.append("No second opinion model is chosen. Add an Anthropic or OpenAI API key, or a local vision server, below for independent second opinions.") }
         if let refusal = app.refusedSecondModel, app.secondOpinionModels.isEmpty {
             out.append("\(app.secondModelName) refused the last second opinion: \(ProjectOverview.shortReason(refusal)) Choose another model.")
         }
@@ -193,7 +193,7 @@ private struct AccountSettings: View {
         if ModelInfo.viaAnthropicAPI(id) { return "It is billed to your Anthropic API key." }
         if ModelInfo.viaOpenAIAPI(id) { return "It is billed to your OpenAI API key." }
         if ModelInfo.viaLocalAPI(id) { return "It runs locally on this Mac with zero API spend." }
-        return withKey ? "It is billed to your API key." : "It runs on your ChatGPT plan, and waits while under \(AppState.opinionFloor)% is left."
+        return "It is billed to your OpenAI API key."
     }
 
     var body: some View {
@@ -251,7 +251,7 @@ private struct AccountSettings: View {
 
         GroupTitle("Second opinions") {
             StatusWord(ok: app.secondModelID == nil ? false : app.opinionsWaiting == nil ? true : nil,
-                       text: app.secondModelID == nil ? "No model chosen" : app.opinionsWaiting == nil ? "Asked about finds a person will see" : "Waiting until usage resets")
+                       text: app.secondModelID == nil ? (app.opinionChoices.isEmpty ? "Add an API key or local server below" : "No model chosen") : app.opinionsWaiting == nil ? "Asked about finds a person will see" : "Waiting until usage resets")
         }
         VStack(spacing: 0) {
             SettingRow(title: "Model", note: ["Sees each find on its own, without the agent's verdict.", opinionCost].filter { !$0.isEmpty }.joined(separator: " ")) {
@@ -1259,9 +1259,9 @@ private struct RunSettings: View {
 
     var body: some View {
         GroupTitle("When you ask for something") {
-            let allReady = app.appReady && setup.toolsReady
-            StatusWord(ok: allReady ? true : app.starting ? nil : false,
-                       text: allReady ? "All four are ready" : app.starting ? "Starting" : "Something is not ready")
+            let allReady = app.appReady && app.modelReady && setup.toolsReady
+            StatusWord(ok: allReady ? true : (app.starting || !app.modelReady) ? nil : false,
+                       text: allReady ? "All four are ready" : app.starting ? "Starting" : !app.modelReady ? "Sign in to choose a model" : "Something is not ready")
         }
         VStack(spacing: 0) {
             part(1, "You", "type what you want, in your own words.", ok: true, status: app.userName) { EmptyView() }
@@ -1312,7 +1312,10 @@ private struct RunSettings: View {
         .panel()
 
         GroupTitle("Models you can use") {
-            if app.appReady { StatusWord(ok: true, text: "\(app.availableModels.count) in all") }
+            if app.appReady {
+                StatusWord(ok: app.availableModels.isEmpty ? nil : true,
+                           text: app.availableModels.isEmpty ? "Sign in first" : "\(app.availableModels.count) in all")
+            }
         }
         VStack(spacing: 0) {
             SettingRow(title: "\(app.availableModels.count) official models across \(engine.ready && claude.ready ? "Codex & Claude Code" : claude.ready ? "Claude Code" : "Codex")",

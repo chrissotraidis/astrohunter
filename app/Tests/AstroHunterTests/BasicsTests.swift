@@ -408,4 +408,36 @@ final class BasicsTests: XCTestCase {
         XCTAssertEqual(Updates.safeVersionFilename("../../etc/passwd"), "update")
         XCTAssertEqual(Updates.safeVersionFilename("   "), "update")
     }
+
+    @MainActor
+    func testSecondOpinionChoicesRequireDirectAPIOrLocalServer() {
+        let codexVision = [
+            ModelInfo(id: "gpt-6-luna", name: "GPT-6 Luna", readsImages: true, hearsAudio: false,
+                      isDefault: true, efforts: [], defaultEffort: nil),
+        ]
+        // Consumer ChatGPT sign-in without an OpenAI/Anthropic API key or local server offers no second-opinion models
+        // so ask_sky_opinion is never invoked without credentials it can actually call.
+        let chatGPTOnly = AppState.opinionChoices(
+            hasAnthropicKey: false, hasOpenAIKey: false, hasLocalModel: false, localModel: "",
+            codexSignedIn: true, codexModels: codexVision
+        )
+        XCTAssertTrue(chatGPTOnly.isEmpty)
+
+        // Adding an Anthropic key or local server immediately offers those direct options.
+        let withAnthropicAndLocal = AppState.opinionChoices(
+            hasAnthropicKey: true, hasOpenAIKey: false, hasLocalModel: true, localModel: "qwen2.5-vl",
+            codexSignedIn: true, codexModels: codexVision
+        )
+        XCTAssertTrue(withAnthropicAndLocal.contains { $0.id == "anthropic/claude-sonnet-5-5" })
+        XCTAssertTrue(withAnthropicAndLocal.contains { $0.id == "local/qwen2.5-vl" })
+        XCTAssertFalse(withAnthropicAndLocal.contains { $0.id == "gpt-6-luna" })
+
+        // With an OpenAI API key, both OpenAI API presets and signed-in Codex vision models are offered.
+        let withOpenAIKey = AppState.opinionChoices(
+            hasAnthropicKey: false, hasOpenAIKey: true, hasLocalModel: false, localModel: "",
+            codexSignedIn: true, codexModels: codexVision
+        )
+        XCTAssertTrue(withOpenAIKey.contains { $0.id == "openai/gpt-6-luna" })
+        XCTAssertTrue(withOpenAIKey.contains { $0.id == "gpt-6-luna" })
+    }
 }
