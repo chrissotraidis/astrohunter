@@ -267,6 +267,8 @@ final class Engine: ObservableObject {
         }
         _ = try await request("account/login/start", ["type": "apiKey", "apiKey": key])
         guard let acct = (try await request("account/read"))["account"] as? JSON else { throw EngineError(message: "The engine did not take the key.") }
+        // Save the key in AstroHunter's mode-600 keys.json so direct OpenAI second opinions work too.
+        Keys.write("openai_api_key", key)
         account = Self.who(acct)
         accountType = acct["type"] as? String ?? "apiKey"
         plan = nil
