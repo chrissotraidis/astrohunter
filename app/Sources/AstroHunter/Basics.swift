@@ -44,13 +44,27 @@ enum Notify {
     }
 }
 
-/// Whether a newer release is out, asked of GitHub at most once a day. Nothing is downloaded.
+/// Whether a newer release is out, asked of GitHub at most once a day (or on demand from Settings). Supports
+/// one-click download, signature verification, and install for signed GitHub `.dmg` releases (SAFE_LOOP S8).
 @MainActor @Observable
 final class Updates {
+    struct Release: Equatable {
+        let version: String
+        let page: URL
+        let dmg: URL?
+        let note: String
+    }
+
     static let shared = Updates()
     static let repository = "chrissotraidis/astrohunter"
-    /// The newer version and its release page, when there is one.
-    var newer: (version: String, page: URL)?
+    /// The newer version, release page, and verified `.dmg` asset URL when one is out.
+    var newer: Release?
+    var checking = false
+    var installing = false
+    var status: String?
+    var problem: String?
+    /// Quiet feedback shown in Settings › About after a manual "Check now".
+    var checkedNote: String?
 
     static var current: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0" }
     static var on: Bool { UserDefaults.standard.object(forKey: "checkUpdates") as? Bool ?? true }
@@ -69,46 +83,216 @@ final class Updates {
         return false
     }
 
-    func check() async {
+    /// Only accept HTTPS update downloads from GitHub's own release hosts.
+    nonisolated static func allowedDownload(_ url: URL) -> Bool {
+        guard url.scheme?.lowercased() == "https", let host = url.host?.lowercased() else { return false }
+        return host == "github.com" || host == "objects.githubusercontent.com" || host == "release-assets.githubusercontent.com"
+    }
+
+    /// Parse a GitHub `/releases/latest` JSON payload into a Release, picking the signed `.dmg` asset if present.
+    nonisolated static func parseRelease(_ info: [String: Any]) -> Release? {
+        guard let tag = info["tag_name"] as? String,
+              let page = (info["html_url"] as? String).flatMap(URL.init(string:)) else { return nil }
+        let assets = info["assets"] as? [[String: Any]] ?? []
+        let dmg = assets.first {
+            let name = ($0["name"] as? String ?? "").lowercased()
+            return name.hasPrefix("astrohunter-") && name.hasSuffix(".dmg")
+        }.flatMap { ($0["browser_download_url"] as? String).flatMap(URL.init(string:)) }
+            .flatMap { allowedDownload($0) ? $0 : nil }
+        let body = (info["body"] as? String ?? "")
+            .split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "#*- >").union(.whitespaces)) }
+            .first { !$0.isEmpty } ?? ""
+        return Release(version: tag, page: page, dmg: dmg, note: String(body.prefix(140)))
+    }
+
+    func check(force: Bool = false) async {
         let defaults = UserDefaults.standard
         // -fakeLatest 9.9.9 shows the line without a release, for checking it.
         if let fake = defaults.string(forKey: "fakeLatest"), let page = URL(string: "https://github.com/\(Self.repository)/releases") {
-            newer = Self.isNewer(fake, than: Self.current) ? (fake, page) : nil
+            newer = Self.isNewer(fake, than: Self.current) ? Release(version: fake, page: page, dmg: nil, note: "") : nil
             return
         }
-        guard Self.on else { newer = nil; return }
-        // A kept answer for a day: one request a day, from one address, is all GitHub sees.
-        if let kept = defaults.string(forKey: "latestVersion"), let page = defaults.url(forKey: "latestPage"),
+        guard force || Self.on else { newer = nil; return }
+        // A kept answer for a day unless checked on demand: one request a day, from one address, is all GitHub sees.
+        if !force, let kept = defaults.string(forKey: "latestVersion"), let page = defaults.url(forKey: "latestPage"),
            Date().timeIntervalSince1970 - defaults.double(forKey: "latestChecked") < 86_400 {
-            newer = Self.isNewer(kept, than: Self.current) ? (kept, page) : nil
+            let dmg = defaults.url(forKey: "latestDMG").flatMap { Self.allowedDownload($0) ? $0 : nil }
+            let note = defaults.string(forKey: "latestNote") ?? ""
+            newer = Self.isNewer(kept, than: Self.current) ? Release(version: kept, page: page, dmg: dmg, note: note) : nil
             return
         }
         guard let url = URL(string: "https://api.github.com/repos/\(Self.repository)/releases/latest") else { return }
+        checking = true
+        if force { checkedNote = nil }
+        defer { checking = false }
         var request = URLRequest(url: url, timeoutInterval: 10)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         // Offline, private or with no release yet: nothing is shown and nothing is kept, so it asks again next launch.
         guard let (data, reply) = try? await URLSession.shared.data(for: request), (reply as? HTTPURLResponse)?.statusCode == 200,
               let info = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-              let tag = info["tag_name"] as? String, let page = (info["html_url"] as? String).flatMap(URL.init(string:)) else { return }
-        defaults.set(tag, forKey: "latestVersion")
-        defaults.set(page, forKey: "latestPage")
+              let release = Self.parseRelease(info) else {
+            if force { checkedNote = "Could not check GitHub right now." }
+            return
+        }
+        defaults.set(release.version, forKey: "latestVersion")
+        defaults.set(release.page, forKey: "latestPage")
+        if let dmg = release.dmg { defaults.set(dmg, forKey: "latestDMG") } else { defaults.removeObject(forKey: "latestDMG") }
+        defaults.set(release.note, forKey: "latestNote")
         defaults.set(Date().timeIntervalSince1970, forKey: "latestChecked")
-        newer = Self.isNewer(tag, than: Self.current) ? (tag, page) : nil
+        newer = Self.isNewer(release.version, than: Self.current) ? release : nil
+        if force, newer == nil { checkedNote = "You have the latest version (\(Self.current))." }
+    }
+
+    /// Keep only safe version filename characters (`0-9`, `A-Z`, `a-z`, `.`, `_`, `-`) so a release tag can never traverse paths.
+    nonisolated static func safeVersionFilename(_ version: String) -> String {
+        let stripped = version.trimmingCharacters(in: CharacterSet(charactersIn: "vV "))
+        let clean = String(stripped.filter { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "." || $0 == "-" || $0 == "_") })
+        return clean.isEmpty || clean.contains("..") ? "update" : clean
+    }
+
+    /// Download the latest signed `.dmg`, verify its code signature, and replace & relaunch when running from a
+    /// writable matching-team app bundle; otherwise open the verified `.dmg` in Finder.
+    func install() async {
+        guard let release = newer, let dmgURL = release.dmg, Self.allowedDownload(dmgURL), !installing else { return }
+        installing = true
+        problem = nil
+        let cleanVer = Self.safeVersionFilename(release.version)
+        status = "Downloading AstroHunter \(cleanVer)…"
+        defer { installing = false }
+        let fm = FileManager.default
+        let work = fm.temporaryDirectory.appendingPathComponent("astrohunter-update-\(UUID().uuidString)")
+        var mountPath: String?
+        defer {
+            if let mounted = mountPath {
+                Task.detached { _ = await Shell.run("/usr/bin/hdiutil", ["detach", mounted, "-quiet"]) }
+            }
+            try? fm.removeItem(at: work)
+        }
+        do {
+            try fm.createDirectory(at: work, withIntermediateDirectories: true)
+            let (downloaded, response) = try await URLSession.shared.download(from: dmgURL)
+            guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+                throw EngineError(message: "GitHub did not hand out the update file.")
+            }
+            if let finalURL = http.url, !Self.allowedDownload(finalURL) {
+                try? fm.removeItem(at: downloaded)
+                throw EngineError(message: "Update download redirected outside GitHub and was refused.")
+            }
+            let dmgFile = work.appendingPathComponent("AstroHunter-\(cleanVer).dmg")
+            try? fm.removeItem(at: dmgFile)
+            try fm.moveItem(at: downloaded, to: dmgFile)
+
+            status = "Verifying signature…"
+            let mountBase = work.appendingPathComponent("mount")
+            try fm.createDirectory(at: mountBase, withIntermediateDirectories: true)
+            let attach = await Shell.run("/usr/bin/hdiutil", ["attach", "-nobrowse", "-readonly", "-mountrandom", mountBase.path, dmgFile.path])
+            guard attach.code == 0,
+                  let mounted = attach.out.split(separator: "\n").compactMap({ line -> String? in
+                      let cols = line.split(separator: "\t").map { $0.trimmingCharacters(in: .whitespaces) }
+                      return cols.last(where: { $0.hasPrefix(mountBase.path) })
+                  }).first else {
+                throw EngineError(message: "Could not open the downloaded disk image.")
+            }
+            mountPath = mounted
+            let mountedApp = URL(fileURLWithPath: mounted).appendingPathComponent("AstroHunter.app")
+            guard fm.fileExists(atPath: mountedApp.path) else {
+                throw EngineError(message: "The update disk image did not contain AstroHunter.app.")
+            }
+            let verify = await Shell.run("/usr/bin/codesign", ["--verify", "--deep", "--strict", mountedApp.path])
+            guard verify.code == 0 else {
+                throw EngineError(message: "Update failed signature verification and was discarded.")
+            }
+
+            let newTeam = await Self.teamID(of: mountedApp.path)
+            let currentApp = Bundle.main.bundleURL
+            let currentTeam = await Self.teamID(of: currentApp.path)
+            let canReplace = currentApp.pathExtension == "app"
+                && !newTeam.isEmpty && newTeam == currentTeam
+                && fm.isWritableFile(atPath: currentApp.deletingLastPathComponent().path)
+
+            if canReplace {
+                status = "Installing and relaunching…"
+                let staged = currentApp.deletingLastPathComponent().appendingPathComponent(".AstroHunter-update-\(UUID().uuidString).app")
+                let copy = await Shell.run("/usr/bin/ditto", [mountedApp.path, staged.path])
+                _ = await Shell.run("/usr/bin/hdiutil", ["detach", mounted, "-quiet"])
+                mountPath = nil
+                guard copy.code == 0 else {
+                    try? fm.removeItem(at: staged)
+                    throw EngineError(message: "Could not stage the new version.")
+                }
+                let pid = ProcessInfo.processInfo.processIdentifier
+                let backup = currentApp.deletingLastPathComponent().appendingPathComponent(".AstroHunter-old-\(UUID().uuidString).app")
+                let script = """
+                while kill -0 \(pid) 2>/dev/null; do sleep 0.2; done
+                if mv "$1" "$3"; then
+                  if mv "$2" "$1"; then
+                    rm -rf "$3"
+                    open -n "$1"
+                  else
+                    mv "$3" "$1"
+                  fi
+                fi
+                """
+                let swap = Process()
+                swap.executableURL = URL(fileURLWithPath: "/bin/sh")
+                swap.arguments = ["-c", script, "_", currentApp.path, staged.path, backup.path]
+                try swap.run()
+                NSApp.terminate(nil)
+            } else {
+                _ = await Shell.run("/usr/bin/hdiutil", ["detach", mounted, "-quiet"])
+                mountPath = nil
+                let downloads = fm.urls(for: .downloadsDirectory, in: .userDomainMask).first ?? work
+                let dest = downloads.appendingPathComponent("AstroHunter-\(cleanVer).dmg")
+                try? fm.removeItem(at: dest)
+                try fm.copyItem(at: dmgFile, to: dest)
+                NSWorkspace.shared.open(dest)
+                status = "Opened AstroHunter-\(cleanVer).dmg. Drag AstroHunter into Applications."
+            }
+        } catch {
+            status = nil
+            problem = error.localizedDescription
+        }
+    }
+
+    private static func teamID(of appPath: String) async -> String {
+        let info = await Shell.run("/usr/bin/codesign", ["-dvv", appPath])
+        for line in info.out.split(separator: "\n") where line.hasPrefix("TeamIdentifier=") {
+            let value = String(line.dropFirst("TeamIdentifier=".count)).trimmingCharacters(in: .whitespaces)
+            return value == "not set" ? "" : value
+        }
+        return ""
     }
 }
 
-/// The quiet line that says a newer version is out, on Home and in Settings.
+/// The quiet line that says a newer version is out, on Home and in Settings, with one-click verified update.
 struct UpdateLine: View {
     private var updates = Updates.shared
 
     var body: some View {
         if let newer = updates.newer {
-            HStack(spacing: 8) {
-                Image(systemName: "arrow.down.circle").foregroundStyle(Theme.tan)
-                Text("AstroHunter \(newer.version.trimmingCharacters(in: CharacterSet(charactersIn: "vV"))) is out. You have \(Updates.current).")
-                    .foregroundStyle(Theme.dim)
-                Button("What is new") { NSWorkspace.shared.open(newer.page) }
-                    .buttonStyle(.plain).foregroundStyle(Theme.tan).fontWeight(.semibold)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    Image(systemName: "arrow.down.circle").foregroundStyle(Theme.tan)
+                    Text("AstroHunter \(newer.version.trimmingCharacters(in: CharacterSet(charactersIn: "vV"))) is out. You have \(Updates.current).")
+                        .foregroundStyle(Theme.dim)
+                    if updates.installing {
+                        TransitIndicator(size: 12)
+                        if let status = updates.status { Text(status).foregroundStyle(Theme.dim) }
+                    } else {
+                        if newer.dmg != nil {
+                            Button("Update now") { Task { await updates.install() } }
+                                .buttonStyle(SecondaryButton())
+                        }
+                        Button("What is new") { NSWorkspace.shared.open(newer.page) }
+                            .buttonStyle(.plain).foregroundStyle(Theme.tan).fontWeight(.semibold)
+                    }
+                }
+                if let problem = updates.problem {
+                    Text(problem).foregroundStyle(Theme.amber).fixedSize(horizontal: false, vertical: true)
+                } else if let status = updates.status, !updates.installing {
+                    Text(status).foregroundStyle(Theme.green).fixedSize(horizontal: false, vertical: true)
+                }
             }
             .font(.system(size: 12.5 * Theme.scale))
         }

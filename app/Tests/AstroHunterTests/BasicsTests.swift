@@ -374,4 +374,38 @@ final class BasicsTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: backup.path))
         XCTAssertEqual(try String(contentsOf: backup, encoding: .utf8), "{not valid json")
     }
+
+    func testUpdatesParseReleaseAllowedDownloadAndSafeFilename() {
+        XCTAssertTrue(Updates.allowedDownload(URL(string: "https://github.com/chrissotraidis/astrohunter/releases/download/v0.4.0/AstroHunter-0.4.0.dmg")!))
+        XCTAssertTrue(Updates.allowedDownload(URL(string: "https://objects.githubusercontent.com/github-production-release-asset/foo.dmg")!))
+        XCTAssertTrue(Updates.allowedDownload(URL(string: "https://release-assets.githubusercontent.com/foo.dmg")!))
+        XCTAssertFalse(Updates.allowedDownload(URL(string: "http://github.com/chrissotraidis/astrohunter/releases/download/v0.4.0/AstroHunter-0.4.0.dmg")!))
+        XCTAssertFalse(Updates.allowedDownload(URL(string: "https://evil.example.com/AstroHunter-0.4.0.dmg")!))
+
+        let good = Updates.parseRelease([
+            "tag_name": "v0.4.0",
+            "html_url": "https://github.com/chrissotraidis/astrohunter/releases/tag/v0.4.0",
+            "body": "# AstroHunter 0.4.0\nNative Claude Code harness.",
+            "assets": [
+                ["name": "AstroHunter-0.4.0.dmg", "browser_download_url": "https://github.com/chrissotraidis/astrohunter/releases/download/v0.4.0/AstroHunter-0.4.0.dmg"],
+            ],
+        ])
+        XCTAssertEqual(good?.version, "v0.4.0")
+        XCTAssertEqual(good?.dmg?.lastPathComponent, "AstroHunter-0.4.0.dmg")
+        XCTAssertEqual(good?.note, "AstroHunter 0.4.0")
+
+        let untrusted = Updates.parseRelease([
+            "tag_name": "v0.4.0",
+            "html_url": "https://github.com/chrissotraidis/astrohunter/releases/tag/v0.4.0",
+            "assets": [
+                ["name": "AstroHunter-0.4.0.dmg", "browser_download_url": "https://evil.example.com/AstroHunter-0.4.0.dmg"],
+            ],
+        ])
+        XCTAssertNil(untrusted?.dmg)
+
+        XCTAssertEqual(Updates.safeVersionFilename("v0.4.0"), "0.4.0")
+        XCTAssertEqual(Updates.safeVersionFilename("0.4.1-beta_1"), "0.4.1-beta_1")
+        XCTAssertEqual(Updates.safeVersionFilename("../../etc/passwd"), "update")
+        XCTAssertEqual(Updates.safeVersionFilename("   "), "update")
+    }
 }
