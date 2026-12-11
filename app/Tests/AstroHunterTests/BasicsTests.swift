@@ -141,4 +141,64 @@ final class BasicsTests: XCTestCase {
         XCTAssertTrue(engine.isAPIKey)
         XCTAssertFalse(engine.isChatGPTSubscription)
     }
+
+    @MainActor
+    func testToolsClientRunsDirectMCPWithoutCodex() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("astrohunter-tools-test-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let script = dir.appendingPathComponent("fake-mcp.py")
+        let py = """
+        #!/usr/bin/env python3
+        import json, os, sys
+        for raw in sys.stdin:
+            raw = raw.strip()
+            if not raw:
+                continue
+            msg = json.loads(raw)
+            mid = msg.get("id")
+            method = msg.get("method")
+            if method == "initialize":
+                out = {"jsonrpc": "2.0", "id": mid, "result": {"protocolVersion": "2024-11-05", "capabilities": {"tools": {}}, "serverInfo": {"name": "fake", "version": "0.1"}}}
+            elif method == "tools/list":
+                out = {"jsonrpc": "2.0", "id": mid, "result": {"tools": [{"name": "ping"}, {"name": "rows"}, {"name": "fail"}]}}
+            elif method == "tools/call":
+                name = msg["params"]["name"]
+                args = msg["params"].get("arguments", {})
+                if name == "ping":
+                    out = {"jsonrpc": "2.0", "id": mid, "result": {"content": [{"type": "text", "text": json.dumps({"echo": args.get("msg"), "has_keys": bool(os.environ.get("ASTROHUNTER_KEYS"))})}], "isError": False}}
+                elif name == "rows":
+                    out = {"jsonrpc": "2.0", "id": mid, "result": {"content": [{"type": "text", "text": "{\\"a\\":1}"}, {"type": "text", "text": "{\\"a\\":2}"}], "isError": False}}
+                else:
+                    out = {"jsonrpc": "2.0", "id": mid, "result": {"content": [{"type": "text", "text": "boom"}], "isError": True}}
+            else:
+                continue
+            sys.stdout.write(json.dumps(out) + "\\n")
+            sys.stdout.flush()
+        """
+        try py.write(to: script, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+
+        let client = ToolsClient()
+        await client.start(toolsBinary: script.path, path: "/usr/bin:/bin")
+        defer { client.stop() }
+
+        XCTAssertTrue(client.ready)
+        XCTAssertEqual(client.toolCount, 3)
+
+        let ping = try await client.callTool("ping", ["msg": "TIC 1504460"])
+        XCTAssertTrue(ping.contains("TIC 1504460"))
+        XCTAssertTrue(ping.contains("\"has_keys\": true"))
+
+        let rows = try await client.callTool("rows", [:])
+        XCTAssertEqual(Engine.rows(rows).count, 2)
+
+        do {
+            _ = try await client.callTool("fail", [:])
+            XCTFail("Expected isError tool call to throw")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("boom"))
+        }
+    }
 }

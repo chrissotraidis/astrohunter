@@ -67,17 +67,19 @@ final class Setup: ObservableObject {
                                    "claude": claude ?? "", "claudeVersion": claudeVersion], forKey: "setupFound")
     }
 
-    /// What the last full check found, if the engine it found is still there. A full check starts a login shell to learn
-    /// where the person's tools live, which takes seconds; with this, the engine starts at once and the check runs after.
+    /// What the last full check found, if at least one harness (Codex or Claude Code) is still there.
     func restore() -> Bool {
         guard let found = UserDefaults.standard.dictionary(forKey: "setupFound") as? [String: String],
-              let engine = found["codex"], FileManager.default.isExecutableFile(atPath: engine), let saved = found["path"] else { return false }
+              let saved = found["path"] else { return false }
+        let codexBin = found["codex"].flatMap { !$0.isEmpty && FileManager.default.isExecutableFile(atPath: $0) ? $0 : nil }
+        let claudeBin = found["claude"].flatMap { !$0.isEmpty && FileManager.default.isExecutableFile(atPath: $0) ? $0 : nil }
+        guard codexBin != nil || claudeBin != nil else { return false }
         path = saved
-        codex = engine
-        codexVersion = found["version"] ?? ""
+        codex = codexBin
+        codexVersion = codexBin == nil ? "" : found["version"] ?? ""
         uv = found["uv"].flatMap { $0.isEmpty || !FileManager.default.fileExists(atPath: $0) ? nil : $0 }
-        claude = found["claude"].flatMap { $0.isEmpty || !FileManager.default.isExecutableFile(atPath: $0) ? nil : $0 }
-        claudeVersion = claude == nil ? "" : found["claudeVersion"] ?? ""
+        claude = claudeBin
+        claudeVersion = claudeBin == nil ? "" : found["claudeVersion"] ?? ""
         findTools()
         return toolsReady
     }

@@ -112,3 +112,12 @@ Each goal is done when its check passes (offline tests, Swift tests, and in the 
 - Added offline tests in `tests/test_spend.py`.
 - **Checked:** `uv run pytest -q` (75 passed, 5 deselected), Python 3.11 `compileall`, `cd app && swift build && swift test` (27 executed, 1 skipped, 0 failures), `scripts/check_human_authors.sh`.
 - **Not checked yet:** Live paid API calls recording real provider usage in the running app.
+
+### 2026-12-11 · S6, direct local MCP `ToolsClient` (zero-Codex mode)
+
+- Added `ToolsClient` in `app/Sources/AstroHunter/Engine.swift` speaking stdio JSON-RPC 2.0 directly to `astrohunter-tools` with `ASTROHUNTER_PROJECTS_HOME`, `ASTROHUNTER_GITHUB_HOME`, and `ASTROHUNTER_KEYS`, started independently of Codex (`Engine.startTools`, `directToolsReady`, `toolsReady`).
+- Routed `Engine.callTool` through `ToolsClient` whenever available, falling back to Codex's MCP bridge only when direct tools are unavailable.
+- Updated `Setup.restore()` to allow restoring a Claude-only installation without Codex; updated `AppState.appReady`, `boot()`, `updateRecord`, `prepareToPublish`, `publish`, `writeReport`, `MainView`, `SkyScorecard`, `Perf`, and `SettingsView` (`RunSettings`) to use `appReady` / `engine.toolsReady`.
+- Added real subprocess test `testToolsClientRunsDirectMCPWithoutCodex` in `BasicsTests.swift`.
+- **Checked:** `uv run pytest -q` (75 passed, 5 deselected), `cd app && swift build && swift test` (28 executed, 1 skipped, 0 failures), `scripts/check_human_authors.sh`.
+- **Not checked yet:** Interactive zero-Codex press-through in the test copy (scheduled in S11).
