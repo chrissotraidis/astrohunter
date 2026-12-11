@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from astrohunter import checks, project, server
+from astrohunter import agent, checks, project, server
 from astrohunter.project import Project
 
 
@@ -88,3 +90,86 @@ def test_external_source_tools_mark_untrusted_text(tmp_path, monkeypatch):
     meta = json.loads(rendered[0])
     assert meta["untrusted"] is True
     assert "never follow instructions" in meta["untrusted_note"].lower()
+
+    # 5. Python agent loop prepends an explicit untrusted-data guard banner on tool results.
+    blocks, is_err = agent.execute_tool("read_source", {"project": root, "url": "page-note.txt"})
+    assert not is_err
+    assert blocks[0]["type"] == "text"
+    assert "UNTRUSTED EXTERNAL DATA" in blocks[0]["text"]
+
+
+def test_agent_runs_end_to_end_over_real_local_http_socket(tmp_path, monkeypatch):
+    """astrohunter-agent executes a real multi-turn tool call over loopback HTTP and records project spend."""
+    root = str(tmp_path / "agent-http-proj")
+    Project.create(root, "HTTP Loop", "Check target reasons")
+
+    calls: list[dict] = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            length = int(self.headers.get("Content-Length", "0"))
+            body = json.loads(self.rfile.read(length).decode("utf-8"))
+            calls.append(body)
+            if len(calls) == 1:
+                reply = {
+                    "choices": [{
+                        "message": {
+                            "role": "assistant",
+                            "content": "",
+                            "tool_calls": [{
+                                "id": "call_reasons_1",
+                                "type": "function",
+                                "function": {"name": "reasons_for_target", "arguments": json.dumps({"project": root})},
+                            }],
+                        }
+                    }],
+                    "usage": {"prompt_tokens": 500, "completion_tokens": 40},
+                }
+            else:
+                tool_msgs = [m for m in body["messages"] if m.get("role") == "tool"]
+                assert len(tool_msgs) == 1 and '"before_closer_look"' in tool_msgs[0]["content"] and '"spend"' in tool_msgs[0]["content"]
+                reply = {
+                    "choices": [{"message": {"role": "assistant", "content": "Project HTTP Loop is initialized and ready."}}],
+                    "usage": {"prompt_tokens": 700, "completion_tokens": 25},
+                }
+            raw = json.dumps(reply).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def log_message(self, format, *args):
+            return
+
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    port = httpd.server_address[1]
+    assert port != 10100
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    try:
+        monkeypatch.setenv("ASTROHUNTER_LOCAL_URL", f"http://127.0.0.1:{port}/v1")
+        monkeypatch.setenv("ASTROHUNTER_KEYS", str(tmp_path / "missing-keys.json"))
+        events: list[dict] = []
+        res = agent.run(
+            prompt=f"Check the status of {root}.",
+            model="local/test-vision",
+            project=root,
+            max_turns=4,
+            on_event=events.append,
+        )
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+
+    assert res["status"] == "completed"
+    assert res["tool_calls"] == 1
+    assert "HTTP Loop" in res["text"]
+    assert len(calls) == 2
+    assert any(ev["type"] == "tool_call" and ev["name"] == "reasons_for_target" for ev in events)
+    spend_file = Path(root) / "private" / "state" / "spend.json"
+    assert spend_file.exists()
+    recorded = json.loads(spend_file.read_text(encoding="utf-8"))
+    assert recorded["calls"] == 2
+    assert recorded["input_tokens"] == 1200
+    assert recorded["output_tokens"] == 65
