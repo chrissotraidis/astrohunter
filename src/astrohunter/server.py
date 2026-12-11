@@ -389,8 +389,13 @@ def _check_movers(saved: dict, reveal: dict) -> list[dict]:
 def reasons_for_target(project: str) -> dict:
     """The reasons for and against the target's find, the checks still open, and what stands between it and Worth a
     closer look."""
+    from . import spend
     p = Project(project).check()
-    return {**case.reasons(p), "before_closer_look": case.blockers(p, "closer_look")}
+    out = {**case.reasons(p), "before_closer_look": case.blockers(p, "closer_look")}
+    spent = spend.summary(p)
+    if spent["calls"] > 0:
+        out["spend"] = spent
+    return out
 
 
 @tool

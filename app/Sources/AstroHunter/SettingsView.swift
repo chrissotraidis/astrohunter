@@ -258,6 +258,18 @@ private struct AccountSettings: View {
 
         Text("\(engine.models.count) official models from your Codex sign-in. AstroHunter connects directly to official provider endpoints and never routes through third-party proxies.")
             .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+
+        GroupTitle("API spend limit") {
+            Text(app.spendCapUSD > 0 ? "Stops at $\(Int(app.spendCapUSD)) per project" : "No cap")
+                .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint)
+        }
+        VStack(spacing: 0) {
+            SettingRow(title: "Per-project cap", note: "Stops direct API second opinions and paid API runs before spending past this limit.") {
+                Segmented(choices: AppState.spendCapChoices.map { .init(value: $0.value, title: $0.title) }, pick: $app.spendCapUSD, compact: true)
+                    .accessibilityElement(children: .contain).accessibilityLabel("API spend limit")
+            }
+        }
+        .panel()
     }
 
     /// "codex-cli 0.171.0-alpha.2" as "0.171.0".

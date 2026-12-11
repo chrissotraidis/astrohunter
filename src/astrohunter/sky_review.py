@@ -11,12 +11,13 @@ from __future__ import annotations
 
 import base64
 import datetime as dt
+import inspect
 import io
 import json
 
 from PIL import Image, ImageDraw
 
-from . import case, review
+from . import case, review, spend
 from .project import Project, commit
 
 QUESTION_VERSION = "sky-opinion-1"
@@ -143,8 +144,14 @@ def second_opinion(project: str, models: list[tuple[str, str]]) -> dict:
             tried.append({"model": name, "reason": why})
             continue
         try:
-            text = ask_raw(model, images, question)
+            if "project" in inspect.signature(ask_raw).parameters:
+                text = ask_raw(model, images, question, project=p)
+            else:
+                text = ask_raw(model, images, question)
             v = json.loads(text[text.find("{"): text.rfind("}") + 1])
+        except spend.SpendCapReached as exc:
+            tried.append({"model": name, "reason": str(exc)[:200]})
+            break
         except Exception as exc:
             tried.append({"model": name, "reason": str(exc)[:200]})
             continue
@@ -158,9 +165,9 @@ def second_opinion(project: str, models: list[tuple[str, str]]) -> dict:
             case._write(p.path("case", "opinions.json"), listed)
         case.save_reasons(p)
         commit(p.root, f"Second opinion from {name}: {'agrees' if opinion['agrees'] else 'does not agree'}")
-        return {"opinion": opinion, "tried": tried}
+        return {"opinion": opinion, "tried": tried, "spend": spend.summary(p)}
     with p.locked("case-opinions"):
         failed = case._read(p.path("case", "opinions-tried.json"), [])
         failed.extend({**t, "asked": dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat()} for t in tried)
         case._write(p.path("case", "opinions-tried.json"), failed)
-    return {"opinion": None, "tried": tried}
+    return {"opinion": None, "tried": tried, "spend": spend.summary(p)}

@@ -562,6 +562,10 @@ private struct StartSheet: View {
                         Segmented(choices: Self.lengths.map { .init(value: $0, title: $0 < 60 ? "\($0) min" : $0 == 60 ? "1 hour" : "\($0 / 60) hours") },
                                   pick: $minutes, compact: true)
                             .accessibilityElement(children: .contain).accessibilityLabel("How long")
+                        Text("API spend limit").font(.system(size: 13 * Theme.scale, weight: .semibold)).padding(.top, 4)
+                        Segmented(choices: AppState.spendCapChoices.map { .init(value: $0.value, title: $0.title) },
+                                  pick: $app.spendCapUSD, compact: true)
+                            .accessibilityElement(children: .contain).accessibilityLabel("API spend limit")
                     }
                 } else {
                     HStack(alignment: .top, spacing: 10) {

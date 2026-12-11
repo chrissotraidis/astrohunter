@@ -60,12 +60,25 @@ final class AppState: ObservableObject {
     @Published var localBaseURL = Keys.read("local_base_url")
     @Published var localModel = Keys.read("local_model")
     var hasLocalModel: Bool { Keys.allowedLocalURL(localBaseURL) != nil && !localModel.isEmpty }
+    /// Per-project dollar cap for direct API calls (second opinions and agent runs); 0 means no cap (SAFE_LOOP S5).
+    @Published var spendCapUSD: Double = UserDefaults.standard.object(forKey: "spendCapUSD") as? Double ?? 5.0 {
+        didSet {
+            UserDefaults.standard.set(spendCapUSD, forKey: "spendCapUSD")
+            Keys.write("spend_cap_usd", spendCapUSD > 0 ? String(format: "%.2f", spendCapUSD) : "")
+        }
+    }
+    nonisolated static let spendCapChoices: [(value: Double, title: String)] = [
+        (1, "$1"), (2, "$2"), (5, "$5"), (10, "$10"), (25, "$25"), (0, "No cap"),
+    ]
 
     func refreshAPIKeys() {
         hasOpenAIKey = Keys.has("openai_api_key")
         hasAnthropicKey = Keys.has("anthropic_api_key")
         localBaseURL = Keys.read("local_base_url")
         localModel = Keys.read("local_model")
+        if spendCapUSD > 0, !Keys.has("spend_cap_usd") {
+            Keys.write("spend_cap_usd", String(format: "%.2f", spendCapUSD))
+        }
         reconcileModels()
     }
     /// Whole searches under way ("Find and report back"): the chat each runs in, and its project's folder.

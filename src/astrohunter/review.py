@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 
 import httpx
 
-from . import system
+from . import spend, system
 
 OPENAI_API = "https://api.openai.com/v1/responses"
 ANTHROPIC_API = "https://api.anthropic.com/v1/messages"
@@ -108,6 +108,7 @@ def _error_text(response: httpx.Response) -> str:
 
 
 def _ask_openai(model: str, images: list[str], question: str, project=None, system_prompt: str = "") -> str:
+    spend.check_cap(project, model="openai/" + model)
     key = _api_key("openai_api_key", "OPENAI_API_KEY")
     if not key:
         raise RuntimeError("No OpenAI API key is set. Add one in Settings, Account and models.")
@@ -119,6 +120,8 @@ def _ask_openai(model: str, images: list[str], question: str, project=None, syst
     if r.status_code >= 400:
         raise RuntimeError(_error_text(r))
     d = r.json()
+    in_tok, out_tok, c_read, c_write = spend.extract_usage(d)
+    spend.record("openai/" + model, in_tok, out_tok, project=project, cache_read_tokens=c_read, cache_write_tokens=c_write)
     text = d.get("output_text") or "".join(
         c.get("text", "") for o in d.get("output", []) for c in (o.get("content") or []) if isinstance(c, dict)
     )
@@ -128,6 +131,7 @@ def _ask_openai(model: str, images: list[str], question: str, project=None, syst
 
 
 def _ask_anthropic(model: str, images: list[str], question: str, project=None, system_prompt: str = "") -> str:
+    spend.check_cap(project, model="anthropic/" + model)
     key = _api_key("anthropic_api_key", "ANTHROPIC_API_KEY")
     if not key:
         raise RuntimeError("No Anthropic API key is set. Add one in Settings, Account and models.")
@@ -147,6 +151,8 @@ def _ask_anthropic(model: str, images: list[str], question: str, project=None, s
     if r.status_code >= 400:
         raise RuntimeError(_error_text(r))
     d = r.json()
+    in_tok, out_tok, c_read, c_write = spend.extract_usage(d)
+    spend.record("anthropic/" + model, in_tok, out_tok, project=project, cache_read_tokens=c_read, cache_write_tokens=c_write)
     text = "".join(c.get("text", "") for c in d.get("content", []) if isinstance(c, dict) and c.get("type") == "text")
     if not text:
         raise RuntimeError(_error_text(r))
@@ -171,6 +177,8 @@ def _ask_local(model: str, images: list[str], question: str, project=None, syste
     if r.status_code >= 400:
         raise RuntimeError(_error_text(r))
     d = r.json()
+    in_tok, out_tok, c_read, c_write = spend.extract_usage(d)
+    spend.record("local/" + model, in_tok, out_tok, project=project, cache_read_tokens=c_read, cache_write_tokens=c_write)
     choices = d.get("choices") or []
     msg = (choices[0].get("message") or {}) if choices else {}
     text = msg.get("content") or ""
