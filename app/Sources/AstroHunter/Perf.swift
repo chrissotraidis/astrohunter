@@ -90,7 +90,7 @@ extension AppState {
     /// longest chat. Run with -measure YES -measureTour YES; it leaves the app on Home.
     func measureTour() async {
         guard Perf.on, Perf.tour else { return }
-        for _ in 0..<90 where !engine.ready { try? await Task.sleep(for: .seconds(1)) }
+        for _ in 0..<90 where !appReady { try? await Task.sleep(for: .seconds(1)) }
         try? await Task.sleep(for: .seconds(3))
         Perf.log("tour start: \(store.projects.count) projects")
         await Perf.step("Home") { self.route = .home }

@@ -64,7 +64,7 @@ struct SkyScorecardSheet: View {
                     HStack(spacing: 8) { TransitIndicator(); Text("Running the twelve cases. About three minutes, longer the first time while the files download.") }
                         .font(.system(size: 13 * Theme.scale))
                 } else if run == nil {
-                    Button("Run the scorecard") { Task { await start() } }.buttonStyle(PrimaryButton()).disabled(!app.engine.ready)
+                    Button("Run the scorecard") { Task { await start() } }.buttonStyle(PrimaryButton()).disabled(!app.engine.toolsReady)
                 } else if let next = toReview.first, !skipped {
                     reviewCard(next)
                 } else {

@@ -70,14 +70,14 @@ struct MainView: View {
     }
 
     @ViewBuilder private func page(width: CGFloat) -> some View {
-        if !engine.ready {
+        if !app.appReady {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     let stopped = !app.starting && setup.codex != nil && setup.toolsReady && engine.problem != nil
-                    Text(app.starting ? "Starting AstroHunter" : stopped ? "The Codex engine stopped" : "AstroHunter needs a few things")
+                    Text(app.starting ? "Starting AstroHunter" : stopped ? "The engine stopped" : "AstroHunter needs a few things")
                         .font(.system(size: 22 * Theme.scale, weight: .semibold))
                     if stopped {
-                        Text("AstroHunter runs every chat through the Codex engine, and it is not running now. Your projects, records and chats are safe on this Mac. Restart it to carry on; a run that was going will need to be started again.")
+                        Text("The Codex engine is not running right now. Your projects, records and chats are safe on this Mac. Restart it to carry on; a run that was going will need to be started again.")
                             .font(.system(size: 14 * Theme.scale)).foregroundStyle(Theme.dim).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
                         if let problem = engine.problem, problem != "The Codex engine stopped." {
                             Text(problem).font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint).fixedSize(horizontal: false, vertical: true)
@@ -309,7 +309,7 @@ struct Sidebar: View {
             }
 
             Hairline().padding(.vertical, 6)
-            if !engine.ready {
+            if !app.appReady {
                 Button { app.settingsSection = .account; app.show(.settings) } label: {
                     Label("Engine not running", systemImage: "exclamationmark.triangle").font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.amber)
                 }

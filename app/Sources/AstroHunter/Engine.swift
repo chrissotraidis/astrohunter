@@ -52,10 +52,139 @@ struct Connection: Identifiable {
     var id: String { name }
 }
 
+/// Direct stdio JSON-RPC 2.0 client to AstroHunter's own local Python MCP server (`astrohunter-tools`).
+///
+/// Running direct UI tool calls (Sky, Reveal, Pixels, Blink, Light curves, Batch screen, Practice, Test it blind,
+/// New project, Records, Data, second opinions) straight against `astrohunter-tools` removes any dependency on
+/// `codex app-server` for Claude-only users and keeps direct tool calls available while Codex is stopped or signed out.
+@MainActor
+final class ToolsClient {
+    private(set) var ready = false
+    private(set) var toolCount = 0
+    private var process: Process?
+    private var input: FileHandle?
+    private var nextID = 0
+    private var waiting: [Int: CheckedContinuation<JSON, Error>] = [:]
+    private var lastBinary: String?
+    private var lastPath: String?
+    private var lastEnv: [String: String] = [:]
+
+    func start(toolsBinary: String, path: String, envOverrides: [String: String] = [:]) async {
+        stop()
+        lastBinary = toolsBinary
+        lastPath = path
+        lastEnv = envOverrides
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: toolsBinary)
+        p.arguments = []
+        var env = ProcessInfo.processInfo.environment
+        env["PATH"] = path
+        env["ASTROHUNTER_PROJECTS_HOME"] = Paths.projectsHome.path
+        env["ASTROHUNTER_GITHUB_HOME"] = Paths.githubHome.path
+        env["ASTROHUNTER_KEYS"] = Keys.file.path
+        for (k, v) in envOverrides { env[k] = v }
+        p.environment = env
+        let stdin = Pipe(), stdout = Pipe()
+        p.standardInput = stdin
+        p.standardOutput = stdout
+        p.standardError = FileHandle.nullDevice
+        let parser = LineParser()
+        stdout.fileHandleForReading.readabilityHandler = { [weak self] handle in
+            let data = handle.availableData
+            guard !data.isEmpty else { return }
+            let messages = parser.feed(data)
+            guard !messages.isEmpty else { return }
+            DispatchQueue.main.async { MainActor.assumeIsolated { messages.forEach { self?.dispatch($0) } } }
+        }
+        p.terminationHandler = { [weak self] _ in
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.ended() } }
+        }
+        do { try p.run() } catch { return }
+        process = p
+        input = stdin.fileHandleForWriting
+        do {
+            let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.4.0"
+            _ = try await request("initialize", [
+                "protocolVersion": "2024-11-05",
+                "capabilities": [:] as JSON,
+                "clientInfo": ["name": "astrohunter", "version": version],
+            ])
+            send(["jsonrpc": "2.0", "method": "notifications/initialized"])
+            ready = true
+            if let listed = try? await request("tools/list", [:]),
+               let tools = listed["tools"] as? [JSON] {
+                toolCount = tools.count
+            }
+        } catch {
+            stop()
+        }
+    }
+
+    func stop() {
+        process?.terminationHandler = nil
+        process?.terminate()
+        process = nil
+        input = nil
+        ready = false
+        let all = waiting
+        waiting = [:]
+        all.values.forEach { $0.resume(throwing: EngineError(message: "The AstroHunter tools server stopped.")) }
+    }
+
+    func callTool(_ tool: String, _ arguments: JSON) async throws -> String {
+        if !ready, let bin = lastBinary, let path = lastPath {
+            await start(toolsBinary: bin, path: path, envOverrides: lastEnv)
+        }
+        guard ready else { throw EngineError(message: "The AstroHunter tools server is not running.") }
+        let out = try await request("tools/call", ["name": tool, "arguments": arguments])
+        let texts = (out["content"] as? [JSON] ?? []).compactMap { $0["text"] as? String }
+        if out["isError"] as? Bool == true { throw EngineError(message: texts.joined(separator: "\n")) }
+        return texts.count > 1 ? "[" + texts.joined(separator: ",") + "]" : texts.first ?? ""
+    }
+
+    private func ended() {
+        ready = false
+        process = nil
+        input = nil
+        let all = waiting
+        waiting = [:]
+        all.values.forEach { $0.resume(throwing: EngineError(message: "The AstroHunter tools server stopped.")) }
+    }
+
+    private func request(_ method: String, _ params: JSON = [:]) async throws -> JSON {
+        guard input != nil else { throw EngineError(message: "The AstroHunter tools server is not running.") }
+        nextID += 1
+        let id = nextID
+        return try await withCheckedThrowingContinuation { waiter in
+            waiting[id] = waiter
+            send(["jsonrpc": "2.0", "id": id, "method": method, "params": params])
+        }
+    }
+
+    private func send(_ message: JSON) {
+        guard let input, var data = try? JSONSerialization.data(withJSONObject: message) else { return }
+        data.append(0x0A)
+        try? input.write(contentsOf: data)
+    }
+
+    private func dispatch(_ message: JSON) {
+        guard let id = message["id"] as? Int, let waiter = waiting.removeValue(forKey: id) else { return }
+        if let error = message["error"] as? JSON {
+            waiter.resume(throwing: EngineError(message: error["message"] as? String ?? "The tools server reported an error."))
+        } else {
+            waiter.resume(returning: message["result"] as? JSON ?? [:])
+        }
+    }
+}
+
 /// The Codex engine, run as a child process and spoken to in JSON lines.
 @MainActor
 final class Engine: ObservableObject {
     @Published var ready = false
+    /// True when AstroHunter's local MCP tools server is ready for direct UI tool calls (independent of Codex).
+    @Published var directToolsReady = false
+    /// True when direct tool calls can execute (either via direct `ToolsClient` or via Codex).
+    var toolsReady: Bool { directToolsReady || ready }
     @Published var problem: String?
     @Published var account: String?
     @Published var accountType: String?
@@ -74,6 +203,7 @@ final class Engine: ObservableObject {
     var onServerRequest: ((Any, String, JSON) -> Void)?
 
     private var process: Process?
+    private let toolsClient = ToolsClient()
     /// Whether the engine process is up, so it can be asked to sign in before its models are listed.
     var running: Bool { process?.isRunning == true }
     private var input: FileHandle?
@@ -83,6 +213,19 @@ final class Engine: ObservableObject {
     private var connectionsLoaded = false
     /// True once the engine has said what else is connected, so a page can tell "none" from "not read yet".
     @Published private(set) var connectionsRead = false
+
+    /// Start the direct local MCP tools server so Sky, Reveal, Pixels, Blink, New project, Batch, Practice,
+    /// Test it blind, Records and Data work without Codex.
+    func startTools(toolsBinary: String, path: String) async {
+        await toolsClient.start(toolsBinary: toolsBinary, path: path)
+        directToolsReady = toolsClient.ready
+        if toolsClient.toolCount > 0 { toolCount = toolsClient.toolCount }
+    }
+
+    func stopTools() {
+        toolsClient.stop()
+        directToolsReady = false
+    }
 
     func start(codex: String, toolsBinary: String, path: String, extraServers: [ToolServer]) async {
         stop()
@@ -310,7 +453,14 @@ final class Engine: ObservableObject {
     func refuse(_ id: Any, _ why: String) { send(["id": id, "error": ["code": -32601, "message": why]]) }
 
     /// Call one AstroHunter tool directly, without an agent, and return its text.
+    /// Prefers the direct local `astrohunter-tools` MCP process (so Claude-only users need zero Codex),
+    /// falling back to Codex's MCP bridge only when the direct tools server is unavailable.
     func callTool(_ tool: String, _ arguments: JSON) async throws -> String {
+        if toolsClient.ready || !ready {
+            let reply = try await toolsClient.callTool(tool, arguments)
+            directToolsReady = toolsClient.ready
+            return reply
+        }
         let out = try await request("mcpServer/tool/call", [
             "threadId": serviceThread ?? "", "server": "astrohunter", "tool": tool, "arguments": arguments,
         ])

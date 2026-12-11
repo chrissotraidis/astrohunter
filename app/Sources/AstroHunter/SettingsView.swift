@@ -1179,8 +1179,8 @@ private struct RunSettings: View {
 
     var body: some View {
         GroupTitle("When you ask for something") {
-            StatusWord(ok: engine.ready && setup.toolsReady ? true : app.starting ? nil : false,
-                       text: engine.ready && setup.toolsReady ? "All four are ready" : app.starting ? "Starting" : "Something is not ready")
+            StatusWord(ok: app.appReady && engine.toolsReady ? true : app.starting ? nil : false,
+                       text: app.appReady && engine.toolsReady ? "All four are ready" : app.starting ? "Starting" : "Something is not ready")
         }
         VStack(spacing: 0) {
             part(1, "You", "type what you want, in your own words.", ok: true, status: app.userName) { EmptyView() }

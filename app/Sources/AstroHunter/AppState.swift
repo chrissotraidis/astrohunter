@@ -380,7 +380,10 @@ final class AppState: ObservableObject {
         Task { await boot() }
     }
 
-    /// Find the engine and the tools, then start the engine if everything is in place.
+    /// True when the app can open its main screens: either Codex or the direct local MCP tools server is ready.
+    var appReady: Bool { engine.ready || engine.directToolsReady }
+
+    /// Find the engine and the tools, then start the direct tools server and (when present) Codex.
     func boot() async {
         Task { await Updates.shared.check() }
         Perf.rehearseNotice()
@@ -392,58 +395,64 @@ final class AppState: ObservableObject {
         if !quick { await setup.detect() }
         // After an update the tools may need new parts. Fetch them without asking, since nothing else works until then.
         if onboarded, !setup.toolsReady, setup.uv != nil, setup.toolsSource != nil { await setup.prepareTools() }
+        if setup.toolsReady {
+            await engine.startTools(toolsBinary: setup.toolsBinary, path: setup.path)
+        }
         if let codex = setup.codex, setup.toolsReady {
             await engine.start(codex: codex, toolsBinary: setup.toolsBinary, path: setup.path, extraServers: toolServers)
+        }
+        refreshAPIKeys()
+        if appReady {
+            reconcileModels()
             if engine.ready {
-                reconcileModels()
                 if let read = try? await engine.request("account/rateLimits/read"), let limits = read["rateLimits"] as? JSON {
                     chat.usageLeft = ChatModel.left(limits)
                 }
-                // After a restart, come back to the chat that was open.
-                let open = (chat.threads + chat.generalThreads).first { $0.id == chat.active }
-                await chat.open(project: store.current?.path)
-                if let project = store.current { store.open(project) }
-                if let open { await chat.select(open) }
-                chat.timed.restore()
-                Perf.log("launch: engine and chats ready in \(Int(Date().timeIntervalSince(launched) * 1000)) ms")
-                Perf.label = "idle"
-                Task { @MainActor in await chat.prefetchRecent() }
-                if Perf.tour { Task { @MainActor in await measureTour() } }
-                // For checks: open AstroHunter.app --args -openProject <folder> -openTab Notes opens that project on that tab.
-                let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
-                if let folder = arguments["openProject"] as? String {
-                    store.register(path: folder)
-                    if let project = store.projects.first(where: { $0.path == folder }) {
-                        self.open(project)
-                        if let name = arguments["openTab"] as? String, let tab = WorkTab(rawValue: name) { self.tab = tab }
-                        // For checks: -openDecide YES opens the star's decision on its Sky page.
-                        if (arguments["openDecide"] as? String) == "YES" { self.openDecide() }
-                    }
-                }
-                // For checks: -openPage settings (or toolbox, new, home, welcome, scorecard) opens that page at launch, -settingsPart "Data and keys"
-                // picks the part of Settings, -hideSidebar YES hides the sidebar, and -windowSize 1440x900 sizes the window.
-                if let part = (arguments["settingsPart"] as? String).flatMap(SettingsSection.init(rawValue:)) { settingsSection = part }
-                if (arguments["hideSidebar"] as? String) == "YES" { sidebarVisible = false }
-                switch arguments["openPage"] as? String {
-                case "settings": show(.settings)
-                case "toolbox": show(.toolbox)
-                case "new": startProject()
-                case "home": goHome()
-                case "chat": newChat()
-                case "welcome": showWelcome = true
-                case "scorecard": goHome(); testPicking = true
-                default: break
-                }
-                if let size = (arguments["windowSize"] as? String)?.split(separator: "x").compactMap({ Double($0) }), size.count == 2,
-                   let window = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain }) {
-                    let top = Double(window.screen?.visibleFrame.maxY ?? 900)
-                    window.setFrame(NSRect(x: 0, y: top - size[1], width: size[0], height: size[1]), display: true)
-                }
-                // A scripted run (open AstroHunter.app --args -startTimedResearch 120) starts a timed session on its own.
-                // The argument lives only for this launch, so nothing is saved.
-                let minutes = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)["startTimedResearch"]
-                if let minutes = (minutes as? String).flatMap(Int.init) ?? minutes as? Int, minutes > 0 { startTimedResearch(minutes: minutes) }
             }
+            // After a restart, come back to the chat that was open.
+            let open = (chat.threads + chat.generalThreads).first { $0.id == chat.active }
+            await chat.open(project: store.current?.path)
+            if let project = store.current { store.open(project) }
+            if let open { await chat.select(open) }
+            if engine.ready { chat.timed.restore() }
+            Perf.log("launch: tools and chats ready in \(Int(Date().timeIntervalSince(launched) * 1000)) ms")
+            Perf.label = "idle"
+            if engine.ready { Task { @MainActor in await chat.prefetchRecent() } }
+            if Perf.tour { Task { @MainActor in await measureTour() } }
+            // For checks: open AstroHunter.app --args -openProject <folder> -openTab Notes opens that project on that tab.
+            let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+            if let folder = arguments["openProject"] as? String {
+                store.register(path: folder)
+                if let project = store.projects.first(where: { $0.path == folder }) {
+                    self.open(project)
+                    if let name = arguments["openTab"] as? String, let tab = WorkTab(rawValue: name) { self.tab = tab }
+                    // For checks: -openDecide YES opens the star's decision on its Sky page.
+                    if (arguments["openDecide"] as? String) == "YES" { self.openDecide() }
+                }
+            }
+            // For checks: -openPage settings (or toolbox, new, home, welcome, scorecard) opens that page at launch, -settingsPart "Data and keys"
+            // picks the part of Settings, -hideSidebar YES hides the sidebar, and -windowSize 1440x900 sizes the window.
+            if let part = (arguments["settingsPart"] as? String).flatMap(SettingsSection.init(rawValue:)) { settingsSection = part }
+            if (arguments["hideSidebar"] as? String) == "YES" { sidebarVisible = false }
+            switch arguments["openPage"] as? String {
+            case "settings": show(.settings)
+            case "toolbox": show(.toolbox)
+            case "new": startProject()
+            case "home": goHome()
+            case "chat": newChat()
+            case "welcome": showWelcome = true
+            case "scorecard": goHome(); testPicking = true
+            default: break
+            }
+            if let size = (arguments["windowSize"] as? String)?.split(separator: "x").compactMap({ Double($0) }), size.count == 2,
+               let window = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain }) {
+                let top = Double(window.screen?.visibleFrame.maxY ?? 900)
+                window.setFrame(NSRect(x: 0, y: top - size[1], width: size[0], height: size[1]), display: true)
+            }
+            // A scripted run (open AstroHunter.app --args -startTimedResearch 120) starts a timed session on its own.
+            // The argument lives only for this launch, so nothing is saved.
+            let minutes = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)["startTimedResearch"]
+            if let minutes = (minutes as? String).flatMap(Int.init) ?? minutes as? Int, minutes > 0 { startTimedResearch(minutes: minutes) }
         }
         starting = false
         // Started from what the last check found: check again now, for the next start and for Settings.
@@ -478,7 +487,7 @@ final class AppState: ObservableObject {
     func updateRecord(of path: String, stoppedDuring stage: String? = nil) async {
         var arguments: JSON = ["project": path]
         if let stage { arguments["stopped_during"] = stage }
-        guard engine.ready, (try? await engine.callTool("document_project", arguments)) != nil else { return }
+        guard engine.toolsReady, (try? await engine.callTool("document_project", arguments)) != nil else { return }
         if store.current?.path == path { MarkdownText.warm(path + "/RESEARCH.md") }
     }
 
@@ -674,7 +683,7 @@ final class AppState: ObservableObject {
         panel.allowedContentTypes = [.zip]
         panel.message = "The case record, notes and reports, with the archive files, so it can be checked offline."
         guard panel.runModal() == .OK, let out = panel.url else { return nil }
-        if engine.ready { _ = try? await engine.callTool("document_project", ["project": project.path]) }
+        if engine.toolsReady { _ = try? await engine.callTool("document_project", ["project": project.path]) }
         try? FileManager.default.removeItem(at: out)
         // The case goes with its archive files, so a colleague can check every measurement offline against its SHA-256.
         // The files are public and a position is the target's name, so nothing there is private.
@@ -707,7 +716,7 @@ final class AppState: ObservableObject {
         let path = project.path
         publishing = (path, .checking)
         func set(_ step: PublishStep) { if publishing?.path == path { publishing = (path, step) } }
-        guard engine.ready, (try? await engine.callTool("document_project", ["project": path])) != nil,
+        guard engine.toolsReady, (try? await engine.callTool("document_project", ["project": path])) != nil,
               let reply = try? await engine.callTool("check_before_publishing", ["project": path]),
               let info = (try? JSONSerialization.jsonObject(with: Data(reply.utf8))) as? JSON else {
             return set(.failed("AstroHunter could not check the project first. Try again once the engine is running."))
@@ -962,7 +971,7 @@ final class AppState: ObservableObject {
     /// Rebuild the search report from the project's records and show it, when its project is the one open.
     /// The agent's own advice in it is kept.
     func writeReport(_ path: String) async {
-        guard engine.ready, let reply = try? await engine.callTool("write_report", ["project": path]),
+        guard engine.toolsReady, let reply = try? await engine.callTool("write_report", ["project": path]),
               let info = (try? JSONSerialization.jsonObject(with: Data(reply.utf8))) as? JSON, let file = info["written"] as? String else { return }
         Notify.say("The search report is ready", store.projects.first { $0.path == path }?.name ?? "A project")
         store.reloadIfChanged()
