@@ -189,8 +189,10 @@ private struct AccountSettings: View {
     /// Whose account a second opinion runs on, as one sentence.
     private var opinionCost: String {
         guard let id = app.secondModelID else { return "" }
-        if app.onThisAccount(id) { return withKey ? "It is billed to your API key." : "It runs on your ChatGPT plan, and waits while under \(AppState.opinionFloor)% is left." }
-        return "It runs on an official provider API."
+        if ModelInfo.viaAnthropicAPI(id) { return "It is billed to your Anthropic API key." }
+        if ModelInfo.viaOpenAIAPI(id) { return "It is billed to your OpenAI API key." }
+        if ModelInfo.viaLocalAPI(id) { return "It runs locally on this Mac with zero API spend." }
+        return withKey ? "It is billed to your API key." : "It runs on your ChatGPT plan, and waits while under \(AppState.opinionFloor)% is left."
     }
 
     var body: some View {
@@ -210,6 +212,7 @@ private struct AccountSettings: View {
         }
         account
         ClaudeAccount()
+        LocalModelAccount()
         Text("The search inside AstroHunter runs through Codex using your ChatGPT account or an OpenAI API key. With Claude alone, search from Claude Code and decide here.")
             .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
 
@@ -321,6 +324,13 @@ private struct AccountSettings: View {
             .padding(14)
             if engine.account == nil, setup.codex != nil, engine.running, !signingIn {
                 APIKeySignIn().padding(.leading, 70).padding(.trailing, 14).padding(.bottom, 12)   // aligns under the name
+            } else if engine.isChatGPTSubscription {
+                Hairline()
+                KeyRow(name: "openai_api_key", service: "OpenAI", title: "OpenAI API key (optional)", field: "key", get: "Get a key",
+                       note: "Adds direct OpenAI second opinions while keeping ChatGPT for interactive chats.",
+                       link: "https://platform.openai.com/api-keys") {
+                    app.refreshAPIKeys()
+                }
             }
         }
         .panel()
@@ -401,6 +411,8 @@ private struct ClaudeAccount: View {
     @State private var busy = false
     @State private var problem: String?
 
+    private var givesOpinions: Bool { app.secondModelID.map(ModelInfo.viaAnthropicAPI) ?? false }
+
     var body: some View {
         VStack(spacing: 0) {
             HStack(alignment: .center, spacing: 14) {
@@ -426,6 +438,22 @@ private struct ClaudeAccount: View {
                 }
             }
             .padding(14)
+            Hairline()
+            KeyRow(name: "anthropic_api_key", service: "Anthropic", title: "Anthropic API key (optional)", field: "key", get: "Get a key",
+                   note: "Runs fast Claude Sonnet and Haiku second opinions over Anthropic's official API, billed per use.",
+                   link: "https://console.anthropic.com/settings/keys") {
+                app.refreshAPIKeys()
+            }
+            if app.hasAnthropicKey {
+                Hairline()
+                SettingRow(title: "Claude second opinions",
+                           note: givesOpinions ? "\(app.secondModelName) gives an opinion on each find a person will see."
+                           : "Use Claude Sonnet 5.5 over Anthropic's official API for an independent maker's opinion.") {
+                    if givesOpinions { StatusWord(ok: true, text: "In use") } else {
+                        Button("Use Claude Sonnet") { app.secondModelID = ModelInfo.anthropicAPI[0].id; app.modelNotice = nil }.buttonStyle(SecondaryButton())
+                    }
+                }
+            }
             if let claude = setup.claude {
                 if setup.toolsReady {
                     Hairline()
@@ -454,6 +482,113 @@ private struct ClaudeAccount: View {
         connected = await ClaudeCode.connected(claude)
         app.searchesFromClaude = connected == true
         busy = false
+    }
+}
+
+/// Optional local vision model (Ollama, LM Studio, MLX) for free, offline second opinions.
+/// Only loopback addresses are accepted, and port 10100 (OpenCodex) is blocked.
+private struct LocalModelAccount: View {
+    @EnvironmentObject var app: AppState
+    @State private var editing = false
+    @State private var urlText = ""
+    @State private var modelText = ""
+    @State private var checking = false
+    @State private var said: (text: String, bad: Bool)?
+
+    private var inUse: Bool { app.secondModelID == "local/\(app.localModel)" && app.hasLocalModel }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .center, spacing: 14) {
+                Glyph(name: "desktopcomputer", size: 16 * Theme.scale, weight: .medium).foregroundStyle(Theme.tan)
+                    .frame(width: 42, height: 42).background(Circle().fill(Theme.tan.opacity(0.13))).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Local vision model").font(.system(size: 15 * Theme.scale, weight: .semibold))
+                    if app.hasLocalModel {
+                        Label("\(app.localModel) on \(app.localBaseURL)", systemImage: "checkmark.seal.fill")
+                            .font(.system(size: 12.5 * Theme.scale, weight: .medium)).foregroundStyle(Theme.green)
+                    } else {
+                        Text("Optional · Ollama, LM Studio or MLX").font(.system(size: 12.5 * Theme.scale, weight: .medium)).foregroundStyle(Theme.faint)
+                    }
+                    Text("Runs second opinions on this Mac with zero API spend and zero account risk.")
+                        .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.dim).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 8)
+                if app.hasLocalModel, !editing {
+                    if inUse {
+                        StatusWord(ok: true, text: "Second opinions")
+                    } else {
+                        Button("Use for opinions") { app.secondModelID = "local/\(app.localModel)"; app.modelNotice = nil }.buttonStyle(SecondaryButton())
+                    }
+                    Button("Edit") { openEditor() }.buttonStyle(SecondaryButton())
+                    Button("Remove") {
+                        Keys.write("local_base_url", "")
+                        Keys.write("local_model", "")
+                        said = nil
+                        app.refreshAPIKeys()
+                    }
+                    .buttonStyle(SecondaryButton())
+                } else if !editing {
+                    Button("Set up") { openEditor() }.buttonStyle(SecondaryButton())
+                }
+            }
+            .padding(14)
+            if editing {
+                Hairline()
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        TextField("http://127.0.0.1:11434/v1", text: $urlText).field().font(.system(size: 13 * Theme.scale)).frame(maxWidth: 260)
+                        TextField("Model name (e.g. qwen2.5-vl)", text: $modelText).field().font(.system(size: 13 * Theme.scale)).frame(maxWidth: 220)
+                        if checking { TransitIndicator() } else {
+                            Button("Save", action: save).buttonStyle(PrimaryButton())
+                                .disabled(urlText.trimmingCharacters(in: .whitespaces).isEmpty || modelText.trimmingCharacters(in: .whitespaces).isEmpty)
+                        }
+                        Button("Cancel") { editing = false; said = nil }.buttonStyle(SecondaryButton()).disabled(checking)
+                    }
+                    if let said {
+                        Label(said.text, systemImage: said.bad ? "exclamationmark.triangle" : "checkmark.circle.fill")
+                            .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(said.bad ? Theme.amber : Theme.green)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(.horizontal, 14).padding(.vertical, 10)
+            }
+        }
+        .panel()
+    }
+
+    private func openEditor() {
+        urlText = app.localBaseURL.isEmpty ? "http://127.0.0.1:11434/v1" : app.localBaseURL
+        modelText = app.localModel
+        said = nil
+        editing = true
+    }
+
+    private func save() {
+        let model = modelText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let base = Keys.allowedLocalURL(urlText) else {
+            said = ("Use a local address such as http://127.0.0.1:11434/v1. Port 10100 (OpenCodex) is blocked.", true)
+            return
+        }
+        guard !model.isEmpty else { return }
+        checking = true
+        Task {
+            var reachable = false
+            if let probe = URL(string: base.absoluteString + "/models") {
+                var req = URLRequest(url: probe, timeoutInterval: 4)
+                req.httpMethod = "GET"
+                if let (_, resp) = try? await URLSession.shared.data(for: req), (resp as? HTTPURLResponse)?.statusCode == 200 {
+                    reachable = true
+                }
+            }
+            checking = false
+            Keys.write("local_base_url", base.absoluteString)
+            Keys.write("local_model", model)
+            app.refreshAPIKeys()
+            editing = false
+            said = reachable ? ("Connected to \(base.absoluteString).", false)
+                : ("Saved. Start your local server before running second opinions.", false)
+        }
     }
 }
 
@@ -794,6 +929,7 @@ private struct OpenDataKeys: View {
 /// and Save asks the key's own service whether it takes it before keeping it.
 private struct KeyRow: View {
     let name: String, service: String, title: String, field: String, get: String, note: String, link: String
+    var onChange: (() -> Void)? = nil
     @State private var value = ""
     @State private var saved = false
     @State private var adding = false
@@ -818,7 +954,7 @@ private struct KeyRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if saved, !adding {
                     Button("Replace") { value = ""; said = nil; adding = true }.buttonStyle(SecondaryButton())
-                    Button("Remove") { Keys.write(name, ""); saved = !Keys.read(name).isEmpty; said = nil }.buttonStyle(SecondaryButton())
+                    Button("Remove") { Keys.write(name, ""); saved = !Keys.read(name).isEmpty; said = nil; onChange?() }.buttonStyle(SecondaryButton())
                         .help("Takes the \(field) off this Mac.")
                 } else if !adding {
                     Button("Add") { said = nil; adding = true }.buttonStyle(SecondaryButton())
@@ -870,6 +1006,7 @@ private struct KeyRow: View {
             saved = !Keys.read(name).isEmpty
             value = ""
             adding = false
+            onChange?()
             said = taken == true ? ("\(service) accepted the \(field).", false)
                 : ("Saved. \(service) could not be reached to check it, so the next search will show whether it works.", false)
         }
@@ -1081,7 +1218,8 @@ private struct RunSettings: View {
         }
         VStack(spacing: 0) {
             SettingRow(title: "\(engine.models.count) official models from Codex",
-                       note: "AstroHunter connects directly to official provider endpoints and never routes through third-party proxies.") {
+                       note: app.hasAnthropicKey ? "Anthropic's official API is also connected for Claude second opinions."
+                        : "AstroHunter connects directly to official provider endpoints and never routes through third-party proxies.") {
                 Button("Accounts") { app.settingsSection = .account }.buttonStyle(SecondaryButton())
             }
             if engine.ready {

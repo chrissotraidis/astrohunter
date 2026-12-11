@@ -84,3 +84,13 @@ Each goal is done when its check passes (offline tests, Swift tests, and in the 
 - Removed `tests/test_claude_code_opinion.py`.
 - **Checked:** `uv run pytest -q` (64 passed, 5 deselected), Python 3.11 `compileall`, `cd app && swift build && swift test` (25 executed, 1 skipped, 0 failures), `scripts/check_human_authors.sh`.
 - **Not checked yet:** Live `claude mcp add` against an installed Claude Code CLI.
+
+### 2026-12-11 · S3, direct official APIs for second opinions and Settings › Check
+
+- Replaced the OpenCodex router in `src/astrohunter/review.py` and `src/astrohunter/sky_review.py` with direct HTTPS callers to OpenAI (`https://api.openai.com/v1/responses`), Anthropic (`https://api.anthropic.com/v1/messages`), and an explicitly configured loopback OpenAI-compatible local server (`ASTROHUNTER_LOCAL_URL` / `local_base_url`, refusing non-loopback hosts and port `10100`), with bounded retries (`post_with_retry`) and explicit refusal of deprecated routed/CLI prefixes (`claude-code/`, `primary/`, `opencode-go/`). Left `sky_review.QUESTION` and `QUESTION_VERSION` unchanged.
+- Extended `Keys` in `Core.swift` with `has(_:)`, `allowedLocalURL(_:)`, and `accepted(_:_:)` validation for `openai_api_key` and `anthropic_api_key`; saved OpenAI key in `keys.json` (mode 600) on API-key sign-in in `Engine.swift`; added `ModelInfo.anthropicAPI`, `openAIAPI`, `localModel`, `viaDirectAPI`, and `harnessName`.
+- Added `DirectAPI.describe` in `ClaudeCode.swift` using AstroHunter's NEOWISE test picture for Settings › Check; wired `AppState.checkModel`, `opinionChoices`, `refreshAPIKeys`, and `reconcileModels`.
+- Added optional OpenAI API key, Anthropic API key + `Use Claude Sonnet`, and Local vision model (`LocalModelAccount`) cards in `SettingsView.swift`.
+- Added `tests/test_direct_api.py` (including source-scan guardrail confirming zero `127.0.0.1:10100`, `lidge-jun/opencodex`, `"-p", "--safe-mode"`, or `ask_claude_code` remain in `src/` or `app/`).
+- **Checked:** `uv run pytest -q` (71 passed, 5 deselected, including `test_direct_api.py` and `test_app_spacing.py`), Python 3.11 `compileall`, `cd app && swift build && swift test` (26 executed, 1 skipped, 0 failures), `scripts/check_human_authors.sh`.
+- **Not checked yet:** Live OpenAI / Anthropic API key validation and live local vision server; visual Settings press-through (scheduled in S11).

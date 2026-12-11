@@ -53,6 +53,21 @@ final class AppState: ObservableObject {
     @Published var searchesFromClaude = UserDefaults.standard.bool(forKey: "searchesFromClaude") {
         didSet { UserDefaults.standard.set(searchesFromClaude, forKey: "searchesFromClaude") }
     }
+    /// Official provider API keys kept in keys.json (mode 600), used for direct second opinions.
+    @Published var hasOpenAIKey = Keys.has("openai_api_key")
+    @Published var hasAnthropicKey = Keys.has("anthropic_api_key")
+    /// Optional local OpenAI-compatible vision server (Ollama, LM Studio, MLX) for free offline second opinions.
+    @Published var localBaseURL = Keys.read("local_base_url")
+    @Published var localModel = Keys.read("local_model")
+    var hasLocalModel: Bool { Keys.allowedLocalURL(localBaseURL) != nil && !localModel.isEmpty }
+
+    func refreshAPIKeys() {
+        hasOpenAIKey = Keys.has("openai_api_key")
+        hasAnthropicKey = Keys.has("anthropic_api_key")
+        localBaseURL = Keys.read("local_base_url")
+        localModel = Keys.read("local_model")
+        reconcileModels()
+    }
     /// Whole searches under way ("Find and report back"): the chat each runs in, and its project's folder.
     @Published var investigating: [String: String] = [:]
     /// The search report on show, as a file, or nil.
@@ -147,9 +162,14 @@ final class AppState: ObservableObject {
     @Published var modelCheck: [String: (ok: Bool, text: String)] = [:]
     private var checkJobs: [String: String] = [:]
 
-    /// Ask a model what one NEOWISE picture shows, in a throwaway chat, to see that it answers and can read images.
+    /// Ask a model what one NEOWISE picture shows, in a throwaway chat or via direct API, to see that it answers and can read images.
     func checkModel(_ id: String) {
         guard let picture = Bundle.main.resourceURL?.appendingPathComponent("tour/wise0855-s1.jpg").path else { return }
+        if ModelInfo.viaDirectAPI(id) {
+            modelCheck[id] = (true, "Asking…")
+            Task { @MainActor in modelCheck[id] = await DirectAPI.describe(model: id, picture: picture) }
+            return
+        }
         guard engine.ready else { return }
         modelCheck[id] = (true, "Asking…")
         Task { @MainActor in
@@ -168,8 +188,14 @@ final class AppState: ObservableObject {
 
     /// The models a second opinion is asked of, in order: the person's choice, then AstroHunter's order, keeping only
     /// models on offer that read images and have not failed this run.
-    /// Every model a second opinion can be asked of: the engine's that read images.
-    var opinionChoices: [ModelInfo] { engine.models.filter(\.readsImages) }
+    /// Every model a second opinion can be asked of: direct official APIs (Anthropic, OpenAI), an optional local vision
+    /// server, and Codex's own models that read images.
+    var opinionChoices: [ModelInfo] {
+        (hasAnthropicKey ? ModelInfo.anthropicAPI : [])
+            + (hasOpenAIKey ? ModelInfo.openAIAPI : [])
+            + (hasLocalModel ? [ModelInfo.localModel(localModel)] : [])
+            + engine.models.filter(\.readsImages)
+    }
 
     var secondOpinionModels: [String] {
         let offered = Set(opinionChoices.map(\.id))
@@ -192,18 +218,25 @@ final class AppState: ObservableObject {
 
     /// After the model list loads: silently replace any saved model that is no longer offered (including legacy routed IDs).
     func reconcileModels() {
-        guard !engine.models.isEmpty else { return }
         let offered = Set(engine.models.map(\.id))
-        if let id = modelID, !offered.contains(id) || ModelInfo.unsupported(id) {
+        if !engine.models.isEmpty, let id = modelID, !offered.contains(id) || ModelInfo.unsupported(id) {
             modelID = nil
         }
-        if secondModelID == nil || !opinionChoices.contains(where: { $0.id == secondModelID }) || ModelInfo.unsupported(secondModelID ?? "") {
+        let validSecond = secondModelID.map { id in
+            opinionChoices.contains(where: { $0.id == id }) && (!ModelInfo.unsupported(id) || ModelInfo.viaDirectAPI(id))
+        } ?? false
+        if !validSecond {
             if let next = ModelInfo.secondOpinionOrder.first(where: { id in opinionChoices.contains { $0.id == id && $0.readsImages } })
-                ?? opinionChoices.first(where: { $0.readsImages && $0.id != (modelID ?? engine.defaultModel) })?.id {
+                ?? opinionChoices.first(where: { $0.readsImages && $0.id != (modelID ?? engine.defaultModel) })?.id
+                ?? opinionChoices.first(where: \.readsImages)?.id {
                 secondModelID = next
+            } else if secondModelID != nil {
+                secondModelID = nil
             }
         }
-        recentModels.removeAll { !offered.contains($0) || ModelInfo.unsupported($0) }
+        if !engine.models.isEmpty {
+            recentModels.removeAll { !offered.contains($0) || ModelInfo.unsupported($0) }
+        }
         modelNotice = nil
     }
     @Published var effort: String? = UserDefaults.standard.string(forKey: "effort") {
@@ -978,8 +1011,8 @@ final class AppState: ObservableObject {
     /// Why second opinions are waiting, when the account they are billed to is nearly used up.
     @Published private(set) var opinionsWaiting: String?
 
-    /// Whether a model draws on the Codex sign-in rather than a separate account.
-    func onThisAccount(_ model: String) -> Bool { !model.contains("/") }
+    /// Whether a model draws on the Codex sign-in (rather than a direct Anthropic, OpenAI or local endpoint).
+    func onThisAccount(_ model: String) -> Bool { !ModelInfo.viaDirectAPI(model) }
 
     /// Queue a chat for a short name, written by the agent model from the message it began with.
     func nameLater(_ chat: String, _ text: String) {

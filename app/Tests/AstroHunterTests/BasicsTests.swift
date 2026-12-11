@@ -104,4 +104,21 @@ final class BasicsTests: XCTestCase {
         XCTAssertTrue(clean.contains("version 0.2.0, 12.5 m"))
         XCTAssertTrue(clean.contains("~/AstroHunter/x"))
     }
+
+    func testAllowedLocalURLAndDirectAPIHelpers() {
+        XCTAssertEqual(Keys.allowedLocalURL("http://127.0.0.1:11434/v1/")?.absoluteString, "http://127.0.0.1:11434/v1")
+        XCTAssertEqual(Keys.allowedLocalURL("http://localhost:1234/v1")?.absoluteString, "http://localhost:1234/v1")
+        XCTAssertNil(Keys.allowedLocalURL("http://127.0.0.1:10100/v1"))
+        XCTAssertNil(Keys.allowedLocalURL("https://example.com/v1"))
+        XCTAssertNil(Keys.allowedLocalURL("file:///etc/passwd"))
+
+        XCTAssertTrue(ModelInfo.viaDirectAPI("anthropic/claude-sonnet-5-5"))
+        XCTAssertTrue(ModelInfo.viaDirectAPI("openai/gpt-6-luna"))
+        XCTAssertTrue(ModelInfo.viaDirectAPI("local/qwen2.5-vl"))
+        XCTAssertFalse(ModelInfo.viaDirectAPI("gpt-6-luna"))
+        XCTAssertEqual(ModelInfo.harnessName("anthropic/claude-sonnet-5-5"), "Anthropic API")
+        XCTAssertEqual(ModelInfo.harnessName("openai/gpt-6-luna"), "OpenAI API")
+        XCTAssertEqual(ModelInfo.harnessName("local/qwen2.5-vl"), "Local server")
+        XCTAssertEqual(ModelInfo.harnessName("gpt-6-luna"), "Codex")
+    }
 }

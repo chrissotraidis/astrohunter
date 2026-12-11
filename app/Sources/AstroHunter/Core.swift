@@ -168,14 +168,26 @@ enum Shell {
     }
 }
 
-/// Free keys and tokens that some open data services ask for. They sit in one file only this person can read, where
-/// the tools look for them (src/astrohunter/national.py, access_key).
+/// API keys and open-data tokens kept in one file only this person can read (mode 600), where the tools look for them
+/// (src/astrohunter/system.py, access_key).
 enum Keys {
     static var file: URL { Paths.support.appendingPathComponent("keys.json") }
 
     static func read(_ name: String) -> String {
         guard let data = try? Data(contentsOf: file), let all = try? JSONSerialization.jsonObject(with: data) as? [String: String] else { return "" }
         return all[name] ?? ""
+    }
+
+    static func has(_ name: String) -> Bool { !read(name).isEmpty }
+
+    /// Validate a local OpenAI-compatible vision server URL (Ollama, LM Studio, MLX): loopback only, never port 10100 (OpenCodex).
+    nonisolated static func allowedLocalURL(_ raw: String) -> URL? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        guard let url = URL(string: trimmed),
+              let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme),
+              let host = url.host?.lowercased(), ["127.0.0.1", "localhost", "::1"].contains(host),
+              url.port != 10100 else { return nil }
+        return url
     }
 
     static func write(_ name: String, _ value: String) {
@@ -188,22 +200,23 @@ enum Keys {
     }
 
     /// Whether a key's own service takes it: true, false, or nil when the service gave no clear answer. The key goes
-    /// to that service and nowhere else. Denmark's token is tried on a question about its ground model, which the
-    /// service answers only for a known token; OpenAlex refuses an unknown key outright.
+    /// to that service and nowhere else.
     static func accepted(_ name: String, _ key: String) async -> Bool? {
         var request: URLRequest
         switch name {
-        case "dataforsyningen":
-            var parts = URLComponents(string: "https://api.dataforsyningen.dk/dhm_wcs_DAF")
-            parts?.queryItems = [URLQueryItem(name: "service", value: "WCS"), URLQueryItem(name: "version", value: "1.0.0"),
-                                 URLQueryItem(name: "request", value: "DescribeCoverage"), URLQueryItem(name: "coverage", value: "dhm_terraen"),
-                                 URLQueryItem(name: "token", value: key)]
-            guard let url = parts?.url else { return nil }
-            request = URLRequest(url: url)
         case "openalex":
             guard let url = URL(string: "https://api.openalex.org/works?per-page=1&select=id") else { return nil }
             request = URLRequest(url: url)
             request.setValue("Bearer " + key, forHTTPHeaderField: "Authorization")
+        case "openai_api_key":
+            guard let url = URL(string: "https://api.openai.com/v1/models") else { return nil }
+            request = URLRequest(url: url)
+            request.setValue("Bearer " + key, forHTTPHeaderField: "Authorization")
+        case "anthropic_api_key":
+            guard let url = URL(string: "https://api.anthropic.com/v1/models") else { return nil }
+            request = URLRequest(url: url)
+            request.setValue(key, forHTTPHeaderField: "x-api-key")
+            request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
         default:
             return nil
         }
@@ -410,9 +423,44 @@ struct ModelInfo: Identifiable, Hashable {
         return id.contains("/") || ["google", "gemini", "antigravity"].contains { id.contains($0) }
     }
 
-    /// The preferred second-opinion order: Claude Sonnet over Anthropic's official API, else GPT-6 Luna over OpenAI's
-    /// official API, else Codex's own GPT-6 Luna.
+    /// The preferred second-opinion order (SAFE_LOOP S3): Claude Sonnet over Anthropic's official API when a key is
+    /// set, else GPT-6 Luna over OpenAI's official API, else Codex's own GPT-6 Luna.
     static let secondOpinionOrder = ["anthropic/claude-sonnet-5-5", "openai/gpt-6-luna", "gpt-6-luna"]
+
+    /// Claude models asked directly over Anthropic's official Messages API with an Anthropic API key (SAFE_LOOP S3).
+    static let anthropicAPI = [
+        ModelInfo(id: "anthropic/claude-sonnet-5-5", name: "Claude Sonnet 5.5 (Anthropic API)", readsImages: true, hearsAudio: false,
+                  isDefault: false, efforts: [], defaultEffort: nil),
+        ModelInfo(id: "anthropic/claude-haiku-5-5", name: "Claude Haiku 5.5 (Anthropic API)", readsImages: true, hearsAudio: false,
+                  isDefault: false, efforts: [], defaultEffort: nil),
+    ]
+
+    /// OpenAI vision models asked directly over OpenAI's official Responses API with an OpenAI API key (SAFE_LOOP S3).
+    static let openAIAPI = [
+        ModelInfo(id: "openai/gpt-6-luna", name: "GPT-6 Luna (OpenAI API)", readsImages: true, hearsAudio: false,
+                  isDefault: false, efforts: [], defaultEffort: nil),
+        ModelInfo(id: "openai/gpt-5.4-mini", name: "GPT-5.4 mini (OpenAI API)", readsImages: true, hearsAudio: false,
+                  isDefault: false, efforts: [], defaultEffort: nil),
+    ]
+
+    static func viaDirectAPI(_ id: String) -> Bool { id.hasPrefix("anthropic/") || id.hasPrefix("openai/") || id.hasPrefix("local/") }
+    static func viaAnthropicAPI(_ id: String) -> Bool { id.hasPrefix("anthropic/") }
+    static func viaOpenAIAPI(_ id: String) -> Bool { id.hasPrefix("openai/") }
+    static func viaLocalAPI(_ id: String) -> Bool { id.hasPrefix("local/") }
+
+    /// Which official harness or direct endpoint runs a model, shown transparently in Settings and the chat box.
+    nonisolated static func harnessName(_ id: String) -> String {
+        if id.hasPrefix("claude/") { return "Claude Code" }
+        if id.hasPrefix("anthropic/") { return "Anthropic API" }
+        if id.hasPrefix("openai/") { return "OpenAI API" }
+        if id.hasPrefix("local/") { return "Local server" }
+        return "Codex"
+    }
+
+    static func localModel(_ name: String) -> ModelInfo {
+        ModelInfo(id: "local/\(name)", name: "\(name) (Local)", readsImages: true, hearsAudio: false,
+                  isDefault: false, efforts: [], defaultEffort: nil)
+    }
 
     /// Who makes a model, from its id: "anthropic/claude-sonnet-5-5" and "openai/gpt-6-luna" give "claude" and "gpt".
     static func maker(_ id: String) -> String {

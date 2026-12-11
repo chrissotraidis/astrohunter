@@ -3,8 +3,8 @@
 Every model gets the same evidence packet: pictures drawn from the case (the light curve around each revealed window,
 or the seasons of a blink with their rings), the measurements, and what the catalogues and checks found. It never
 sees another model's opinion. The question is versioned, and each opinion is kept with the provider, the model, the
-question's version and the observations the model says it relied on. Asking goes through Dighouse's routes in
-review.py: the OpenCodex router on this computer, or Claude Code.
+question's version and the observations the model says it relied on. Asking goes straight to official provider APIs
+(OpenAI, Anthropic) or an explicitly configured local vision server in review.py.
 """
 
 from __future__ import annotations
@@ -114,17 +114,9 @@ def evidence(p: Project) -> tuple[list[str], str, list[str]]:
     return images, "\n".join(lines), sorted(set(shown))
 
 
-def ask_raw(model: str, images: list[str], question: str) -> str:
-    """The model's reply text."""
-    if model.startswith("claude-code/"):
-        raise RuntimeError("Claude Code CLI wrapping is removed to protect your Claude account. Use the official Anthropic API instead.")
-    content = [{"type": "input_text", "text": question}] + [{"type": "input_image", "image_url": u} for u in images]
-    r = review._client.post(review.ROUTER, json={"model": model, "input": [{"role": "user", "content": content}], "stream": False})
-    d = r.json()
-    text = d.get("output_text") or "".join(c.get("text", "") for o in d.get("output", []) for c in (o.get("content") or []) if isinstance(c, dict))
-    if not text:
-        raise RuntimeError(str(d.get("error") or f"HTTP {r.status_code}")[:300])
-    return text
+def ask_raw(model: str, images: list[str], question: str, project: Project | None = None) -> str:
+    """The model's reply text, asked straight through official OpenAI, Anthropic, or local vision APIs."""
+    return review.ask_raw(model, images, question, project=project)
 
 
 def not_allowed(p: Project, name: str) -> str:
@@ -156,7 +148,7 @@ def second_opinion(project: str, models: list[tuple[str, str]]) -> dict:
         except Exception as exc:
             tried.append({"model": name, "reason": str(exc)[:200]})
             continue
-        opinion = {"model": name, "model_id": model, "provider": "OpenAI API",
+        opinion = {"model": name, "model_id": model, "provider": review.provider_name(model),
                    "question_version": QUESTION_VERSION, "agrees": bool(v.get("agrees")), "summary": str(v.get("what_it_shows", ""))[:200],
                    "note": str(v.get("note", ""))[:300], "cited": [c for c in v.get("cited", []) if c in shown], "shown": shown,
                    "asked": dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat()}
