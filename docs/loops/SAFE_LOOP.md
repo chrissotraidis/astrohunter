@@ -153,3 +153,16 @@ Each goal is done when its check passes (offline tests, Swift tests, and in the 
 - Added `tests/test_spend_and_agent.py` and a real loopback HTTP socket test of `astrohunter-agent` in `tests/test_security_hygiene.py`.
 - **Checked:** `uv sync`, `uv run pytest -q` (83 passed, 5 deselected), `uv run python scripts/measure_api_cost.py --dry-run`, `uv run astrohunter-agent --help`, Python 3.11 `compileall`, `scripts/check_human_authors.sh`.
 - **Not checked yet:** Live paid API runs of `astrohunter-agent` and `scripts/measure_api_cost.py` (no API key charged during this loop).
+
+### 2026-12-11 · S11, docs, parity pass, version 0.4.0, full QA, and test-copy check
+
+- Fixed the remaining Swift deprecation warning in `app/Sources/AstroHunter/SkyPixels.swift` (`String(describing: grid["sector"] ?? "")`), bringing `swift build` and `swift test` to zero warnings.
+- Bumped version to `0.4.0` (build `4`, `2026-12-11`) across `app/Info.plist`, `pyproject.toml`, `uv.lock`, `CITATION.cff`, and `README.md`.
+- Updated `SECURITY.md`, `README.md`, `docs/PARITY.md`, `CHANGELOG.md`, and `docs/loops/README.md` (marked `SAFE_LOOP.md` **Done**).
+- Ran full release checks: `uv lock`, `app/scripts/qa.sh` (83 Python tests passed, 5 deselected; 33 Swift tests executed, 1 skipped, 0 failures; zero compiler warnings), Python 3.11 `compileall`, `uv run --with pip-audit pip-audit --desc off` (0 known vulnerabilities), `app/scripts/bundle.sh`, and `app/scripts/test-copy.sh --fresh-settings`.
+- Visual test-copy pass in `AstroHunterTest.app` with an isolated `ASTROHUNTER_HOME` and operator name `"Codex (test operator)"`:
+  - Verified Settings › Account and models in Night at 1440 × 900 (`docs/loops/safe/account-night.png`): ChatGPT + OpenAI API key, Claude (Claude Code) + Anthropic API key + Terminal Claude Code, Local vision model, and Codex 0.176.0 status.
+  - Verified Settings › About in Dusk at 1280 × 800 (`docs/loops/safe/about-dusk.png`): `AstroHunter 0.4.0`, `codex-cli 0.176.0-alpha.10`, and **Check now** button.
+  - Verified Settings › How it runs in Graphite at 1440 × 900 (`docs/loops/safe/runs-graphite.png`): `47 ready` tools and dual-harness wording (`Codex or Claude Code`).
+  - Verified Welcome guide in Night at 1440 × 900 (`docs/loops/safe/welcome-night.png`).
+- **Not checked (requires live credentials or a published signed release):** Live ChatGPT and Claude OAuth browser sign-ins from a fresh account, live paid OpenAI/Anthropic API key validation and `measure_api_cost.py` runs, live local vision server inference, and live end-to-end signed `.dmg` self-update.
