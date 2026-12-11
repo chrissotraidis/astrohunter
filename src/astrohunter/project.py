@@ -356,17 +356,40 @@ def today() -> str:
 
 
 def publish_problems(root: Path) -> list[str]:
-    """What stops a project being published: private/ or data/ not kept out of its history. The archive files in data/
-    are the archives' to share, and private/ holds AstroHunter's own state; the records are meant to be read."""
+    """What stops a project being published: private/ or data/ not kept out of its history, or credential/key files
+    and API tokens in tracked or untracked non-ignored files. Star positions (RA/Dec) are public and stay in records."""
+    import re
+
     problems = []
     ignored = (root / ".gitignore").read_text(encoding="utf-8").split() if (root / ".gitignore").exists() else []
     problems += [f"{part} is not listed in .gitignore." for part in ("private/", "data/") if part not in ignored]
-    listed = subprocess.run(git_args(root, "ls-files", "-z"), capture_output=True, text=True, encoding="utf-8", **system.QUIET)
+    listed = subprocess.run(
+        git_args(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard"),
+        capture_output=True, text=True, encoding="utf-8", **system.QUIET,
+    )
     if listed.returncode != 0:
         return problems + ["The folder is not a git repository yet."]
+    secret_files = {"keys.json", "auth.json", ".env"}
+    secret_pattern = re.compile(r"\b(?:sk-ant-[A-Za-z0-9_-]{16,}|sk-proj-[A-Za-z0-9_-]{16,})\b")
     for name in filter(None, listed.stdout.split("\0")):
         if name.startswith(("private/", "data/")):
             problems.append(f"{name} is in the history, but private/ and data/ stay on this {system.COMPUTER}.")
+            continue
+        base = Path(name).name.lower()
+        if base in secret_files or base.endswith((".pem", ".key")):
+            problems.append(f"{name} looks like a key or sign-in file and must stay on this {system.COMPUTER}.")
+            continue
+        f = root / name
+        if not f.is_file() or f.stat().st_size > 2_000_000:
+            continue
+        try:
+            text = f.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        for i, line in enumerate(text.splitlines(), 1):
+            if secret_pattern.search(line):
+                problems.append(f"{name}, line {i}, looks like it holds an API key.")
+                break
     return problems
 
 

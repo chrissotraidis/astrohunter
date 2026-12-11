@@ -49,6 +49,8 @@ jobs:
       - run: uv run pytest -q
       # pyproject allows Python 3.11, and the app's tools run on whatever Python a computer has, so the code must parse there.
       - run: uv run --python 3.11 --no-project python -m compileall -q src scripts
+      - name: Audit Python dependencies
+        run: uv run --with pip-audit pip-audit --desc off
 
   mac-app:
     name: The Mac app builds and its tests pass
