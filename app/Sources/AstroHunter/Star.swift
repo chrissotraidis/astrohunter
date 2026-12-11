@@ -482,7 +482,7 @@ struct StarView: View {
                     .help(sky.reasons.isEmpty ? "Searches the catalogues, the quality flags, the pixels and known asteroids." : "Run them again after new observations.")
                 Button { Task { await opinionNow() } } label: { Label("Ask a second opinion", systemImage: "person.2") }
                     .buttonStyle(SecondaryButton()).disabled(busy || app.secondOpinionModels.isEmpty)
-                    .help(app.secondOpinionModels.isEmpty ? "Choose a second-opinion model in Settings" : "A different model judges the same pictures and measurements")
+                    .help(app.secondOpinionModels.isEmpty ? "Add an Anthropic or OpenAI API key, or a local vision server, in Settings for second opinions" : "A different model judges the same pictures and measurements")
             }
             ReasonBalance(pros: pros.count, cons: cons.count, open: open.count)
             // Two columns when the pane is wide enough for both to read, one above the other when not.

@@ -166,3 +166,12 @@ Each goal is done when its check passes (offline tests, Swift tests, and in the 
   - Verified Settings › How it runs in Graphite at 1440 × 900 (`docs/loops/safe/runs-graphite.png`): `47 ready` tools and dual-harness wording (`Codex or Claude Code`).
   - Verified Welcome guide in Night at 1440 × 900 (`docs/loops/safe/welcome-night.png`).
 - **Not checked (requires live credentials or a published signed release):** Live ChatGPT and Claude OAuth browser sign-ins from a fresh account, live paid OpenAI/Anthropic API key validation and `measure_api_cost.py` runs, live local vision server inference, and live end-to-end signed `.dmg` self-update.
+
+### 2026-12-11 · Post-loop audit fixes
+
+- Gated bare Codex models in `AppState.opinionChoices` and `secondOpinionModels` on `hasOpenAIKey` so consumer ChatGPT-only accounts are never offered a model that `ask_sky_opinion` (`review.py`) cannot call without an API key; updated Settings › Account and models warnings/cost text and Sky's Ask a second opinion tooltip, and added `testSecondOpinionChoicesRequireDirectAPIOrLocalServer` in `BasicsTests.swift`.
+- Fixed Settings › How it runs (`RunSettings` in `SettingsView.swift`) so `When you ask for something` requires `app.modelReady` before displaying `"All four are ready"`, and `Models you can use` shows `"Sign in first"` instead of green `"0 in all"` when signed out.
+- Forwarded optional `ASTROHUNTER_LOCAL_API_KEY` (`Authorization: Bearer ...`) in `src/astrohunter/agent.py::_run_local` to match `review._ask_local`.
+- Updated the Toolbox tool count in `docs/PARITY.md` (`29 tools in six stages (47 tools in astrohunter-tools)`).
+- Ran `uv run python scripts/engine_check.py tools` (47 tools) and `uv run python scripts/engine_check.py engine` against the local Codex CLI (isolated `auth.json` copy, sanitized `config.toml`, 47 MCP tools loaded, zero model calls).
+- **Checked:** `app/scripts/qa.sh` (83 Python tests passed, 5 deselected; 34 Swift tests executed, 1 skipped, 0 failures; zero compiler warnings), Python 3.11 `compileall`, `uv run --with pip-audit pip-audit --desc off`, and `scripts/check_human_authors.sh`.
