@@ -129,3 +129,11 @@ Each goal is done when its check passes (offline tests, Swift tests, and in the 
 - Added shared stream fixture `tests/fixtures/shared/claude-stream.jsonl`, `testClaudeStreamFixture` in `SharedFixtureTests.swift`, and real subprocess tests `testClaudeHarnessSubprocessMultiSegmentAndResume`, `testClaudeHarnessSignInSubmitsCodeOverStdin`, and `testClaudeHarnessPreservesCorruptThreadIndexBackup` in `BasicsTests.swift`.
 - **Checked:** `uv run pytest -q` (75 passed, 5 deselected, including `test_app_spacing.py`), `cd app && swift build && swift test` (32 executed, 1 skipped, 0 failures), `scripts/check_human_authors.sh`.
 - **Not checked yet:** Live Claude OAuth browser sign-in against claude.ai and live interactive Claude Code chat in the test copy (scheduled in S11).
+
+### 2026-12-11 · S8, one-click verified in-app updates
+
+- Extended `Updates` and `UpdateLine` in `app/Sources/AstroHunter/Basics.swift` with `Release` (`version`, `page`, `dmg`, `note`), GitHub-only HTTPS download host validation (`allowedDownload`), `parseRelease` matching `astrohunter-*.dmg`, path-traversal-safe version filenames (`safeVersionFilename`), on-demand `check(force: true)` with `checkedNote`, and `install()` verifying `codesign --verify --deep --strict` and matching Apple `TeamIdentifier` before atomic replace-and-relaunch (falling back to opening the verified `.dmg` in Finder).
+- Added **Check now** button and live status readout to Settings › About in `app/Sources/AstroHunter/SettingsView.swift`.
+- Added `testUpdatesParseReleaseAllowedDownloadAndSafeFilename` in `app/Tests/AstroHunterTests/BasicsTests.swift`.
+- **Checked:** `uv run pytest -q` (75 passed, 5 deselected), `cd app && swift build && swift test` (33 executed, 1 skipped, 0 failures), `scripts/check_human_authors.sh`.
+- **Not checked yet:** Live end-to-end signed `.dmg` self-update (requires a signed GitHub release newer than the running bundle).

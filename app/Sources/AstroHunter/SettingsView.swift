@@ -1394,9 +1394,14 @@ private struct AboutSettings: View {
                 .buttonStyle(SecondaryButton()).help("Copy these to include when you report a problem.")
             }
             Hairline()
-            SettingRow(title: "New versions", note: Updates.shared.newer == nil ? "Asks GitHub once a day whether a newer version is out. Nothing is downloaded." : "") {
+            SettingRow(title: "New versions", note: Updates.shared.newer == nil ? (Updates.shared.checkedNote ?? "Asks GitHub once a day whether a newer version is out. Updates download only when you press Update now.") : "") {
                 HStack(spacing: 10) {
                     UpdateLine()
+                    if Updates.shared.checking {
+                        TransitIndicator(size: 12)
+                    } else if Updates.shared.newer == nil {
+                        Button("Check now") { Task { await Updates.shared.check(force: true) } }.buttonStyle(SecondaryButton())
+                    }
                     Toggle("", isOn: $checkUpdates).labelsHidden().toggleStyle(.switch)
                         .onChange(of: checkUpdates) { Task { await Updates.shared.check() } }
                 }
