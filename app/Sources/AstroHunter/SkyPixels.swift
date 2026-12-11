@@ -110,7 +110,7 @@ struct SkyPixels: View {
                 hovered = (Int(location.x / cell), size - 1 - Int(location.y / cell))
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Pixels of sector \(grid["sector"] ?? "") around the window")
+            .accessibilityLabel("Pixels of sector \(String(describing: grid["sector"] ?? "")) around the window")
             .accessibilityValue(summary)
     }
 

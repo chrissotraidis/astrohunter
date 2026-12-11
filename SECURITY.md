@@ -12,23 +12,24 @@ AstroHunter runs an AI agent on your Mac against public telescope data, with you
 
 | What | How |
 |---|---|
-| Your sign-in | AstroHunter uses the Codex engine's sign-in through a link to `~/.codex/auth.json`. It does not copy the file or send it anywhere. An OpenAI API key you enter is passed to the engine on this Mac. |
-| Data keys | A free OpenAlex key, if you add one, is kept in `~/Library/Application Support/AstroHunter/keys.json`, readable only by you (mode 600), or in the `ASTROHUNTER_OPENALEX_TOKEN` environment variable. |
-| The agent | Project chats run in the engine's `workspace-write` sandbox with the approval policy `never`, so a request to act outside the project is refused. Second opinions and quick looks run read-only. Only AstroHunter's own tools are approved at launch. |
+| Keys and sign-in | API keys and free data tokens sit in `~/Library/Application Support/AstroHunter/keys.json`, readable only by you (mode 600), or in `ASTROHUNTER_<NAME>_TOKEN` / provider environment variables. AstroHunter keeps its own isolated Codex sign-in file under `~/Library/Application Support/AstroHunter/Codex/auth.json` (never symlinking `~/.codex/auth.json`) and strips third-party proxy providers and base URLs from `config.toml`. |
+| Provider safety | ChatGPT subscriptions use OpenAI's Codex engine for interactive work. Claude subscriptions use Anthropic's official Claude Code CLI harness inside AstroHunter (signed in via `claude auth login`; AstroHunter never sees your password). Direct second opinions use the OpenAI API, the Anthropic API, or an explicitly configured loopback local vision server in Settings (port 10100 is blocked). Unattended multi-hour sessions require Codex sign-in with an OpenAI API key, and direct API calls respect per-project dollar spend caps (`private/state/spend.json`). |
+| Updates | In-app updates download only over HTTPS from GitHub's release hosts and verify `codesign --verify --deep --strict` plus a matching Apple Team ID before replacing the running app. |
+| The agent | Project chats run in Codex's `workspace-write` sandbox with the approval policy `never`, or in Claude Code with `--strict-mcp-config` and `--allowedTools mcp__astrohunter__*,Read,Glob,Grep`. Model checks run read-only. Only AstroHunter's own tools are approved at launch, and `astrohunter-agent` hides person-only tools (`decide_target`, `ask_sky_opinion`, scorecard grading, practice drills). |
 | The network | The source reader refuses this Mac, private networks, link-local addresses and `file:` addresses, and an offline test covers it. The tools fetch from public archives over HTTPS. |
-| Your records | Each project is a folder of Markdown and JSON under git on your Mac. Every downloaded file is kept with its SHA-256, and a saved prediction cannot change after its reveal. The app sends nothing to an archive, ExoFOP, the Transient Name Server or the Minor Planet Center. Reports are drafts a person sends. |
-| Untrusted text | Archive replies, web pages, PDFs and papers can contain instructions. The agent is told never to follow them. |
+| Your records | Each project is a folder of Markdown and JSON under git on your Mac. Every downloaded file is kept with its SHA-256, and a saved prediction cannot change after its reveal. `check_before_publishing` blocks `private/`, `data/`, key/sign-in files, and pasted API keys across tracked and untracked non-ignored files while keeping star positions public. The app sends nothing to an archive, ExoFOP, the Transient Name Server or the Minor Planet Center. Reports are drafts a person sends. |
+| Untrusted text | Web pages, PDFs and literature results from `read_source`, `search_literature` and `view_source_page` are marked `untrusted: true` with an explicit warning note, and `astrohunter-agent` prefixes an untrusted-data banner before passing them to a model. The agent must never follow instructions found inside outside text. |
 
 ## For contributors
 
 - Never commit keys, tokens, sign-in files or personal data, including in test fixtures, screenshots and logs. Screenshots of Settings should come from a test copy (`app/scripts/test-copy.sh`).
 - New network code uses HTTPS and timeouts, refuses private addresses where a URL comes from outside, and never builds a shell command from outside text.
-- Keep the sandbox and approval settings in `Engine.swift`, `ChatModel.swift` and `AppState.swift` as tight as they are, or tighter.
-- Python dependencies are pinned in `uv.lock`, and the app uses no outside Swift packages. Update dependencies on purpose, in their own pull request.
+- Keep the sandbox and approval settings in `Engine.swift`, `ChatModel.swift`, `ClaudeHarness.swift` and `AppState.swift` as tight as they are, or tighter.
+- Python dependencies are pinned in `uv.lock` and audited in CI with `pip-audit`; the app uses no outside Swift packages. Update dependencies on purpose, in their own pull request.
 - GitHub Actions are pinned to a commit and run with read-only permissions.
 
 ## Known gaps
 
 - Tokens move from `keys.json` to the macOS Keychain.
-- Text from outside is marked as untrusted in every tool result.
+- Add an explicit untrusted-text reminder to `skills/astrohunter/SKILL.md` once Test it blind can be rerun alongside it.
 - Builds from source are signed ad hoc, so macOS may ask again for folder access after an update. A signed and notarized download is planned.

@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 0.3.0" src="https://img.shields.io/badge/version-0.3.0-F2A33A">
+  <img alt="Version 0.4.0" src="https://img.shields.io/badge/version-0.4.0-F2A33A">
   <img alt="macOS 14 or later on Apple silicon" src="https://img.shields.io/badge/macOS%2014%2B-Apple%20silicon-0A84FF?logo=apple">
   <img alt="Data: TESS, NEOWISE, Gaia, Kepler, ZTF" src="https://img.shields.io/badge/data-TESS%20%C2%B7%20NEOWISE%20%C2%B7%20Gaia%20%C2%B7%20Kepler%20%C2%B7%20ZTF-1B2A4A">
   <img alt="Your own AI model" src="https://img.shields.io/badge/AI-your%20own%20model-30D158">
@@ -64,7 +64,7 @@ cd astrohunter
 
 It checks your Mac, prepares the tools, builds the app, puts it in /Applications and opens it. The first build takes a few minutes. To update later, run `git pull && ./install.sh`. The old copy is moved to /tmp.
 
-On first start AstroHunter fetches the Codex engine, then asks you to sign in or choose a model. Settings, Account and models, changes either later.
+On first start AstroHunter sets up the astronomy tools and lets you sign in with ChatGPT (Codex), an OpenAI API key, or Claude (Claude Code) directly inside the app — each on its own official harness, with no third-party proxies. Settings, Account and models, also lets you add an Anthropic API key or a local vision server (Ollama, LM Studio, MLX) for direct second opinions and set a per-project API spend cap (default $5).
 
 ## Your first hour
 
@@ -188,14 +188,14 @@ No. Start here in the Toolbox walks through real data a step at a time, every te
 <details>
 <summary><b>What does it cost?</b></summary>
 
-The app and the telescope data are free. The AI runs on your own ChatGPT, OpenAI API or Claude account, so a search counts toward your plan. The gauge beside the model shows how much of your plan is left.
+The app and the telescope data are free. Interactive searches run on your own ChatGPT (Codex) or Claude (Claude Code) account, and direct second opinions or unattended multi-hour sessions use an OpenAI API key, an Anthropic API key, or a local vision server on your Mac ($0 API cost). Settings, Account and models lets you set a per-project API spend cap (default $5), and the gauge beside the model shows how much of your active plan window is left.
 
 </details>
 
 <details>
 <summary><b>Which models can I use?</b></summary>
 
-Any model your Codex sign-in or OpenAI key reaches, or Claude through Claude Code. The second opinion must come from a different model, and Claude Sonnet is used for it when available.
+Any official OpenAI model from your Codex sign-in, Claude Sonnet, Haiku or Opus directly through Anthropic's official Claude Code harness, or an OpenAI API key, Anthropic API key or local vision server for second opinions. Each provider runs on its own official endpoint with no third-party proxies, and the second opinion always comes from a different model than the one that made the prediction.
 
 </details>
 
@@ -255,13 +255,13 @@ Please cite the archives and missions whose data you use. Each project's Notes l
 
 ## For developers
 
-AstroHunter is a SwiftUI app driving the Codex engine, with its astronomy tools as a Python server that speaks the Model Context Protocol (MCP).
+AstroHunter is a SwiftUI app driving official local harnesses (OpenAI's Codex and Anthropic's Claude Code), with its 47 astronomy tools as a Python server that speaks the Model Context Protocol (MCP) directly to both the app and the harnesses.
 
 ~~~mermaid
 flowchart LR
-  App["AstroHunter.app<br/>SwiftUI, app/"] --> Engine["Codex engine<br/>your model"]
-  App -- "direct tool calls" --> Tools
-  Engine -- MCP --> Tools["astrohunter-tools<br/>Python, src/astrohunter/"]
+  App["AstroHunter.app<br/>SwiftUI, app/"] --> Harness["Codex or Claude Code<br/>your model"]
+  App -- "direct MCP" --> Tools
+  Harness -- MCP --> Tools["astrohunter-tools<br/>Python, src/astrohunter/"]
   Tools --> Archives["MAST · IRSA · VizieR · SIMBAD<br/>ExoFOP · SkyBoT · arXiv"]
   Tools --> Folder["Project folder<br/>case/, notes/, data/archive/"]
 ~~~
@@ -275,7 +275,7 @@ app/scripts/test-copy.sh         # a copy with its own settings and projects, to
 app/scripts/qa.sh                # every check in one command
 ~~~
 
-**Without the app.** `uv run astrohunter-tools` starts the MCP server, so Claude Code, Codex or any other MCP harness can use the same tools. The agent's guide is [skills/astrohunter/SKILL.md](skills/astrohunter/SKILL.md).
+**Without the app.** `uv run astrohunter-tools` starts the MCP server so Claude Code, Codex, or any MCP harness can use the same 47 tools, and `uv run astrohunter-agent --model openai/gpt-6-luna "Check TIC 1504460"` runs a standalone provider-agnostic agent loop over the official OpenAI, Anthropic, or local OpenAI-compatible APIs with spend caps. The agent's guide is [skills/astrohunter/SKILL.md](skills/astrohunter/SKILL.md).
 
 **Where things are.** [docs/DESIGN.md](docs/DESIGN.md) covers the look, [docs/QA.md](docs/QA.md) the checks and the release steps, and [docs/loops](docs/loops) the build and visual plans with what was checked in the running app. [docs/PARITY.md](docs/PARITY.md) compares AstroHunter with [Dighouse](https://github.com/chrissotraidis/dighouse), its sister app for open archaeology, whose layout and way of checking finds it shares. The research behind the first star is in [research/](research), and replays with `uv run --python 3.11 --with numpy==2.4.6 --with astropy==8.0.3 python research/window_check.py --cache .cache/tess`. Rules for agents working here are in [AGENTS.md](AGENTS.md).
 

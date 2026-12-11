@@ -2,30 +2,21 @@
 
 What changed in each version of AstroHunter, newest first. Versions follow [Semantic Versioning](https://semver.org/). The version is set in `app/Info.plist` and `pyproject.toml`.
 
-## Unreleased
+## 0.4.0, 11 December 2026
 
-- An Apache 2.0 licence, a notice, a citation file, a code of conduct, and contributor and security guides for an open repository.
-- Issue and pull request templates for astronomy.
-- The agent is offered 48 tools in place of 105. The 57 tools left from Dighouse's search of the ground are no longer sent with every turn.
-- About 1,100 lines of unused screens and 44 unused pictures from Dighouse are gone, so the app is 4 MB smaller.
-- **Start here,** a new first part of the Toolbox: five steps from practising on light curves to a search of your own, ticked off as you go, then where a find goes and who else looks at the same data.
-- **Tools,** a new part of the Toolbox listing every tool by stage of a search, with a filter.
-- **The Sky page** shows every window of a prediction in one strip, coloured by what it showed and grouped by sector. Windows with too little data fold away under the measured ones, and the list of predictions shows a cell per window.
-- **The Records tab** opens with a chain of the case's steps and their counts, groups the observations by sector, shortens each SHA-256 with a button to copy it, and gathers the steps still to come at the end.
-- **Test it blind** fits its sheet to the case, shows progress through the cases, lists the twelve cases on request, and draws a moving point's track when a run has no season pictures.
-- **A star's project folder** has its own layout: rules and a method for a star, case/README.md describing every file of the case record, and no folders from Dighouse's ground searches. Older star projects get it the next time the tools open them, keeping their lessons. The project overview lists the folder this way.
-- A rewritten README: who AstroHunter is for, your first hour, inside a project folder, where a find goes, and a diagram of how the app, the engine and the tools fit together.
-- **Decide** shows the reasons on a balance that tips toward the side with more of them, lists a reason found by several predictions once with the predictions under it, and offers the four decisions as cards that each say what the decision means.
-- **The Data tab** opens with the number of files, the room they take, the sectors and whether all are downloaded, a bar of the room each kind of file takes, and the files grouped by sector.
-- **Sources** groups the catalogues checked apart from the papers read, counts each status, and offers the literature search at the end.
-- **Home** shows each waiting project's windows as cells, gives the smaller ways to start buttons of their own, and shows the two starting stars larger.
-- **New project** offers four targets to try with one press.
-- The research record shortens checksums and leaves the file names to case/observations.json, so Notes reads cleanly.
-- **Astronomy only.** Dighouse's search of the ground is gone: its 57 tools, its modules, answer keys and scripts, the views and records for finds on the ground, its blind tests and its tutorial. The tool server offers 47 tools. The app's Swift is about 6,200 lines shorter and the tools' Python about 7,300, and four lidar packages are no longer installed.
-- **Publish to GitHub works for a star.** The check before publishing refused any record holding a number like 131.96578, a guard for the location of a dig site, so every star's case record was refused. A star's position is public: the check now keeps only private/ and data/ out of the history.
-- **The agent's instructions are for stars.** A chat with no project, and a timed session (Find something), told the agent to use tools for the ground. They now name start_target and the star's own tools.
-- The Toolbox no longer says Kepler, K2 and ZTF are not read.
-- The Sky page, Records, Data, New project and Decide fit a narrow pane: badges, controls and columns wrap or stack, and the window picker becomes a menu.
+Parity with Dighouse 0.3.0: official provider harnesses, direct API second opinions, spend caps, zero-Codex tools, native Claude Code chat, verified in-app updates, and security hygiene.
+
+- **Drop OpenCodex and isolate Codex.** Removed all OpenCodex proxy detection, prompts, and port-10100 routing; AstroHunter keeps its own isolated `Codex/auth.json` (never symlinking `~/.codex/auth.json`), strips proxy providers and base URLs from `config.toml`, and adds `scripts/engine_check.py` to test the real Codex binary against `astrohunter-tools`.
+- **No subscription scraping.** Removed `claude -p` CLI scraping for second opinions while keeping official Claude Code MCP setup (`Add to Terminal` / `Remove`).
+- **Direct official APIs for second opinions.** `review.py` and `sky_review.py` call OpenAI's official Responses API (`openai/<model>`), Anthropic's official Messages API (`anthropic/<model>`), or an explicitly configured loopback local vision server (`local/<model>`, blocking port 10100), with retry/backoff (`post_with_retry`) and **Check** in Settings › Account and models.
+- **Guard consumer ChatGPT plans.** Unattended multi-hour **Find something** sessions require Codex signed in with a pay-as-you-go OpenAI API key, showing an amber guard banner with **Open Settings** on consumer ChatGPT plans, and background second opinions no longer auto-flood consumer ChatGPT plans without a direct API key or local server.
+- **Per-project token accounting and USD spend caps.** Added `spend.py` (`private/state/spend.json`) tracking uncached, cached read, and cached write tokens and estimated USD, with an **API spend limit** picker (`$1`, `$2`, `$5`, `$10`, `$25`, `No cap`, default `$5`) in Settings and `StartSheet` and a live spend readout with **Raise limit** on the project overview.
+- **Zero-Codex local MCP `ToolsClient`.** `Engine.swift` speaks stdio JSON-RPC 2.0 directly to `astrohunter-tools`, so projects, records, scorecards, reports, and publishing work even without Codex installed.
+- **Native Claude Code harness inside AstroHunter.** Added `ClaudeHarness.swift` (`claude auth login --claudeai` with inline browser code paste, `stream-json` interactive chats with AstroHunter's 47 MCP tools, local thread store with `.corrupt` backup preservation, multi-segment streaming, and Claude Sonnet/Haiku/Opus in the model picker alongside Codex).
+- **One-click verified in-app updates.** `Updates` downloads `.dmg` assets only from GitHub HTTPS release hosts, verifies `codesign --verify --deep --strict` and matching Apple Team ID before atomic replace-and-relaunch, and adds **Check now** to Settings › About.
+- **Security hygiene and CI audit.** Tagged `search_literature`, `read_source`, and `view_source_page` results with `untrusted: true` and `untrusted_note`; hardened `check_before_publishing` to catch untracked non-ignored `private/`, `data/`, secret files, and API keys while keeping star coordinates public; added `pip-audit` to CI.
+- **Standalone agent and cost check.** Added `astrohunter-agent` (`src/astrohunter/agent.py`) running AstroHunter's agent-callable tools over official OpenAI, Anthropic, or local APIs with spend caps and untrusted-data banners, plus `scripts/measure_api_cost.py`.
+- **Astronomy-only cleanup & UI polish** (since 0.3.0): removed all remaining Dighouse ground-search tools and views (47 astronomy tools total), added Toolbox **Start here** and **Tools**, redesigned Sky, Records, Data, Sources, Decide, Home, and Test it blind, and added Apache 2.0 community and security docs.
 
 ## 0.3.0, 5 December 2026
 

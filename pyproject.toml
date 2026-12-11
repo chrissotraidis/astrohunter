@@ -1,6 +1,6 @@
 [project]
 name = "astrohunter"
-version = "0.3.0"
+version = "0.4.0"
 description = "Astronomy tools for agent harnesses: TESS, NEOWISE, Gaia, Kepler, K2 and ZTF data, sealed predictions, code-made measurements, catalogue checks and case records."
 readme = "README.md"
 requires-python = ">=3.11"
