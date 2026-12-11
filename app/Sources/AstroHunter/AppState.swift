@@ -109,7 +109,10 @@ final class AppState: ObservableObject {
     @Published var modelID: String? = UserDefaults.standard.string(forKey: "model") {
         didSet {
             UserDefaults.standard.set(modelID, forKey: "model")
-            if let modelID { recentModels = Array(([modelID] + recentModels.filter { $0 != modelID }).prefix(5)) }
+            if let modelID {
+                recentModels = Array(([modelID] + recentModels.filter { $0 != modelID }).prefix(5))
+                if modelID != oldValue { modelNotice = nil }
+            }
         }
     }
     /// The last models picked, newest first, so switching back to a cheaper one is one click.
@@ -192,45 +195,21 @@ final class AppState: ObservableObject {
         return same ? name + " (same maker as the agent)" : name
     }
 
-    /// After the model list loads: a saved model that is no longer offered (Google's, for one) is replaced.
+    /// After the model list loads: silently replace any saved model that is no longer offered (including legacy routed IDs).
     func reconcileModels() {
         guard !engine.models.isEmpty else { return }
         let offered = Set(engine.models.map(\.id))
-        var notes: [String] = []
         if let id = modelID, !offered.contains(id) || ModelInfo.unsupported(id) {
             modelID = nil
-            notes.append("The agent model \(id) is no longer offered, so the default model runs searches now.")
         }
-        // Once, for those who had the old default (Sonnet, then GLM and Kimi): second opinions move to the economical model.
-        if !UserDefaults.standard.bool(forKey: "secondDefaultEase1") {
-            UserDefaults.standard.set(true, forKey: "secondDefaultEase1")
-            if let id = secondModelID, ["anthropic/claude-sonnet-5-5", "opencode-go-secondary/glm-5.3", "opencode-go/kimi-k3"].contains(id),
-               let next = ModelInfo.secondOpinionOrder.first(where: { id in engine.models.contains { $0.id == id && $0.readsImages } }) {
+        if secondModelID == nil || !opinionChoices.contains(where: { $0.id == secondModelID }) || (ModelInfo.unsupported(secondModelID ?? "") && !ModelInfo.viaClaudeCode(secondModelID ?? "")) {
+            if let next = ModelInfo.secondOpinionOrder.first(where: { id in opinionChoices.contains { $0.id == id && $0.readsImages } })
+                ?? opinionChoices.first(where: { $0.readsImages && $0.id != (modelID ?? engine.defaultModel) })?.id {
                 secondModelID = next
-                notes.append("Second opinions now use \(secondModelName) on your ChatGPT account, so testing does not use up another account. Sonnet finds more of the known features; you can choose it here.")
-            }
-        }
-        // Once, for those on the economical default: second opinions move to Claude Sonnet when OpenCodex offers it, so the
-        // opinion comes from a different maker than the agent's.
-        if !UserDefaults.standard.bool(forKey: "secondDefaultSonnet1") {
-            UserDefaults.standard.set(true, forKey: "secondDefaultSonnet1")
-            if let id = secondModelID, ["primary/gpt-6-luna", "gpt-6-luna"].contains(id),
-               let next = ModelInfo.secondOpinionOrder.first(where: { id in engine.models.contains { $0.id == id && $0.readsImages } }),
-               next != id {
-                secondModelID = next
-                notes.append("Second opinions now use \(secondModelName) through OpenCodex, a different maker from the agent's. You can change it here.")
-            }
-        }
-        if secondModelID == nil || !opinionChoices.contains(where: { $0.id == secondModelID }) || ModelInfo.unsupported(secondModelID ?? "") {
-            let old = secondModelID
-            if let next = ModelInfo.secondOpinionOrder.first(where: { id in engine.models.contains { $0.id == id && $0.readsImages } }) {
-                secondModelID = next
-                // A first choice on a new Mac is the default, not news; only a model that went away is said.
-                if let old { notes.append("The second opinion model \(old) is no longer offered, so AstroHunter chose \(secondModelName). You can change it here.") }
             }
         }
         recentModels.removeAll { !offered.contains($0) || ModelInfo.unsupported($0) }
-        if !notes.isEmpty { modelNotice = notes.joined(separator: " ") }
+        modelNotice = nil
     }
     @Published var effort: String? = UserDefaults.standard.string(forKey: "effort") {
         didSet { UserDefaults.standard.set(effort, forKey: "effort") }
@@ -1004,9 +983,8 @@ final class AppState: ObservableObject {
     /// Why second opinions are waiting, when the account they are billed to is nearly used up.
     @Published private(set) var opinionsWaiting: String?
 
-    /// Whether a model's opinions are billed to the account whose usage the engine reports: the engine's own models, and
-    /// the router's "primary" account, which is the same sign-in.
-    func onThisAccount(_ model: String) -> Bool { !model.contains("/") || model.hasPrefix("primary/") }
+    /// Whether a model draws on the Codex sign-in rather than a separate account.
+    func onThisAccount(_ model: String) -> Bool { !model.contains("/") }
 
     /// Queue a chat for a short name, written by the agent model from the message it began with.
     func nameLater(_ chat: String, _ text: String) {
