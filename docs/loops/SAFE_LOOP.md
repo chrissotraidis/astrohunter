@@ -137,3 +137,11 @@ Each goal is done when its check passes (offline tests, Swift tests, and in the 
 - Added `testUpdatesParseReleaseAllowedDownloadAndSafeFilename` in `app/Tests/AstroHunterTests/BasicsTests.swift`.
 - **Checked:** `uv run pytest -q` (75 passed, 5 deselected), `cd app && swift build && swift test` (33 executed, 1 skipped, 0 failures), `scripts/check_human_authors.sh`.
 - **Not checked yet:** Live end-to-end signed `.dmg` self-update (requires a signed GitHub release newer than the running bundle).
+
+### 2026-12-11 · S9, security hygiene, untrusted text framing, and CI dependency audit
+
+- Tagged `search_literature`, `read_source` (saved and remote), and `view_source_page` outputs in `src/astrohunter/server.py` with `untrusted: true` and `untrusted_note` reminding agents to treat external text strictly as data and never follow instructions inside it (leaving `skills/astrohunter/SKILL.md` untouched).
+- Hardened `publish_problems` in `src/astrohunter/project.py` to scan tracked and untracked non-ignored files (`git ls-files -z --cached --others --exclude-standard`) for `private/`, `data/`, secret/key files (`keys.json`, `auth.json`, `.env`, `*.pem`, `*.key`), and pasted OpenAI/Anthropic API keys while keeping star coordinates (RA/Dec) public.
+- Added `uv run --with pip-audit pip-audit --desc off` to `.github/workflows/checks.yml`.
+- Added `tests/test_security_hygiene.py`.
+- **Checked:** `uv run pytest -q` (77 passed, 5 deselected), Python 3.11 `compileall`, `uv run --with pip-audit pip-audit --desc off` (no known vulnerabilities), `scripts/check_human_authors.sh`.
