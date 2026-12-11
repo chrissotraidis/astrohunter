@@ -25,12 +25,12 @@ from pathlib import Path
 CHATS = Path(os.environ.get("ASTROHUNTER_FAKE_CHATS") or Path(__file__).resolve().parent.parent / "tests" / "fixtures" / "shared" / "engine")
 QUIET = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}   # no console window on Windows
 MODELS = [
-    {"id": "primary/gpt-6.1-terra", "displayName": "GPT-6.1 Terra", "isDefault": True, "hidden": False,
+    {"id": "gpt-6.1-terra", "displayName": "GPT-6.1 Terra", "isDefault": True, "hidden": False,
      "inputModalities": ["text", "image"], "defaultReasoningEffort": "medium",
      "supportedReasoningEfforts": [{"reasoningEffort": "low", "description": "Fast answers"},
                                    {"reasoningEffort": "medium", "description": "Balanced"},
                                    {"reasoningEffort": "high", "description": "Careful work"}]},
-    {"id": "primary/gpt-6-luna", "displayName": "GPT-6 Luna", "isDefault": False, "hidden": False,
+    {"id": "gpt-6-luna", "displayName": "GPT-6 Luna", "isDefault": False, "hidden": False,
      "inputModalities": ["text", "image"], "defaultReasoningEffort": "low",
      "supportedReasoningEfforts": [{"reasoningEffort": "low", "description": "Fast answers"}]},
 ]
@@ -138,10 +138,12 @@ class Engine:
         self.home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
         self.store = self.home / "fake-threads.json"
         self.threads: dict = json.loads(self.store.read_text(encoding="utf-8")) if self.store.exists() else {}
-        self.signed_in = os.environ.get("ASTROHUNTER_FAKE_ACCOUNT") != "none"
+        self.account_type = os.environ.get("ASTROHUNTER_FAKE_ACCOUNT", "chatgpt")
+        self.signed_in = self.account_type != "none"
         self.tools: Talk | None = None
         self.stopped: set[str] = set()
         self.writing = threading.Lock()
+        self.saving = threading.Lock()
 
     # -- talking to the app
 
@@ -170,10 +172,12 @@ class Engine:
             self.say({"id": message["id"], "error": {"code": -32601 if isinstance(exc, LookupError) else -32000, "message": str(exc)}})
 
     def save(self) -> None:
-        self.home.mkdir(parents=True, exist_ok=True)
-        tmp = self.store.with_suffix(".tmp")
-        tmp.write_text(json.dumps({k: v for k, v in self.threads.items() if not v.get("ephemeral")}, indent=1), encoding="utf-8")
-        os.replace(tmp, self.store)
+        # The title and the visible reply can finish together. Publish each snapshot before the next writer starts.
+        with self.saving:
+            self.home.mkdir(parents=True, exist_ok=True)
+            tmp = self.store.with_suffix(".tmp")
+            tmp.write_text(json.dumps({k: v for k, v in self.threads.items() if not v.get("ephemeral")}, indent=1), encoding="utf-8")
+            os.replace(tmp, self.store)
 
     # -- the account and what is offered
 
@@ -182,12 +186,18 @@ class Engine:
                 "platformFamily": "windows" if os.name == "nt" else "unix", "platformOs": sys.platform}
 
     def account_read(self, p):
-        return {"account": {"type": "chatgpt", "email": "person@example.org", "planType": "plus"} if self.signed_in else None,
+        account = {"type": "apiKey"} if self.account_type == "apiKey" else {"type": "chatgpt", "email": "person@example.org", "planType": "plus"}
+        return {"account": account if self.signed_in else None,
                 "requiresOpenaiAuth": True}
 
     def account_login_start(self, p):
         self.signed_in = True
+        self.account_type = p.get("type", "chatgpt")
         return {} if p.get("type") == "apiKey" else {"loginId": "fake", "authUrl": "https://example.org/astrohunter-fake-sign-in"}
+
+    def account_logout(self, p):
+        self.signed_in = False
+        return {}
 
     def account_rateLimits_read(self, p):
         return {"rateLimits": RATE_LIMITS}

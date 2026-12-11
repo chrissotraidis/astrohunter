@@ -58,7 +58,12 @@ final class Engine: ObservableObject {
     @Published var ready = false
     @Published var problem: String?
     @Published var account: String?
+    @Published var accountType: String?
     @Published var plan: String?
+    /// True when the engine runs on a pay-as-you-go OpenAI API key rather than a consumer ChatGPT subscription.
+    var isAPIKey: Bool { accountType == "apiKey" || account == "an OpenAI API key" }
+    /// True when signed in with a consumer ChatGPT plan, which is limited to interactive human-in-the-loop work.
+    var isChatGPTSubscription: Bool { account != nil && !isAPIKey }
     @Published var models: [ModelInfo] = []
     @Published var defaultModel: String?
     @Published var connections: [Connection] = []
@@ -103,7 +108,7 @@ final class Engine: ObservableObject {
             // settings: where start_target puts a project named without a folder, and the GitHub folder, used only when
             // the person asks to work out of it.
             // Claude Code's place too, when there is one, so second opinions can be asked of Claude through it.
-            "-c", "mcp_servers.astrohunter.env={ASTROHUNTER_PROJECTS_HOME=\(toml(Paths.projectsHome.path)),ASTROHUNTER_GITHUB_HOME=\(toml(Paths.githubHome.path))"
+            "-c", "mcp_servers.astrohunter.env={ASTROHUNTER_PROJECTS_HOME=\(toml(Paths.projectsHome.path)),ASTROHUNTER_GITHUB_HOME=\(toml(Paths.githubHome.path)),ASTROHUNTER_KEYS=\(toml(Keys.file.path))"
                 + (claude.map { ",ASTROHUNTER_CLAUDE=\(toml($0))" } ?? "") + "}",
         ]
         for server in extraServers {
@@ -115,6 +120,7 @@ final class Engine: ObservableObject {
         p.arguments = arguments
         var env = ProcessInfo.processInfo.environment
         env["PATH"] = path
+        env.removeValue(forKey: "OPENAI_BASE_URL")
         // The engine keeps its chats in AstroHunter's own folder, so they do not appear in the Codex app.
         Paths.prepareCodexHome()
         env["CODEX_HOME"] = Paths.codexHome.path
@@ -148,7 +154,12 @@ final class Engine: ObservableObject {
             let who = try await request("account/read")
             if let acct = who["account"] as? JSON {
                 account = Self.who(acct)
+                accountType = acct["type"] as? String
                 plan = acct["planType"] as? String
+            } else {
+                account = nil
+                accountType = nil
+                plan = nil
             }
             try await loadModels()
             let service = try await request("thread/start", ["cwd": Paths.support.path, "ephemeral": true, "approvalPolicy": "never"])
@@ -236,6 +247,8 @@ final class Engine: ObservableObject {
             try await Task.sleep(for: .seconds(1))
             if let who = try? await request("account/read"), let acct = who["account"] as? JSON {
                 account = Self.who(acct)
+                accountType = acct["type"] as? String
+                plan = acct["planType"] as? String
                 return
             }
         }
@@ -258,7 +271,19 @@ final class Engine: ObservableObject {
         _ = try await request("account/login/start", ["type": "apiKey", "apiKey": key])
         guard let acct = (try await request("account/read"))["account"] as? JSON else { throw EngineError(message: "The engine did not take the key.") }
         account = Self.who(acct)
+        accountType = acct["type"] as? String ?? "apiKey"
         plan = nil
+    }
+
+    /// Sign out of AstroHunter's isolated Codex folder without touching ~/.codex/auth.json.
+    func signOut() {
+        stop()
+        let auth = Paths.codexHome.appendingPathComponent("auth.json")
+        try? FileManager.default.removeItem(at: auth)
+        account = nil
+        accountType = nil
+        plan = nil
+        models = []
     }
 
     /// The account in words: an email for a ChatGPT sign-in, or what kind of key it is.

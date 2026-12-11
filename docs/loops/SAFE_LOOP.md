@@ -68,4 +68,11 @@ Each goal is done when its check passes (offline tests, Swift tests, and in the 
 
 ## Log
 
-*(No goals landed yet. Start with S1.)*
+### 2026-12-11 · S1, drop OpenCodex and isolate Codex (+ `engine_check.py`)
+
+- `Paths.prepareCodexHome()` now calls `Paths.isolateCodexAuth(in:)` (removes any legacy symlink to `~/.codex/auth.json` without touching `~/.codex/auth.json` and never creates one) and `Paths.sanitizedCodexConfig(_:in:)` (strips `model_providers`, `profiles`, `openai_base_url`, `chatgpt_base_url`, `base_url`, `model_catalog_json`, and localhost/OpenCodex entries while keeping safe settings and plugins).
+- `Engine.swift` strips inherited `OPENAI_BASE_URL`, tracks `accountType` / `isAPIKey` / `isChatGPTSubscription`, passes `ASTROHUNTER_KEYS` to `astrohunter-tools`, and adds `signOut()` without touching `~/.codex/auth.json`. `ModelInfo.unsupported` rejects routed `/` model IDs.
+- Removed `Setup.ocxRunning` and `routerAnswers()` probing of `127.0.0.1:10100`, removed OpenCodex copy and links from `SettingsView.swift` and `WelcomeView.swift`, added Codex **Sign out** in Settings › Account and models, and made `reconcileModels()` silently switch legacy/unavailable models without a noisy amber banner.
+- Updated `scripts/engine_check.py` (Dighouse PR `#41` parity) to seed `auth.json` as an isolated copy (replacing any legacy symlink or hard link), sanitize `config.toml`, strip `OPENAI_BASE_URL`, and query `find_target` (`TIC 1504460`); added `tests/test_engine_check.py`. Updated `scripts/fake_engine.py` and `tests/test_fake_engine.py` to official model IDs (`gpt-6.1-terra`, `gpt-6-luna`), `account_logout`, and serialized snapshot saves.
+- **Checked:** `uv run pytest -q` (66 passed, 5 deselected), Python 3.11 `compileall` on `src scripts`, `cd app && swift build && swift test` (25 executed, 1 skipped, 0 failures, including `testSanitizedCodexConfigDropsProxiesAndIsolatesAuth`), and `scripts/check_human_authors.sh`.
+- **Not checked yet:** Live interactive test-copy press-through of Codex Sign out and Settings (deferred to the UI pass after S3–S7 land in Settings).

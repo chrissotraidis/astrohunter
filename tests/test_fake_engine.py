@@ -31,7 +31,7 @@ def engine(tmp_path):
 def test_a_saved_chat_is_replayed_with_its_tool_call(engine, tmp_path):
     """A turn sends the saved messages in order: the agent's words in pieces, the tool call with its result, the end."""
     assert engine.ask("account/read")["account"]["type"] == "chatgpt"
-    assert any(m["id"] == "primary/gpt-6.1-terra" for m in engine.ask("model/list", {"limit": 100})["data"])
+    assert any(m["id"] == "gpt-6.1-terra" for m in engine.ask("model/list", {"limit": 100})["data"])
     started = engine.ask("thread/start", {"cwd": str(tmp_path), "approvalPolicy": "never", "sandbox": "workspace-write"})
     thread = started["thread"]["id"]
     assert started["sandbox"]["type"] == "workspaceWrite" and started["approvalPolicy"] == "never"
@@ -75,7 +75,7 @@ def test_the_engines_settings_are_read_as_the_apps_write_them():
     """Paths with spaces and backslashes, a list, and the table of folders for the tool server."""
     got = settings(["-c", r'mcp_servers.astrohunter.command="C:\\Users\\A Person\\tools-env\\Scripts\\astrohunter-tools.exe"',
                     "-c", "mcp_servers.astrohunter.args=[]", "-c", "features.memories=false",
-                    "-c", r'mcp_servers.astrohunter.env={ASTROHUNTER_PROJECTS_HOME="C:\\Users\\A Person\\AstroHunter",ASTROHUNTER_CLAUDE="C:\\a,b\\claude.cmd"}'])
+                    "-c", r'mcp_servers.astrohunter.env={ASTROHUNTER_PROJECTS_HOME="C:\\Users\\A Person\\AstroHunter",ASTROHUNTER_KEYS="C:\\a,b\\keys.json"}'])
     assert got["mcp_servers.astrohunter.command"] == r"C:\Users\A Person\tools-env\Scripts\astrohunter-tools.exe"
     assert got["mcp_servers.astrohunter.args"] == [] and got["features.memories"] is False
-    assert got["mcp_servers.astrohunter.env"] == {"ASTROHUNTER_PROJECTS_HOME": r"C:\Users\A Person\AstroHunter", "ASTROHUNTER_CLAUDE": r"C:\a,b\claude.cmd"}
+    assert got["mcp_servers.astrohunter.env"] == {"ASTROHUNTER_PROJECTS_HOME": r"C:\Users\A Person\AstroHunter", "ASTROHUNTER_KEYS": r"C:\a,b\keys.json"}

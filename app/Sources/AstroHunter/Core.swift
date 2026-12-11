@@ -276,42 +276,64 @@ enum Paths {
         return dir
     }
 
-    /// Set up the engine's folder before it starts. The sign-in is shared with Codex through a link to ~/.codex/auth.json,
-    /// so signing in once (codex login) is enough and a refreshed sign-in serves both. From ~/.codex/config.toml it takes
-    /// only how models are reached (the base URL, the model list, providers and profiles) and the plugins the person
-    /// installed, not Codex's own projects, hooks or tool servers. Run at every launch, so a change to the router carries over.
+    /// Set up AstroHunter's own Codex folder before the engine starts (SAFE_LOOP S1).
+    /// AstroHunter keeps its own sign-in file (never symlinking ~/.codex/auth.json, so Codex and AstroHunter cannot
+    /// race on token refreshes or overwrite each other) and never imports third-party proxy providers, base URLs or
+    /// model catalogs from ~/.codex/config.toml. Only safe settings (plugins, marketplaces, shell policy, features)
+    /// carry over.
     static func prepareCodexHome() {
         let fm = FileManager.default
         let codex = homeURL.appendingPathComponent(".codex")
         let home = codexHome
-        for name in ["auth.json", "plugins"] {
-            let source = codex.appendingPathComponent(name), link = home.appendingPathComponent(name)
-            let present = (try? fm.attributesOfItem(atPath: link.path)) != nil || (try? fm.destinationOfSymbolicLink(atPath: link.path)) != nil
-            if fm.fileExists(atPath: source.path), !present { try? fm.createSymbolicLink(at: link, withDestinationURL: source) }
+        isolateCodexAuth(in: home)
+        let pluginsSource = codex.appendingPathComponent("plugins"), pluginsLink = home.appendingPathComponent("plugins")
+        let present = (try? fm.attributesOfItem(atPath: pluginsLink.path)) != nil || (try? fm.destinationOfSymbolicLink(atPath: pluginsLink.path)) != nil
+        if fm.fileExists(atPath: pluginsSource.path), !present { try? fm.createSymbolicLink(at: pluginsLink, withDestinationURL: pluginsSource) }
+        let raw = (try? String(contentsOf: codex.appendingPathComponent("config.toml"), encoding: .utf8)) ?? ""
+        let written = sanitizedCodexConfig(raw, in: codex)
+        let target = home.appendingPathComponent("config.toml")
+        if (try? String(contentsOf: target, encoding: .utf8)) != written { try? written.write(to: target, atomically: true, encoding: .utf8) }
+    }
+
+    /// Remove any legacy symlink from AstroHunter's Codex folder to ~/.codex/auth.json without touching the target file.
+    static func isolateCodexAuth(in home: URL) {
+        let fm = FileManager.default
+        let auth = home.appendingPathComponent("auth.json")
+        if let attrs = try? fm.attributesOfItem(atPath: auth.path), (attrs[.type] as? FileAttributeType) == .typeSymbolicLink {
+            try? fm.removeItem(at: auth)
         }
-        guard let text = try? String(contentsOf: codex.appendingPathComponent("config.toml"), encoding: .utf8) else { return }
-        let keep = ["model_providers", "profiles", "shell_environment_policy", "features", "plugins", "marketplaces"]
-        var out = ["# Written by AstroHunter at each launch from ~/.codex/config.toml: how models are reached, and installed plugins.", ""]
+    }
+
+    /// Keep only non-proxy Codex settings from ~/.codex/config.toml so AstroHunter's Codex engine talks only to
+    /// OpenAI's official endpoints and never inherits OpenCodex or custom reverse-proxy routing.
+    static func sanitizedCodexConfig(_ text: String, in codex: URL) -> String {
+        let keep = ["shell_environment_policy", "features", "plugins", "marketplaces"]
+        var out = ["# Written by AstroHunter at each launch from ~/.codex/config.toml: safe settings and installed plugins only (no proxies).", ""]
         var table: String? = nil
         for line in text.components(separatedBy: "\n") {
             let t = line.trimmingCharacters(in: .whitespaces)
             if t.hasPrefix("["), t.hasSuffix("]") {
                 table = t.trimmingCharacters(in: CharacterSet(charactersIn: "[] ")).replacingOccurrences(of: "\"", with: "")
             }
+            let lower = t.lowercased()
             if let table {
-                if keep.contains(where: { table == $0 || table.hasPrefix($0 + ".") }) { out.append(line) }
-            } else if !(t.hasPrefix("notify") || t.hasPrefix("model ") || t.hasPrefix("model=")) {
-                // The top of the file: the base URL and the model list; AstroHunter chooses the model itself.
-                out.append(anchored(line, in: codex))
+                if !keep.contains(where: { table == $0 || table.hasPrefix($0 + ".") }) { continue }
+                if ["127.0.0.1", "localhost", "10100", "opencodex", "base_url", "model_provider"].contains(where: { lower.contains($0) }) { continue }
+                out.append(line)
+            } else {
+                let key = lower.split(separator: "=", maxSplits: 1).first?.trimmingCharacters(in: .whitespaces) ?? ""
+                let blockedKey = ["notify", "model", "model_provider", "model_catalog_json", "openai_base_url", "chatgpt_base_url", "base_url"].contains(key)
+                    || key.hasSuffix("_base_url") || key.hasSuffix("_catalog_json")
+                let blockedValue = lower.contains("127.0.0.1") || lower.contains("localhost") || lower.contains("10100") || lower.contains("opencodex")
+                if !t.isEmpty, !t.hasPrefix("#"), !blockedKey, !blockedValue {
+                    out.append(anchored(line, in: codex))
+                }
             }
         }
-        let written = out.joined(separator: "\n") + "\n"
-        let target = home.appendingPathComponent("config.toml")
-        if (try? String(contentsOf: target, encoding: .utf8)) != written { try? written.write(to: target, atomically: true, encoding: .utf8) }
+        return out.joined(separator: "\n") + "\n"
     }
 
-    /// A file named relative to ~/.codex (OpenCodex writes `model_catalog_json = "opencodex-catalog.json"`) would be
-    /// looked for in AstroHunter's own Codex folder, where it is missing, and the engine stops. Such a path is written in full.
+    /// A relative file path named in ~/.codex/config.toml is written in full so AstroHunter's isolated Codex folder finds it.
     static func anchored(_ line: String, in codex: URL) -> String {
         let parts = line.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
         guard parts.count == 2, parts[0].hasSuffix("_json") || parts[0].hasSuffix("_file"),
@@ -381,17 +403,16 @@ struct ModelInfo: Identifiable, Hashable {
     /// What the model list says each thinking step is for, by step.
     var effortNotes: [String: String] = [:]
 
-    /// Google's models, through any route, no longer run through the router on this Mac, so AstroHunter never offers them.
+    /// Routed third-party proxy models (any id with "/") and Google/Gemini routes are never offered through Codex
+    /// (SAFE_LOOP S1): Codex talks only to OpenAI's official backend.
     static func unsupported(_ id: String) -> Bool {
         let id = id.lowercased()
-        return ["google", "gemini", "antigravity"].contains { id.contains($0) }
+        return id.contains("/") || ["google", "gemini", "antigravity"].contains { id.contains($0) }
     }
 
-    /// Second opinions by default: Claude Sonnet through OpenCodex when it is offered, a different maker from the agent's,
-    /// as chosen on 5 December 2026; otherwise GPT-6 Luna on the ChatGPT account (through OpenCodex's "primary", or
-    /// the engine's own list), the lowest-cost model there that reads images. GLM and Kimi are not asked on their own: a
-    /// fall-through to them used up other accounts without saying so.
-    static let secondOpinionOrder = ["anthropic/claude-sonnet-5-5", "anthropic2/claude-sonnet-5-5", "primary/gpt-6-luna", "gpt-6-luna"]
+    /// The preferred second-opinion order: Claude Sonnet over Anthropic's official API, else GPT-6 Luna over OpenAI's
+    /// official API, else Codex's own GPT-6 Luna.
+    static let secondOpinionOrder = ["anthropic/claude-sonnet-5-5", "openai/gpt-6-luna", "gpt-6-luna"]
 
     /// Claude models asked through Claude Code, on the person's own Claude plan, for second opinions only: the agent runs
     /// through Codex (EASE_LOOP E5). Sonnet found 19 of 24 published features on the known views; Haiku 9.

@@ -184,14 +184,14 @@ private struct AccountSettings: View {
         return out
     }
 
-    private var withKey: Bool { engine.account == "an OpenAI API key" }
+    private var withKey: Bool { engine.isAPIKey }
 
     /// Whose account a second opinion runs on, as one sentence.
     private var opinionCost: String {
         guard let id = app.secondModelID else { return "" }
         if ModelInfo.viaClaudeCode(id) { return "It runs on your Claude account, through Claude Code." }
         if app.onThisAccount(id) { return withKey ? "It is billed to your API key." : "It runs on your ChatGPT plan, and waits while under \(AppState.opinionFloor)% is left." }
-        return "It runs on the \(id.split(separator: "/").first.map(String.init) ?? "router's") account, through OpenCodex."
+        return "It runs on an official provider API."
     }
 
     var body: some View {
@@ -211,7 +211,7 @@ private struct AccountSettings: View {
         }
         account
         ClaudeAccount()
-        Text("The search inside AstroHunter runs through Codex, so it needs ChatGPT, an OpenAI key, or a router such as OpenCodex. With Claude alone, search from Claude Code and decide here.")
+        Text("The search inside AstroHunter runs through Codex using your ChatGPT account or an OpenAI API key. With Claude alone, search from Claude Code and decide here.")
             .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
 
         VStack(spacing: 0) {
@@ -254,9 +254,7 @@ private struct AccountSettings: View {
         }
         .panel()
 
-        Text(setup.ocxRunning || engine.models.contains { $0.id.contains("/") }
-             ? "\(engine.models.count) models, from your Codex sign-in and the OpenCodex router on this Mac. The start of each name is the account it runs through."
-             : "\(engine.models.count) models, from your Codex sign-in. The OpenCodex router, if you want it, adds models from other makers. AstroHunter does not need it.")
+        Text("\(engine.models.count) official models from your Codex sign-in. AstroHunter connects directly to official provider endpoints and never routes through third-party proxies.")
             .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
     }
 
@@ -301,6 +299,12 @@ private struct AccountSettings: View {
                         }
                         .help("\(left)% of your plan's usage is left. Searches and second opinions on this account draw on it, and second opinions wait while under \(AppState.opinionFloor)% is left.")
                     }
+                    Button("Sign out") {
+                        engine.signOut()
+                        Task { await app.boot() }
+                    }
+                    .buttonStyle(SecondaryButton())
+                    .help("Signs out of AstroHunter only, without touching your Codex CLI sign-in.")
                 } else if setup.codex == nil {
                     Button("Welcome guide") { app.showWelcome = true }.buttonStyle(SecondaryButton())
                 } else if signingIn { TransitIndicator() } else {
@@ -344,7 +348,7 @@ private struct AccountSettings: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(model?.name ?? id).font(.system(size: 13 * Theme.scale))
                         if model == nil {
-                            Text("Not offered by the router on this Mac.").font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.faint)
+                            Text("Not offered on this Mac.").font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.faint)
                         } else if let check = app.modelCheck[id] {
                             Text(check.text).font(.system(size: 12 * Theme.scale)).foregroundStyle(check.ok ? Theme.dim : Theme.amber)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -399,8 +403,6 @@ private struct ClaudeAccount: View {
     @State private var problem: String?
 
     private var givesOpinions: Bool { app.secondModelID.map(ModelInfo.viaClaudeCode) ?? false }
-    /// Claude models a router on this Mac lists, which can run the search here.
-    private var routed: [ModelInfo] { engine.models.filter { $0.readsImages && ($0.id + " " + $0.name).lowercased().contains("claude") } }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -447,14 +449,6 @@ private struct ClaudeAccount: View {
                         } else {
                             Button("Add to Claude Code") { Task { await change(claude, add: true) } }.buttonStyle(SecondaryButton())
                         }
-                    }
-                }
-                if !routed.isEmpty {
-                    let inUse = routed.contains { $0.id == app.model?.id }
-                    Hairline()
-                    SettingRow(title: "The search in AstroHunter",
-                               note: "OpenCodex on this Mac lists \(routed.count) Claude model\(routed.count == 1 ? "" : "s"). Choose one under The search, below.") {
-                        if inUse { StatusWord(ok: true, text: "In use") }
                     }
                 }
             }
@@ -1044,7 +1038,6 @@ private struct RunSettings: View {
         return known.map(\.1).compactMap { name in counts[name].map { (name, $0) } }.sorted { $0.count > $1.count }
             + (counts["Other"].map { [("Other", $0)] } ?? [])
     }
-    private var routed: Bool { setup.ocxRunning || engine.models.contains { $0.id.contains("/") } }
 
     var body: some View {
         GroupTitle("When you ask for something") {
@@ -1094,17 +1087,13 @@ private struct RunSettings: View {
         }
         .panel()
 
-        let own = engine.models.filter { app.onThisAccount($0.id) }.count
         GroupTitle("Models you can use") {
             if engine.ready { StatusWord(ok: true, text: "\(engine.models.count) in all") }
         }
         VStack(spacing: 0) {
-            SettingRow(title: routed ? "\(own) with your ChatGPT sign-in, \(engine.models.count - own) more through OpenCodex" : "\(engine.models.count) with your sign-in",
-                       note: routed ? "OpenCodex is a router on this Mac that adds other makers' models. The start of a model's name is the account it runs on."
-                        : "OpenCodex, a router you can add, brings other makers' models. AstroHunter does not need it.") {
-                if let url = URL(string: "https://github.com/lidge-jun/opencodex") {
-                    Button { NSWorkspace.shared.open(url) } label: { Label("OpenCodex", systemImage: "arrow.up.right") }.buttonStyle(SecondaryButton())
-                }
+            SettingRow(title: "\(engine.models.count) official models from Codex",
+                       note: "AstroHunter connects directly to official provider endpoints and never routes through third-party proxies.") {
+                Button("Accounts") { app.settingsSection = .account }.buttonStyle(SecondaryButton())
             }
             if engine.ready {
                 Flow(spacing: 6) {

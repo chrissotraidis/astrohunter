@@ -254,7 +254,7 @@ struct SetupChecklist: View {
                 Hairline()
                 step(2, done: thinks, busy: signingIn || (current == 2 && app.starting), "A model to think with",
                      !app.modelReady && app.searchesFromClaude ? "Claude, through Claude Code. It runs the search with AstroHunter's tools, and you decide here."
-                     : app.modelReady ? "\(engine.account.map { "Signed in as \($0). " } ?? "")\(engine.models.count) models, from Codex\(engine.models.contains { $0.id.contains("/") } ? " and the OpenCodex router" : "")."
+                     : app.modelReady ? "\(engine.account.map { "Signed in as \($0). " } ?? "")\(engine.models.count) models, from Codex."
                      : signingIn ? "Finish signing in in your browser. This page moves on by itself."
                      : signInProblem ?? (engine.account != nil ? (engine.problem ?? "Signed in. Reading the models.")
                         : current < 2 ? "ChatGPT, Claude or an OpenAI API key, once the first two are ready."

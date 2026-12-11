@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 
-/// Finds what AstroHunter needs on this Mac: the Codex engine, a model router, and the tools' runtime.
+/// Finds what AstroHunter needs on this Mac: the Codex engine, Claude Code (optional) and the tools' runtime.
 @MainActor
 final class Setup: ObservableObject {
     @Published var checked = false
@@ -9,8 +9,7 @@ final class Setup: ObservableObject {
     @Published var codex: String?
     @Published var codexVersion = ""
     @Published var uv: String?
-    @Published var ocxRunning = false
-    /// Claude Code, when the person has it: second opinions can go to Claude through it, and its agent can use the tools.
+    /// Claude Code, when the person has it: its own official CLI can use AstroHunter's MCP tools and skill.
     @Published var claude: String?
     @Published var claudeVersion = ""
     @Published var toolsSource: String?
@@ -61,7 +60,6 @@ final class Setup: ObservableObject {
         }
         codex = best?.path
         codexVersion = best?.version ?? ""
-        ocxRunning = await routerAnswers()
         claude = existing([value("DH_CLAUDE"), "\(home)/.local/bin/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude"])
         claudeVersion = claude == nil ? "" : await Shell.run(claude!, ["--version"]).out.trimmingCharacters(in: .whitespacesAndNewlines)
         findTools()
@@ -166,12 +164,5 @@ final class Setup: ObservableObject {
             if m != n { return m > n }
         }
         return x.finished && !y.finished
-    }
-
-    /// OpenCodex listens on a fixed local address. Any answer, even a refusal, means it is running.
-    private func routerAnswers() async -> Bool {
-        var request = URLRequest(url: URL(string: "http://127.0.0.1:10100/v1/models")!)
-        request.timeoutInterval = 1.5
-        return (try? await URLSession.shared.data(for: request)) != nil
     }
 }

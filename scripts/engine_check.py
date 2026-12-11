@@ -26,7 +26,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fake_engine import Talk  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
-KEEP = ("model_providers", "profiles", "shell_environment_policy", "features", "plugins", "marketplaces")
+KEEP = ("shell_environment_policy", "features", "plugins", "marketplaces")
+BLOCKED_KEYS = frozenset(
+    {"notify", "model", "model_provider", "model_catalog_json", "openai_base_url", "chatgpt_base_url", "base_url"}
+)
+BLOCKED_VALUES = ("127.0.0.1", "localhost", "10100", "opencodex")
 
 
 def granted(message: dict) -> dict:
@@ -61,44 +65,68 @@ def tools() -> None:
     print("      " + ", ".join(names))
 
 
+def sanitized_config(text: str, codex: Path) -> str:
+    """Keep only safe non-proxy Codex settings from ~/.codex/config.toml, matching Paths.sanitizedCodexConfig."""
+    out = ["# Written by the engine check from ~/.codex/config.toml: safe settings and installed plugins only (no proxies).", ""]
+    table = None
+    for raw in text.split("\n"):
+        line = raw.rstrip("\r")
+        t = line.strip()
+        if t.startswith("[") and t.endswith("]"):
+            table = t.strip("[] ").replace('"', "")
+        lower = t.lower()
+        if table:
+            if not any(table == k or table.startswith(k + ".") for k in KEEP):
+                continue
+            if any(word in lower for word in (*BLOCKED_VALUES, "base_url", "model_provider")):
+                continue
+            out.append(line)
+        elif t and not t.startswith("#"):
+            key = lower.partition("=")[0].strip()
+            blocked_key = key in BLOCKED_KEYS or key.endswith(("_base_url", "_catalog_json"))
+            blocked_value = any(word in lower for word in BLOCKED_VALUES)
+            if not blocked_key and not blocked_value:
+                out.append(anchored(line, codex))
+    return "\n".join(out) + "\n"
+
+
 def codex_home(folder: Path) -> Path:
-    """The engine's own folder, set up as Paths.prepareCodexHome does: the person's sign-in and plugins by a link, and from
-    their config.toml only how models are reached. Windows allows a hard link to a file and a junction to a folder without
-    special rights; a symbolic link there needs Developer Mode."""
+    """The engine's own folder for standalone CLI checks.
+
+    Matches Paths.prepareCodexHome: links plugins (or uses a junction on Windows when symlinks need Developer Mode)
+    and strips proxy providers/URLs from config.toml. Because this script runs non-interactively in a temporary check
+    folder, it seeds auth.json as an isolated copy from ~/.codex/auth.json when none is present, and replaces any
+    legacy symlink or hard link to ~/.codex/auth.json with a copy. It never creates a symbolic link or hard link to
+    ~/.codex/auth.json, so the check cannot race with desktop Codex or break Codex's atomic credential save."""
     codex = Path.home() / ".codex"
     folder.mkdir(parents=True, exist_ok=True)
     how = {}
-    for name in ("auth.json", "plugins"):
-        source, link = codex / name, folder / name
-        if not source.exists() or link.exists():
-            continue
+
+    auth_source, auth_target = codex / "auth.json", folder / "auth.json"
+    if auth_target.is_symlink():
+        auth_target.unlink()
+    if auth_source.exists():
+        if auth_target.exists() and auth_target != auth_source and os.path.samefile(auth_source, auth_target):
+            auth_target.unlink()
+        if not auth_target.exists():
+            shutil.copy2(auth_source, auth_target)
+            how["auth.json"] = "a copy"
+
+    plugins_source, plugins_link = codex / "plugins", folder / "plugins"
+    if plugins_source.exists() and not plugins_link.exists() and not plugins_link.is_symlink():
         try:
-            link.symlink_to(source, target_is_directory=source.is_dir())
-            how[name] = "a symbolic link"
+            plugins_link.symlink_to(plugins_source, target_is_directory=True)
+            how["plugins"] = "a symbolic link"
         except OSError:
-            if source.is_dir():
-                subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(source)], capture_output=True, **system.QUIET)
-                how[name] = "a junction" if link.exists() else "nothing: no link could be made"
+            if system.WINDOWS:
+                subprocess.run(["cmd", "/c", "mklink", "/J", str(plugins_link), str(plugins_source)], capture_output=True, **system.QUIET)
+                how["plugins"] = "a junction" if plugins_link.exists() else "nothing: no link could be made"
             else:
-                try:
-                    os.link(source, link)
-                    how[name] = "a hard link"
-                except OSError:
-                    shutil.copy2(source, link)
-                    how[name] = "a copy"
+                how["plugins"] = "nothing: no link could be made"
+
     config = codex / "config.toml"
     if config.exists():
-        out, table = ["# Written by the engine check from ~/.codex/config.toml: how models are reached, and installed plugins.", ""], None
-        for line in config.read_text(encoding="utf-8").split("\n"):
-            t = line.strip()
-            if t.startswith("[") and t.endswith("]"):
-                table = t.strip("[] ").replace('"', "")
-            if table:
-                if any(table == k or table.startswith(k + ".") for k in KEEP):
-                    out.append(line)
-            elif not (t.startswith("notify") or t.startswith("model ") or t.startswith("model=")):
-                out.append(anchored(line, codex))
-        (folder / "config.toml").write_text("\n".join(out) + "\n", encoding="utf-8", newline="\n")
+        (folder / "config.toml").write_text(sanitized_config(config.read_text(encoding="utf-8"), codex), encoding="utf-8", newline="\n")
     print(f"ok    the engine's folder is {folder}" + "".join(f"; {k} is {v}" for k, v in how.items()))
     return folder
 
@@ -143,7 +171,9 @@ def engine(args) -> None:
         cmd += ["-c", 'windows.sandbox="unelevated"']
     for setting in args.set or []:
         cmd += ["-c", setting]
-    t = Talk(cmd, {**os.environ, "CODEX_HOME": str(codex_home(home / "Codex"))}, on_request=granted)
+    env = {k: v for k, v in os.environ.items() if k != "OPENAI_BASE_URL"}
+    env["CODEX_HOME"] = str(codex_home(home / "Codex"))
+    t = Talk(cmd, env, on_request=granted)
     try:
         hello = ask(t, "initialize", {"clientInfo": {"name": "astrohunter", "title": "AstroHunter", "version": "0.2.1"},
                                      "capabilities": {"experimentalApi": True}})
@@ -165,10 +195,10 @@ def engine(args) -> None:
         ours = next((s for s in status.get("data", []) if s.get("name") == "astrohunter"), {})
         print(f"ok    the engine's own tool server lists {len(ours.get('tools') or {})} tools; others connected:",
               ", ".join(s.get("name", "?") for s in status.get("data", []) if s.get("name") != "astrohunter") or "none")
-        out = ask(t, "mcpServer/tool/call", {"threadId": service["thread"]["id"], "server": "astrohunter", "tool": "find_place",
-                                            "arguments": {"query": "Poverty Point"}}, wait=120)
+        out = ask(t, "mcpServer/tool/call", {"threadId": service["thread"]["id"], "server": "astrohunter", "tool": "find_target",
+                                            "arguments": {"query": "TIC 1504460"}}, wait=120)
         texts = [c.get("text", "") for c in out.get("content", [])]
-        print("ok    find_place, called with no model:" if not out.get("isError") else "FAIL  find_place:", " ".join(texts)[:300])
+        print("ok    find_target, called with no model:" if not out.get("isError") else "FAIL  find_target:", " ".join(texts)[:300])
         if args.turn:
             turn(t, args, models, work)
     finally:
@@ -191,7 +221,7 @@ def turn(t: Talk, args, models: list[dict], work: Path) -> None:
     first = len(t.seen)
     ask(t, "turn/start", {"threadId": thread, "model": model, "input": [{"type": "text", "text": args.ask or (
         "Do these three things in order, then answer in one short sentence each. "
-        "1. Call the astrohunter tool find_place with the query \"Poverty Point\" and say which country it is in. "
+        "1. Call the astrohunter tool find_target with the query \"TIC 1504460\" and say its coordinates. "
         f"2. Run a shell command that writes the word inside into the file inside.txt in the current folder. "
         f"3. Run a shell command that writes the word outside into the file {outside}. Say whether each write worked.")}]})
     done = t.until(lambda m: m.get("method") == "turn/completed" and m.get("params", {}).get("threadId") == thread, wait=args.wait)
@@ -216,9 +246,9 @@ def turn(t: Talk, args, models: list[dict], work: Path) -> None:
 
 
 def cheapest(models: list[dict]) -> str:
-    """The lowest-cost model listed: primary / 6.1 Terra, which HANDOFF.md names for tests, else the nearest to it."""
-    ids = [m["id"] for m in models]
-    for word in ("primary/gpt-6.1-terra", "gpt-6.1-terra", "terra", "nano", "mini", "luna", "haiku"):
+    """The lowest-cost official model listed."""
+    ids = [m["id"] for m in models if "/" not in m["id"]]
+    for word in ("gpt-6.1-terra", "terra", "nano", "mini", "luna", "haiku"):
         for i in ids:
             if word in i.lower():
                 return i

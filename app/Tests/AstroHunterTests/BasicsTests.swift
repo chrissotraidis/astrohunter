@@ -12,14 +12,61 @@ final class BasicsTests: XCTestCase {
         XCTAssertFalse(Updates.isNewer("v0.1.9", than: "0.2.0"))
     }
 
-    /// A file the person's Codex config names relative to ~/.codex is written in full in AstroHunter's own config,
-    /// so the engine finds it; other lines are copied as they are.
-    func testRelativeConfigFilesPointBackToCodex() {
+    /// Safe Codex config sanitization drops proxy providers, base URLs and custom catalogs while keeping safe settings.
+    func testSanitizedCodexConfigDropsProxiesAndIsolatesAuth() throws {
         let codex = URL(fileURLWithPath: "/Users/someone/.codex")
-        XCTAssertEqual(Paths.anchored("model_catalog_json = \"opencodex-catalog.json\"", in: codex),
-                       "model_catalog_json = \"/Users/someone/.codex/opencodex-catalog.json\"")
-        XCTAssertEqual(Paths.anchored("model_catalog_json = \"/tmp/catalog.json\"", in: codex), "model_catalog_json = \"/tmp/catalog.json\"")
-        XCTAssertEqual(Paths.anchored("openai_base_url = \"http://127.0.0.1:10100/v1\"", in: codex), "openai_base_url = \"http://127.0.0.1:10100/v1\"")
+        let raw = """
+        model = "gpt-5"
+        model_provider = "opencodex"
+        openai_base_url = "http://127.0.0.1:10100/v1"
+        model_catalog_json = "opencodex-catalog.json"
+        model_reasoning_effort = "medium"
+
+        [model_providers.opencodex]
+        base_url = "http://localhost:10100/v1"
+
+        [profiles.work]
+        model = "gpt-5"
+
+        [features]
+        memories = false
+
+        [plugins.astrohunter]
+        enabled = true
+
+        [shell_environment_policy]
+        set = { OPENAI_BASE_URL = "http://127.0.0.1:10100/v1" }
+        inherit = "core"
+        """
+        let clean = Paths.sanitizedCodexConfig(raw, in: codex)
+        XCTAssertTrue(clean.contains("model_reasoning_effort = \"medium\""))
+        XCTAssertTrue(clean.contains("[features]"))
+        XCTAssertTrue(clean.contains("memories = false"))
+        XCTAssertTrue(clean.contains("[plugins.astrohunter]"))
+        XCTAssertTrue(clean.contains("inherit = \"core\""))
+        for forbidden in ["opencodex", "127.0.0.1", "localhost", "10100", "[model_providers", "[profiles", "base_url", "catalog_json"] {
+            XCTAssertFalse(clean.lowercased().contains(forbidden), "Found forbidden token \(forbidden) in sanitized config")
+        }
+
+        // isolateCodexAuth removes a legacy symlink without touching the target ~/.codex/auth.json.
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("codex-iso-\(UUID().uuidString)")
+        let target = tmp.appendingPathComponent("desktop-auth.json")
+        let home = tmp.appendingPathComponent("Codex")
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        try Data("{\"token\":\"desktop\"}".utf8).write(to: target)
+        let link = home.appendingPathComponent("auth.json")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+        Paths.isolateCodexAuth(in: home)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: link.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: target.path))
+
+        // Routed third-party proxy IDs are rejected for Codex.
+        XCTAssertTrue(ModelInfo.unsupported("primary/gpt-6-luna"))
+        XCTAssertTrue(ModelInfo.unsupported("anthropic/claude-sonnet-5-5"))
+        XCTAssertTrue(ModelInfo.unsupported("google/gemini-3"))
+        XCTAssertFalse(ModelInfo.unsupported("gpt-6-luna"))
+        XCTAssertFalse(ModelInfo.unsupported("gpt-6.1-terra"))
     }
 
     /// Freeing space removes only downloads no project holds: a file linked from a project stays, and counts once.
