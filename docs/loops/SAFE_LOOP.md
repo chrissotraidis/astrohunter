@@ -94,3 +94,12 @@ Each goal is done when its check passes (offline tests, Swift tests, and in the 
 - Added `tests/test_direct_api.py` (including source-scan guardrail confirming zero `127.0.0.1:10100`, `lidge-jun/opencodex`, `"-p", "--safe-mode"`, or `ask_claude_code` remain in `src/` or `app/`).
 - **Checked:** `uv run pytest -q` (71 passed, 5 deselected, including `test_direct_api.py` and `test_app_spacing.py`), Python 3.11 `compileall`, `cd app && swift build && swift test` (26 executed, 1 skipped, 0 failures), `scripts/check_human_authors.sh`.
 - **Not checked yet:** Live OpenAI / Anthropic API key validation and live local vision server; visual Settings press-through (scheduled in S11).
+
+### 2026-12-11 · S4, guard consumer ChatGPT plans against unattended loops
+
+- Added `AppState.canRunTimedResearch(isAPIKey:)` / `timedResearchAllowed` requiring Codex to be signed in with a pay-as-you-go OpenAI API key for unattended **Find something** (`TimedResearch`) sessions; `StartSheet` shows an amber guard banner with **Open Settings** instead of Start on consumer ChatGPT plans, and `startTimedResearch` refuses non-API-key runs.
+- Guarded automatic background second opinions in `AppState.searchEnded` and `askSkyOpinions` so consumer ChatGPT plans are never auto-flooded without a direct API key or local vision server (`hasDirectSecondOpinion`).
+- Cleared remaining Swift 6 compiler warnings (`TimedResearch.objectiveLimit`, `CaseTimeline.skipped` / `readable`, and `import Combine` in `Examples.swift`, `SkyRecords.swift`, and `Star.swift`).
+- Added `testTimedResearchGuardRequiresOpenAIAPIKey` in `BasicsTests.swift`.
+- **Checked:** `uv run pytest -q` (71 passed, 5 deselected), Python 3.11 `compileall`, `cd app && swift build && swift test` (27 executed, 1 skipped, 0 failures, zero compiler warnings), `scripts/check_human_authors.sh`.
+- **Not checked yet:** Live interactive press-through of `StartSheet` on a ChatGPT-signed-in test copy (scheduled in S11).

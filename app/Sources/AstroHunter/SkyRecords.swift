@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 /// A star's Records tab: the case record itself, step by step, as a colleague checks it. A chain of the steps on top,

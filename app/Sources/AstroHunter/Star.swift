@@ -1,5 +1,6 @@
-import SwiftUI
 import Charts
+import Combine
+import SwiftUI
 
 /// What a project's case record holds, read straight from its case/ folder, so the page works offline.
 struct SkyCase {

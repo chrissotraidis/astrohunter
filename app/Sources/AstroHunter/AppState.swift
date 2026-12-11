@@ -797,10 +797,23 @@ final class AppState: ObservableObject {
         }
     }
 
+    /// Unattended multi-hour Find something sessions require Codex signed in with a pay-as-you-go OpenAI API key
+    /// so consumer ChatGPT subscriptions stay strictly interactive (SAFE_LOOP S4).
+    nonisolated static func canRunTimedResearch(isAPIKey: Bool) -> Bool { isAPIKey }
+    var timedResearchAllowed: Bool { Self.canRunTimedResearch(isAPIKey: engine.isAPIKey) }
+    /// True when the top second-opinion model runs over a direct official API or local server rather than a ChatGPT plan.
+    var hasDirectSecondOpinion: Bool { secondOpinionModels.first.map(ModelInfo.viaDirectAPI) == true }
+
     /// A timed session works inside one project of its own: made here, empty, then named by the agent after the region
     /// it chooses, with every area it searches added to it. Its chat lives in that project.
     func startTimedResearch(minutes: Int) {
         guard minutes > 0, let flow = ToolGuide.workflows.first(where: { $0.id == "timed-research" }) else { return }
+        guard timedResearchAllowed else {
+            previewing = nil
+            route = .chat
+            chat.note("Unattended multi-hour sessions require Codex to be signed in with an OpenAI API key, not a consumer ChatGPT subscription. Open Settings, Account and models to sign in with a key, or run an interactive search while you watch.")
+            return
+        }
         if let left = chat.usageLeft, left < TimedResearch.usageFloor {
             previewing = nil
             route = .chat
@@ -900,7 +913,8 @@ final class AppState: ObservableObject {
         }
         store.reloadIfChanged()
         // AstroHunter asks a different model about the revealed find itself, then writes the report.
-        if !secondOpinionModels.isEmpty, SkyCase.read(path)?.reveals.isEmpty == false {
+        // Consumer ChatGPT plans are not auto-flooded with background second opinions without a direct API key or local server (SAFE_LOOP S4).
+        if !secondOpinionModels.isEmpty, (!engine.isChatGPTSubscription || hasDirectSecondOpinion), SkyCase.read(path)?.reveals.isEmpty == false {
             reportAfterLooks = path
             if let problem = await askSkyOpinion(path) { chat.note(problem + ". The report says what is missing.") }
             reportAfterLooks = nil
@@ -912,7 +926,7 @@ final class AppState: ObservableObject {
     /// Returns what went wrong, or nil when an opinion was recorded.
     /// Second opinions on the stars a timed session revealed, one after another, each with its record brought up to date.
     func askSkyOpinions(in paths: [String]) {
-        guard !secondOpinionModels.isEmpty else { return }
+        guard !secondOpinionModels.isEmpty, !engine.isChatGPTSubscription || hasDirectSecondOpinion else { return }
         Task { @MainActor in
             for path in paths where SkyCase.read(path)?.reveals.isEmpty == false {
                 if let problem = await askSkyOpinion(path) { chat.note(problem) }

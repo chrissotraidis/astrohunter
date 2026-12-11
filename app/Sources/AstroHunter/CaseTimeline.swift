@@ -7,7 +7,7 @@ struct CaseTimeline: View {
     @State private var events: [(when: Date, words: String)] = []
     @State private var all = false
 
-    private static let skipped = ["Update the research record", "Light curves around", "Search report", "Pictures of the training"]
+    private nonisolated static let skipped = ["Update the research record", "Light curves around", "Search report", "Pictures of the training"]
     private static let icons: [(prefix: String, icon: String)] = [
         ("Prediction", "lock"), ("Reveal", "eye"), ("Results", "chart.xyaxis.line"), ("Checks", "checklist"), ("Second opinion", "person.2"),
         ("Mark", "pin"), ("Blink mark", "pin"), ("Decision", "hand.raised"), ("Decided", "hand.raised"), ("Fetch", "tray.and.arrow.down"),
@@ -80,7 +80,7 @@ struct CaseTimeline: View {
 
     /// A commit subject as a line of the timeline. Older run summaries were cut at a fixed length, sometimes mid-word;
     /// such a line ends with an ellipsis after its last whole word.
-    private static func readable(_ subject: String) -> String {
+    private nonisolated static func readable(_ subject: String) -> String {
         // Older commits wrote plurals as "measurement(s)": "1 measurement", "21 measurements".
         let words = subject.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
         var plain = zip([""] + words, words).map { before, word in

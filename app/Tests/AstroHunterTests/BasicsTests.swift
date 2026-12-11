@@ -121,4 +121,24 @@ final class BasicsTests: XCTestCase {
         XCTAssertEqual(ModelInfo.harnessName("local/qwen2.5-vl"), "Local server")
         XCTAssertEqual(ModelInfo.harnessName("gpt-6-luna"), "Codex")
     }
+
+    @MainActor
+    func testTimedResearchGuardRequiresOpenAIAPIKey() {
+        XCTAssertFalse(AppState.canRunTimedResearch(isAPIKey: false))
+        XCTAssertTrue(AppState.canRunTimedResearch(isAPIKey: true))
+
+        let engine = Engine()
+        XCTAssertFalse(engine.isAPIKey)
+        XCTAssertFalse(engine.isChatGPTSubscription)
+
+        engine.account = "person@example.org"
+        engine.accountType = "chatgpt"
+        XCTAssertFalse(engine.isAPIKey)
+        XCTAssertTrue(engine.isChatGPTSubscription)
+
+        engine.account = "an OpenAI API key"
+        engine.accountType = "apiKey"
+        XCTAssertTrue(engine.isAPIKey)
+        XCTAssertFalse(engine.isChatGPTSubscription)
+    }
 }

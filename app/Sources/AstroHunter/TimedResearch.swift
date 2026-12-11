@@ -65,7 +65,7 @@ final class TimedResearch {
     }
 
     /// The longest goal objective the engine accepts. A longer one is refused, and the session never starts.
-    static let objectiveLimit = 4000
+    nonisolated static let objectiveLimit = 4000
 
     /// The usage left at which a running session is closed (EASE_LOOP E1): it saves its record first, as at its deadline.
     static let usageFloor = 10
