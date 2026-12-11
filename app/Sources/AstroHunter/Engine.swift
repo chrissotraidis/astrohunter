@@ -84,7 +84,7 @@ final class Engine: ObservableObject {
     /// True once the engine has said what else is connected, so a page can tell "none" from "not read yet".
     @Published private(set) var connectionsRead = false
 
-    func start(codex: String, toolsBinary: String, path: String, extraServers: [ToolServer], claude: String? = nil) async {
+    func start(codex: String, toolsBinary: String, path: String, extraServers: [ToolServer]) async {
         stop()
         problem = nil
         connectionsLoaded = false
@@ -104,12 +104,9 @@ final class Engine: ObservableObject {
             // Newer engines ask before every tool call. AstroHunter's own tools are part of the app, so they are approved here;
             // tools the person adds still ask.
             "-c", "mcp_servers.astrohunter.default_tools_approval_mode=\"approve\"",
-            // The engine starts tool servers with only a few of its own variables, so the folders go in the server's own
-            // settings: where start_target puts a project named without a folder, and the GitHub folder, used only when
-            // the person asks to work out of it.
-            // Claude Code's place too, when there is one, so second opinions can be asked of Claude through it.
-            "-c", "mcp_servers.astrohunter.env={ASTROHUNTER_PROJECTS_HOME=\(toml(Paths.projectsHome.path)),ASTROHUNTER_GITHUB_HOME=\(toml(Paths.githubHome.path)),ASTROHUNTER_KEYS=\(toml(Keys.file.path))"
-                + (claude.map { ",ASTROHUNTER_CLAUDE=\(toml($0))" } ?? "") + "}",
+            // The engine starts tool servers with only a few of its own variables, so the folders and key file go in
+            // the server's own settings.
+            "-c", "mcp_servers.astrohunter.env={ASTROHUNTER_PROJECTS_HOME=\(toml(Paths.projectsHome.path)),ASTROHUNTER_GITHUB_HOME=\(toml(Paths.githubHome.path)),ASTROHUNTER_KEYS=\(toml(Keys.file.path))}",
         ]
         for server in extraServers {
             let parts = Self.words(server.command)

@@ -76,3 +76,11 @@ Each goal is done when its check passes (offline tests, Swift tests, and in the 
 - Updated `scripts/engine_check.py` (Dighouse PR `#41` parity) to seed `auth.json` as an isolated copy (replacing any legacy symlink or hard link), sanitize `config.toml`, strip `OPENAI_BASE_URL`, and query `find_target` (`TIC 1504460`); added `tests/test_engine_check.py`. Updated `scripts/fake_engine.py` and `tests/test_fake_engine.py` to official model IDs (`gpt-6.1-terra`, `gpt-6-luna`), `account_logout`, and serialized snapshot saves.
 - **Checked:** `uv run pytest -q` (66 passed, 5 deselected), Python 3.11 `compileall` on `src scripts`, `cd app && swift build && swift test` (25 executed, 1 skipped, 0 failures, including `testSanitizedCodexConfigDropsProxiesAndIsolatesAuth`), and `scripts/check_human_authors.sh`.
 - **Not checked yet:** Live interactive test-copy press-through of Codex Sign out and Settings (deferred to the UI pass after S3–S7 land in Settings).
+
+### 2026-12-11 · S2, remove `claude -p` subscription scraping
+
+- Removed `ask_claude_code`, `claude_binary`, and `CLAUDE_CODE` from `src/astrohunter/review.py`, removed `ClaudeCode.describe` and `ClaudeCode.alias` from `app/Sources/AstroHunter/ClaudeCode.swift`, removed `ModelInfo.claudeCode` and `ModelInfo.viaClaudeCode` from `Core.swift`, and removed `ASTROHUNTER_CLAUDE` from `Engine.swift` and `ClaudeCode.swift`.
+- Kept official Claude Code MCP integration (`Add to Claude Code` / `Remove`), now passing `ASTROHUNTER_PROJECTS_HOME` and `ASTROHUNTER_KEYS`.
+- Removed `tests/test_claude_code_opinion.py`.
+- **Checked:** `uv run pytest -q` (64 passed, 5 deselected), Python 3.11 `compileall`, `cd app && swift build && swift test` (25 executed, 1 skipped, 0 failures), `scripts/check_human_authors.sh`.
+- **Not checked yet:** Live `claude mcp add` against an installed Claude Code CLI.
