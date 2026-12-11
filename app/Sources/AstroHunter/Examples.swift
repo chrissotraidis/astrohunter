@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 /// Home's picture: WISE 0855−0714 in the NEOWISE seasons of 2014, 2017, 2020 and 2024, made by AstroHunter's tools from

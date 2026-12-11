@@ -556,11 +556,21 @@ private struct StartSheet: View {
                 }
             }
             if flow.id == "timed-research" {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("How long").font(.system(size: 13 * Theme.scale, weight: .semibold))
-                    Segmented(choices: Self.lengths.map { .init(value: $0, title: $0 < 60 ? "\($0) min" : $0 == 60 ? "1 hour" : "\($0 / 60) hours") },
-                              pick: $minutes, compact: true)
-                        .accessibilityElement(children: .contain).accessibilityLabel("How long")
+                if app.timedResearchAllowed {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("How long").font(.system(size: 13 * Theme.scale, weight: .semibold))
+                        Segmented(choices: Self.lengths.map { .init(value: $0, title: $0 < 60 ? "\($0) min" : $0 == 60 ? "1 hour" : "\($0 / 60) hours") },
+                                  pick: $minutes, compact: true)
+                            .accessibilityElement(children: .contain).accessibilityLabel("How long")
+                    }
+                } else {
+                    HStack(alignment: .top, spacing: 10) {
+                        Image(systemName: "shield.lefthalf.filled").foregroundStyle(Theme.amber)
+                        Text("Unattended multi-hour searches need an OpenAI API key so they do not put a consumer ChatGPT plan at risk. Use Pick a star or a chat while you watch, or switch to an API key in Settings.")
+                            .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.text).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(Theme.amber.opacity(0.1)))
                 }
             }
             if asksPlace {
@@ -569,14 +579,24 @@ private struct StartSheet: View {
             }
             Hairline()
             HStack(spacing: 10) {
-                Text(flow.id == "timed-research" ? "Starts at once in a project of its own. Stop it at any time."
+                Text(flow.id == "timed-research" && !app.timedResearchAllowed ? "Switch to an OpenAI API key in Settings to run unattended sessions."
+                     : flow.id == "timed-research" ? "Starts at once in a project of its own. Stop it at any time."
                      : asksPlace && named.count < 3 ? "Type a star or a position, and Start lights up."
                      : "Starts a chat, and the agent begins at once. Stop it at any time.")
                     .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
                 Button("Cancel") { app.previewing = nil }.buttonStyle(SecondaryButton()).keyboardShortcut(.cancelAction)
-                Button("Start", action: start).buttonStyle(PrimaryButton()).keyboardShortcut(.defaultAction)
-                    .disabled(asksPlace && named.count < 3)
+                if flow.id == "timed-research", !app.timedResearchAllowed {
+                    Button("Open Settings") {
+                        app.previewing = nil
+                        app.settingsSection = .account
+                        app.show(.settings)
+                    }
+                    .buttonStyle(PrimaryButton()).keyboardShortcut(.defaultAction)
+                } else {
+                    Button("Start", action: start).buttonStyle(PrimaryButton()).keyboardShortcut(.defaultAction)
+                        .disabled(asksPlace && named.count < 3)
+                }
             }
         }
         .padding(24).frame(width: 520)

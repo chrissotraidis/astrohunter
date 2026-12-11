@@ -284,10 +284,10 @@ private struct AccountSettings: View {
                         Text("Not signed in").font(.system(size: 12.5 * Theme.scale, weight: .medium)).foregroundStyle(Theme.faint)
                     }
                     Text(signInProblem ?? (engine.account != nil
-                        ? (withKey ? "Runs the search and second opinions. Each request is billed to the key, and AstroHunter keeps no copy of it."
-                           : "Runs the search and second opinions. You signed in to Codex in your browser, and AstroHunter never sees your password.")
+                        ? (withKey ? "Runs interactive and unattended searches and second opinions. Billed to your key."
+                           : "Runs interactive searches in Codex. Unattended multi-hour sessions need an OpenAI API key to protect your ChatGPT plan.")
                         : setup.codex == nil ? "The search runs on Codex, OpenAI's free engine. The welcome guide installs it."
-                        : "Sign in with a ChatGPT account, in your browser, or use an OpenAI API key."))
+                        : "Sign in with ChatGPT for interactive searches, or use an OpenAI API key for unattended searches."))
                         .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(signInProblem == nil ? Theme.dim : Theme.amber)
                         .lineSpacing(2).fixedSize(horizontal: false, vertical: true)
                 }
