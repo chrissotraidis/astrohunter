@@ -4,4 +4,6 @@ Each loop is a plan agreed with Chris, then a log of what was built and what was
 
 | Started | Log | What it is for |
 |---|---|---|
-| 2026-12-04 | [BUILD_LOOP.md](BUILD_LOOP.md) | **Under way.** The first AstroHunter for Mac, copied and adapted from Dighouse, in goals G0 to G13, compared with Dighouse feature by feature |
+| 2026-12-11 | [SAFE_LOOP.md](SAFE_LOOP.md) | **Planned.** Parity with Dighouse 0.3.0: account isolation, direct official APIs, spend caps, zero-Codex tools, native Claude Code chat, verified updates, security hygiene, and `astrohunter-agent` (S1 to S11) |
+| 2026-12-05 | [VISUAL_LOOP.md](VISUAL_LOOP.md) | **Done.** Interactive light curves, pixels, blink, zoomable sky, batch screening, more tools, practice, share cards, and visual polish (V1 to V8) |
+| 2026-12-04 | [BUILD_LOOP.md](BUILD_LOOP.md) | **Done.** The first AstroHunter for Mac, copied and adapted from Dighouse, in goals G0 to G13, compared with Dighouse feature by feature |
