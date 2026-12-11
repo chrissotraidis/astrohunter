@@ -145,3 +145,11 @@ Each goal is done when its check passes (offline tests, Swift tests, and in the 
 - Added `uv run --with pip-audit pip-audit --desc off` to `.github/workflows/checks.yml`.
 - Added `tests/test_security_hygiene.py`.
 - **Checked:** `uv run pytest -q` (77 passed, 5 deselected), Python 3.11 `compileall`, `uv run --with pip-audit pip-audit --desc off` (no known vulnerabilities), `scripts/check_human_authors.sh`.
+
+### 2026-12-11 · S10, provider-agnostic Python agent (`astrohunter-agent`) and API cost benchmark script
+
+- Added `src/astrohunter/agent.py` (registered as `astrohunter-agent = "astrohunter.agent:main"` in `pyproject.toml`), running AstroHunter's agent-callable MCP tools in-process over OpenAI's official Responses API (`openai/<model>`), Anthropic's official Messages API (`anthropic/<model>` with ephemeral prompt caching on `SKILL.md` and tool schemas), and loopback local OpenAI-compatible servers (`local/<model>`), hiding person-only/app-only tools (`decide_target`, `ask_sky_opinion`, scorecard grading, practice drills), enforcing `spend.py` caps and deadlines, saving `RESEARCH.md` on exit, and prepending `[UNTRUSTED EXTERNAL DATA ...]` banners on untrusted tool results.
+- Added `scripts/measure_api_cost.py` building a synthetic revealed TIC 1504460 transit case (zero external downloads), supporting `--dry-run`, capping spend at `$0.25` by default, and refusing Opus.
+- Added `tests/test_spend_and_agent.py` and a real loopback HTTP socket test of `astrohunter-agent` in `tests/test_security_hygiene.py`.
+- **Checked:** `uv sync`, `uv run pytest -q` (83 passed, 5 deselected), `uv run python scripts/measure_api_cost.py --dry-run`, `uv run astrohunter-agent --help`, Python 3.11 `compileall`, `scripts/check_human_authors.sh`.
+- **Not checked yet:** Live paid API runs of `astrohunter-agent` and `scripts/measure_api_cost.py` (no API key charged during this loop).

@@ -32,6 +32,7 @@ Changelog = "https://github.com/chrissotraidis/astrohunter/blob/main/CHANGELOG.m
 
 [project.scripts]
 astrohunter-tools = "astrohunter.server:main"
+astrohunter-agent = "astrohunter.agent:main"
 
 [dependency-groups]
 dev = ["pytest"]
