@@ -42,3 +42,62 @@ def test_every_case_has_an_answer_and_a_kind():
     assert len(scorecard.CASES) == 12
     assert {c["answer"] for c in scorecard.CASES} == {"signal", "nothing", "artefact", "abstain"}
     assert sorted(i[1] for i in scorecard.INJECTIONS) == [500, 1500, 5000]
+
+
+def _synthetic_runs(tmp_path, monkeypatch):
+    monkeypatch.setattr(scorecard, "_folder", lambda: tmp_path)
+    monkeypatch.setattr(scorecard, "_run_case", lambda _: {"outcome": "promoted"})
+
+
+def test_same_minute_run_and_repeat_review_cannot_overwrite_history(tmp_path, monkeypatch):
+    import datetime
+    import json
+    import pytest
+
+    _synthetic_runs(tmp_path, monkeypatch)
+    class Frozen(datetime.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 12, 11, 3, 4, tzinfo=tz)
+    monkeypatch.setattr(scorecard.dt, "datetime", Frozen)
+    first = scorecard.run()["run"]
+    who = "Codex (test operator)"
+    scorecard.review(first, "inject-500", "not", 4, who)
+    second = scorecard.run()["run"]
+    assert second != first
+    assert [r["run"] for r in scorecard.runs()["runs"]] == [second, first]
+    with pytest.raises(ValueError, match="already"):
+        scorecard.review(first, "inject-500", "closer_look", 2, who)
+    assert json.loads((tmp_path / f"{first}.json").read_text())["reviews"]["inject-500"]["decision"] == "not"
+
+
+def test_scorecard_rejects_invalid_reviews_and_incomplete_baselines(tmp_path, monkeypatch):
+    import pytest
+    _synthetic_runs(tmp_path, monkeypatch)
+    run = scorecard.run(only=["inject-500"])["run"]
+    for answer, seconds, name in [("yes", 1, "Test"), ("not", -1, "Test"), ("not", float("nan"), "Test"), ("not", 1, " ")]:
+        with pytest.raises(ValueError):
+            scorecard.review(run, "inject-500", answer, seconds, name)
+    with pytest.raises(ValueError, match="complete"):
+        scorecard.record_baseline(run)
+    monkeypatch.setattr(scorecard, "_run_case", lambda _: {"outcome": "abstained", "checks": [{"status": "could_not_check"}]})
+    with pytest.raises(ValueError, match="complete"):
+        scorecard.record_baseline(scorecard.run()["run"])
+
+    def offline(_):
+        raise OSError("offline")
+
+    monkeypatch.setattr(scorecard, "_run_case", offline)
+    with pytest.raises(ValueError, match="complete"):
+        scorecard.record_baseline(scorecard.run()["run"])
+    assert scorecard.runs()["baseline"] is None
+
+
+def test_parallel_scorecard_reviews_keep_both_answers(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    _synthetic_runs(tmp_path, monkeypatch)
+    run = scorecard.run()["run"]
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        list(pool.map(lambda cid: scorecard.review(run, cid, "not", 2, "Codex (test operator)"),
+                      ["inject-500", "inject-1500"]))
+    assert scorecard.record_baseline(run)["tally"]["reviewed"] == [2, 12]

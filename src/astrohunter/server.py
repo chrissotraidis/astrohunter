@@ -402,7 +402,6 @@ def reasons_for_target(project: str) -> dict:
     return out
 
 
-@tool
 def ask_sky_opinion(project: str, models: str) -> dict:
     """For the app: ask a different model for an independent opinion on the target's revealed find, straight through
     the model router or Claude Code, with the same pictures, measurements and checks for every model. models is
@@ -447,7 +446,6 @@ def suggest_two_dip_targets(count: int = 3, skip: str = "") -> dict:
     return {"targets": targets.two_dip_targets(count, [s.strip() for s in skip.split(",") if s.strip()]), "source": targets.SOURCE}
 
 
-@tool
 def run_scorecard() -> dict:
     """For the app: run AstroHunter's screen on the scorecard's twelve cases with known answers (known planets,
     eclipsing binaries, dips injected at 500, 1,500 and 5,000 ppm, a quiet window, an artefact, missing coverage, a
@@ -463,7 +461,6 @@ def scorecard_runs() -> dict:
     return scorecard.runs()
 
 
-@tool
 def review_scorecard_case(run: str, case_id: str, decision: str, seconds: float, by: str) -> dict:
     """For the app: a person's review of a scorecard case the screen put to them (decision "closer_look" or "not"),
     with the seconds it took. Returns the run's counts."""
@@ -471,7 +468,6 @@ def review_scorecard_case(run: str, case_id: str, decision: str, seconds: float,
     return scorecard.review(run, case_id, decision, seconds, by)
 
 
-@tool
 def record_scorecard_baseline(run: str) -> dict:
     """For the app: keep a scorecard run as the baseline later runs are compared with."""
     from . import scorecard
@@ -870,7 +866,6 @@ def gaia_neighbours(ra: float, dec: float, radius_arcsec: float = 42) -> dict:
     return {"status": "found" if stars else "empty", "detail": f"{len(stars)} Gaia DR3 star{'' if len(stars) == 1 else 's'} within {radius_arcsec:g}″", "stars": stars}
 
 
-@tool
 def new_practice(count: int = 5) -> dict:
     """For the app: a new set of practice windows from a real TESS light curve, some with a dip added. Only the points
     to draw are returned; what was added stays hidden until answer_practice."""
@@ -878,7 +873,6 @@ def new_practice(count: int = 5) -> dict:
     return practice.new_set(count)
 
 
-@tool
 def answer_practice(set_id: str, case_id: str, saw_dip: bool, by: str) -> dict:
     """For the app: score a person's answer on one practice window, say what was added and what the code measured
     there, and keep it in their practice history."""
@@ -886,7 +880,6 @@ def answer_practice(set_id: str, case_id: str, saw_dip: bool, by: str) -> dict:
     return practice.answer(set_id, case_id, saw_dip, by)
 
 
-@tool
 def practice_history() -> dict:
     """For the app: a person's practice answers over time, set by set and by depth."""
     from . import practice
@@ -1448,11 +1441,16 @@ def review_target(project: str, action: str = "read", revision: str = "", by: st
     return case.review_target(Project(project).check(), action, revision, by, reason)
 
 
+# The app calls these directly. Never register them on the model-facing connection.
+DESKTOP_TOOLS = (decide_target, review_target, ask_sky_opinion, run_scorecard, review_scorecard_case,
+                 record_scorecard_baseline, new_practice, answer_practice, practice_history)
+
+
 def main() -> None:
     import sys
     if sys.argv[1:] == ["--desktop-review"]:
-        tool(decide_target)
-        tool(review_target)
+        for fn in DESKTOP_TOOLS:
+            tool(fn)
     mcp.run()
 
 

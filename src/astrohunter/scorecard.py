@@ -22,6 +22,8 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import math
+import re
 import time
 from pathlib import Path
 
@@ -30,7 +32,7 @@ import numpy as np
 from astropy.io import fits
 
 from . import archives, case, images, lightcurves, skychecks, system
-from .project import projects_home
+from .project import Project, projects_home
 
 INPUTS = json.loads((Path(__file__).parent / "catalogues" / "scorecard_inputs.json").read_text())
 EXOPLANET_TAP = "https://exoplanetarchive.ipac.caltech.edu/TAP/sync"
@@ -116,6 +118,8 @@ def _first_window(path: Path, field: str, t0: float, period: float, hours: float
 
 def _latest_spoc(tic: str, ra: float, dec: float) -> tuple[dict | None, str]:
     listed = archives.tess_light_curves(tic, ra, dec)
+    if listed.get("status") == "failed":
+        raise ValueError(listed["detail"])
     spoc = [o for o in listed.get("observations", []) if o["reduction"] == "SPOC"]
     return (spoc[-1] if spoc else None), listed["detail"]
 
@@ -288,17 +292,23 @@ def run(only: list[str] | None = None) -> dict:
         try:
             result = _run_case(spec["id"])
         except (httpx.HTTPError, ValueError, KeyError, IndexError, OSError) as exc:
-            result = {"outcome": "abstained", "why": f"The case could not be run: {exc}"}
+            result = {"outcome": "abstained", "status": "failed", "why": f"The case could not be run: {exc}"}
         cases.append({**spec, **result, "verdict": verdict(spec["answer"], result["outcome"])})
     when = dt.datetime.now().strftime("%Y-%m-%d-%H%M")
     record = {"run": when, "ran": dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat(),
               "minutes_to_run": round((time.time() - started) / 60, 1), "cases": cases, "reviews": {}, "tally": tally(cases)}
-    _folder().mkdir(parents=True, exist_ok=True)
-    (_folder() / f"{when}.json").write_text(json.dumps(record, indent=1, ensure_ascii=False))
+    with Project(_folder()).locked("scorecards"):
+        sequence = 0
+        while (_folder() / f"{record['run']}.json").exists():
+            sequence += 1
+            record["run"] = f"{when}-{sequence:06d}"
+        case._write(_folder() / f"{record['run']}.json", record)
     return record
 
 
 def _path(run_id: str) -> Path:
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}-\d{4}(-\d{6})?", run_id):
+        raise ValueError("Choose a saved scorecard run.")
     f = _folder() / f"{run_id}.json"
     if not f.exists():
         raise ValueError(f"No scorecard run {run_id}.")
@@ -307,28 +317,43 @@ def _path(run_id: str) -> Path:
 
 def review(run_id: str, case_id: str, decision: str, seconds: float, by: str) -> dict:
     """A person's review of a case the screen put to them: their decision and how long it took, in the run's record."""
-    f = _path(run_id)
-    record = json.loads(f.read_text())
-    if not any(c["id"] == case_id and c["outcome"] == "promoted" for c in record["cases"]):
-        raise ValueError(f"{case_id} was not put to a person in run {run_id}.")
-    record["reviews"][case_id] = {"decision": decision, "seconds": round(float(seconds), 1), "by": by}
-    record["tally"] = tally(record["cases"], record["reviews"])
-    f.write_text(json.dumps(record, indent=1, ensure_ascii=False))
-    return record["tally"]
+    if not by.strip() or decision not in ("closer_look", "not") or not math.isfinite(seconds) or seconds < 0:
+        raise ValueError("A review needs a name, a valid choice and a nonnegative elapsed time.")
+    with Project(_folder()).locked("scorecards"):
+        f = _path(run_id)
+        record = case._read(f)
+        if not any(c["id"] == case_id and c["outcome"] == "promoted" for c in record["cases"]):
+            raise ValueError(f"{case_id} was not put to a person in run {run_id}.")
+        if case_id in record["reviews"]:
+            raise ValueError("This case has already been reviewed.")
+        record["reviews"][case_id] = {"decision": decision, "seconds": round(seconds, 1), "by": by.strip()}
+        record["tally"] = tally(record["cases"], record["reviews"])
+        case._write(f, record)
+        return record["tally"]
 
 
 def record_baseline(run_id: str) -> dict:
-    """Keep a run as the baseline later runs are compared with."""
-    record = json.loads(_path(run_id).read_text())
-    baseline = {"run": run_id, "kept": dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat(), "tally": record["tally"]}
-    (_folder() / "baseline.json").write_text(json.dumps(baseline, indent=1))
-    return baseline
+    """Keep a complete run as the baseline later runs are compared with."""
+    with Project(_folder()).locked("scorecards"):
+        record = case._read(_path(run_id))
+        cases = record["cases"]
+        if (sorted(c["id"] for c in cases) != sorted(c["id"] for c in CASES)
+                or any(c.get("why", "").startswith("The case could not be run:")
+                       or c.get("status") in ("failed", "could_not_check")
+                       or any(check.get("status") == "could_not_check" for check in c.get("checks", []))
+                       for c in cases)):
+            raise ValueError("Only a complete scorecard without failed checks can become the baseline.")
+        baseline = {"run": run_id, "kept": dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat(),
+                    "tally": tally(cases, record["reviews"])}
+        case._write(_folder() / "baseline.json", baseline)
+        return baseline
 
 
 def runs() -> dict:
     """Every scorecard run, newest first, with the baseline."""
     folder = _folder()
-    listed = sorted((f for f in folder.glob("*.json") if f.name != "baseline.json"), reverse=True) if folder.exists() else []
+    listed = sorted((f for f in folder.glob("*.json") if f.name != "baseline.json"),
+                    key=lambda f: f.stem, reverse=True)
     base = folder / "baseline.json"
-    return {"runs": [json.loads(f.read_text()) for f in listed],
-            "baseline": json.loads(base.read_text()) if base.exists() else None}
+    return {"runs": [case._read(f) for f in listed],
+            "baseline": case._read(base)}

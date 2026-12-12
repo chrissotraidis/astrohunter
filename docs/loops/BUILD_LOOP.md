@@ -447,3 +447,7 @@ Added bounded partition samples for NEOWISE and ZTF DR24. Corrected Roman and SP
 ### 2026-12-11 · Single-target review in the source preview
 
 [P11](PARITY_LOOP.md) connects the Tk review screen to the same eligibility, stale evidence and Undo checks as the Mac review. Tested on macOS.
+
+### 2026-12-11 · Keep blind runs and human reviews separate
+
+[P12](PARITY_LOOP.md) prevents a second run in a minute replacing the first. Reviews are saved under a lock. All nine desktop operations are now absent from the model-facing server. The measurement and screening code is unchanged.
