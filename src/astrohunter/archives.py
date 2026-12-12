@@ -179,16 +179,25 @@ def nearest_star(ra: float, dec: float, radius_arcsec: float = 30) -> dict:
                    arcsec=round(separation, 2), tmag=row.get("Tmag"), ra_deg=row.get("ra"), dec_deg=row.get("dec"))
 
 
-def tess_sectors(ra: float, dec: float) -> dict:
+def tess_sectors(ra: float, dec: float, *, account=None) -> dict:
     """The TESS sectors whose full-frame images cover a position, from TESScut."""
     try:
         with _client() as client:
             r = client.get(f"{TESSCUT}/sector", params={"ra": ra, "dec": dec, "radius": "0m"})
+            if account:
+                account(len(r.content))
             r.raise_for_status()
-            rows = r.json().get("results", [])
-    except (httpx.HTTPError, ValueError) as exc:
+            rows = r.json()["results"]
+            if not isinstance(rows, list):
+                raise ValueError("Expected a list of detectors.")
+            sectors = []
+            for x in rows:
+                sector, camera, ccd = (int(x[key]) for key in ("sector", "camera", "ccd"))
+                if sector < 1 or not 1 <= camera <= 4 or not 1 <= ccd <= 4:
+                    raise ValueError("Invalid detector.")
+                sectors.append({"sector": sector, "camera": camera, "ccd": ccd})
+    except (httpx.HTTPError, ValueError, TypeError, KeyError, OverflowError) as exc:
         return _failed("MAST TESScut", exc)
-    sectors = [{"sector": int(x["sector"]), "camera": int(x["camera"]), "ccd": int(x["ccd"])} for x in rows]
     if not sectors:
         return _answer("off_coverage", "TESS has not observed this position.", sectors=[])
     return _answer("found", f"TESS observed this position in {len(sectors)} sector(s).", sectors=sectors)

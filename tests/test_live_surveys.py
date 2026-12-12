@@ -63,3 +63,22 @@ def test_toi_returns_exact_target_for_review():
     answer = skychecks.tess_objects_of_interest("307210830")
     assert answer["status"] == "matched", answer
     assert all(str(row["tid"]) == "307210830" for row in answer["rows"])
+
+
+def test_tess_full_frames_and_cutout(tmp_path):
+    import hashlib
+    from astrohunter import case, server
+    from astrohunter.project import Project
+    p = Project.create(tmp_path / "TESS", "TIC 1504460", "Archive control")
+    case.set_target(p, "TIC 1504460", 131.965775, -23.98953, {"TIC": "1504460"})
+    path = str(p.root)
+    listed = server.tess_ffi(path, 8, 2019, 33)
+    assert listed["status"] == "found" and listed["files"], listed
+    name = "tess2019033235935-s0008-2-4-0136-s_ffic.fits"
+    frame = server.tess_ffi(path, 8, 2019, 33, name)
+    assert frame["status"] == "found" and frame["shape"] == [2078, 2136], frame
+    cut = server.tess_cut(path, 8, 5)
+    assert cut["status"] == "found" and cut["cadences"] == 968, cut
+    for o in [frame, cut]:
+        assert hashlib.sha256(p.path("data", "archive", o["product"]).read_bytes()).hexdigest() == o["sha256"]
+    assert len(case.observations(p)) == 2

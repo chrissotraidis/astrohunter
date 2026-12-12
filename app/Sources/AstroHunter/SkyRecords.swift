@@ -323,6 +323,7 @@ struct SkyDataView: View {
     /// What kind of file an observation is, from its id: a light curve, target pixels, or an image.
     private static func kind(_ o: JSON) -> (name: String, icon: String, color: Color) {
         let id = o["id"] as? String ?? ""
+        if o["reduction"] as? String == "Calibrated FFI" { return ("Full frame", "photo", Theme.sky) }
         if id.hasSuffix("PIXELS") { return ("Target pixels", "square.grid.3x3.fill", Theme.amber) }
         if (o["instrument"] as? String ?? "").uppercased().contains("WISE") { return ("Image", "photo", Theme.sky) }
         return ("Light curve", "waveform.path.ecg", Theme.green)
@@ -465,6 +466,10 @@ struct SkyDataView: View {
                 Text(k.name + reduction).font(.system(size: 12.5 * Theme.scale, weight: .medium)).lineLimit(1)
                 Text(f["product"] as? String ?? "").font(.system(size: 11 * Theme.scale, design: .monospaced)).foregroundStyle(Theme.faint)
                     .lineLimit(1).truncationMode(.middle).help(f["product"] as? String ?? "")
+                if let warning = f["warning"] as? String {
+                    Text(warning).font(.system(size: 11.5 * Theme.scale)).foregroundStyle(Theme.amber)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             Spacer(minLength: 8)
             Text((f["bytes"] as? Int).map { ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file) } ?? "")

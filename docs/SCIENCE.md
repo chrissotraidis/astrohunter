@@ -25,3 +25,12 @@ After `scripts/install-analysis.sh`, run `uv run python scripts/check_partitions
 | ztf_lc | order 3, pixel 385 | DR24 object ID, position and epoch count |
 
 Use nested HEALPix indices. NEOWISE accepts mission years 1–11. Set part for a specific file within the partition (default 0). Set sample to 0 for metadata only or 1–25 for the first rows. A single file may cover only part of a pixel. These rows cannot establish absence or coverage. Use the coordinate tools for a cone search. The ZTF light-curve sample omits the nested time series.
+
+## TESS images
+
+Use an existing target project. These tools expose pixels, so they refuse sectors with unrevealed held-back data. Opening the pixels prevents new holdbacks in the same sector. Neither tool promotes a finding or updates verification gates. The files travel in the project archive.
+
+* `tess_ffi(project, sector=8, year=2019, day=33)` lists the [calibrated frames](https://archive.stsci.edu/tess/bulk_downloads.html) for the target camera and CCD on day 33 of 2019. Day means UTC day of year, starting at 1. Pass one listed `filename` to open a frame. The listing expects one complete page of up to 1,000 keys. A truncated page fails explicitly. A full image is a single exposure.
+* `tess_cut(project, sector=8, size_px=5)` requests a [TESScut](https://masttest.stsci.edu/tesscut/docs/getting_started.html) time series with a square width of 3 to 15 pixels. Pass its observation ID to `pixel_grid` for a particular BTJD and duration. A small cutout may omit neighbouring sources.
+
+Each listing or image response and the uncompressed cutout are limited to 64 MiB. A missing sector, a covered day with no calibrated files and a failed request stay distinct. The saved observation records the URL, byte count and SHA-256. For a single-part S3 frame the size and MD5 must match the listing. A matching download alone cannot establish scientific validity. Inspect the warning if an embedded FITS checksum fails. Do not treat the affected data as verified.

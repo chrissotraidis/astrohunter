@@ -136,3 +136,11 @@ Rebuilt all four seasons in a previously revealed copy of WISE 0855 from 72 expo
 [Playback in the source preview](parity/desktop-blink.png) used the same north-up stretch as the PNGs. Checked 1440 × 900, 1280 × 800 and 990 × 640 on Mac. Tested wrapping to the last season, playing, pausing and leaving a project during playback. Windows still needs a native run.
 
 QA passed with 159 offline tests, 42 Swift tests including rendering and 17 live controls. The local bundle passed strict signature verification.
+
+### 2026-12-11 · P18 TESS full frames and cutouts
+
+Rechecked section 12.2 of the research brief against the registry. Existing TESScut access only queried sector coverage. Added calibrated frame listings and downloads and square pixel time series. A malformed coverage reply now fails instead of being counted as missing coverage. Sector holdback applies in both directions. Refuse an unlisted filename, wrong detector or target, malformed ZIP, invalid FITS cutout checksum and mismatched S3 download.
+
+TIC 1504460 sector 8, camera 2 CCD 4 returned eight calibrated images on day 33 of 2019. The last frame measured 2,078 by 2,136 pixels, 35,547,840 bytes. Its MD5 matched the S3 object. The embedded CHECKSUM failed in extensions 1 and 2 without DATASUM. Kept the warning in the observation and verified it in [Data](parity/tess-data.png) at 1280 × 800 and 1440 × 900. No scientific conclusion used the frame. A separate five-pixel-square cutout held 968 cadences and returned a five-row grid at BTJD 1528.39739 with Gaia available. The test project recorded seven TESS requests and 36,150,360 response bytes. Tool lists contained 79 shared and 89 desktop tools.
+
+QA passed with 163 offline tests, 42 Swift tests including rendering and 18 live controls. The Mac bundle passed strict signature verification.
