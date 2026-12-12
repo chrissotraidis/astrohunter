@@ -303,7 +303,7 @@ def run(only: list[str] | None = None) -> dict:
             sequence += 1
             record["run"] = f"{when}-{sequence:06d}"
         case._write(_folder() / f"{record['run']}.json", record)
-    return record
+    return {**record, "comparison": compare(record, case._read(_folder() / "baseline.json"))}
 
 
 def _path(run_id: str) -> Path:
@@ -332,16 +332,51 @@ def review(run_id: str, case_id: str, decision: str, seconds: float, by: str) ->
         return record["tally"]
 
 
+METRICS = ("found", "missed", "false_promotions", "abstentions")
+
+
+def _complete(record: dict) -> bool:
+    cases = record["cases"]
+    answers = {c["id"]: c["answer"] for c in CASES}
+    if len(cases) != len(answers) or {c["id"]: c["answer"] for c in cases} != answers:
+        return False
+    for c in cases:
+        if (c["outcome"] not in ("known", "promoted", "artefact", "rejected", "abstained")
+                or c["verdict"] != verdict(c["answer"], c["outcome"])
+                or c.get("why", "").startswith("The case could not be run:")
+                or c.get("status") in ("failed", "could_not_check")
+                or any(check.get("status") in ("failed", "could_not_check") for check in c.get("checks", []))):
+            return False
+    counts = tally(cases)
+    return all(counts[key] == record["tally"].get(key) for key in METRICS)
+
+
+def compare(record: dict, baseline: dict | None) -> dict:
+    """Compare each count separately. A gain on one cannot cancel a regression on another."""
+    if not _complete(record):
+        return {"status": "incomplete", "detail": "Incomplete run or failed checks. No comparison."}
+    if not baseline:
+        return {"status": "missing", "detail": "No saved baseline."}
+    worse = []
+    for key in METRICS:
+        old = baseline.get("tally", {}).get(key)
+        value, total = record["tally"][key]
+        if (not isinstance(old, list) or len(old) != 2 or any(type(n) is not int for n in old)
+                or old[1] != total or not 0 <= old[0] <= total):
+            return {"status": "incompatible", "detail": "Baseline counts are missing or incompatible."}
+        if (value < old[0] if key == "found" else value > old[0]):
+            worse.append(f"{key.replace('_', ' ')} {value}/{total} vs {old[0]}/{total}")
+    if worse:
+        return {"status": "regressed", "detail": "Below baseline · " + " · ".join(worse)}
+    return {"status": "passed", "detail": "All four counts met or improved on the baseline."}
+
+
 def record_baseline(run_id: str) -> dict:
     """Keep a complete run as the baseline later runs are compared with."""
     with Project(_folder()).locked("scorecards"):
         record = case._read(_path(run_id))
         cases = record["cases"]
-        if (sorted(c["id"] for c in cases) != sorted(c["id"] for c in CASES)
-                or any(c.get("why", "").startswith("The case could not be run:")
-                       or c.get("status") in ("failed", "could_not_check")
-                       or any(check.get("status") == "could_not_check" for check in c.get("checks", []))
-                       for c in cases)):
+        if not _complete(record):
             raise ValueError("Only a complete scorecard without failed checks can become the baseline.")
         baseline = {"run": run_id, "kept": dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat(),
                     "tally": tally(cases, record["reviews"])}
@@ -354,6 +389,8 @@ def runs() -> dict:
     folder = _folder()
     listed = sorted((f for f in folder.glob("*.json") if f.name != "baseline.json"),
                     key=lambda f: f.stem, reverse=True)
-    base = folder / "baseline.json"
-    return {"runs": [case._read(f) for f in listed],
-            "baseline": case._read(base)}
+    baseline = case._read(folder / "baseline.json")
+    records = [case._read(f) for f in listed]
+    for record in records:
+        record["comparison"] = compare(record, baseline)
+    return {"runs": records, "baseline": baseline}

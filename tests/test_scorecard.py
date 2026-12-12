@@ -101,3 +101,48 @@ def test_parallel_scorecard_reviews_keep_both_answers(tmp_path, monkeypatch):
         list(pool.map(lambda cid: scorecard.review(run, cid, "not", 2, "Codex (test operator)"),
                       ["inject-500", "inject-1500"]))
     assert scorecard.record_baseline(run)["tally"]["reviewed"] == [2, 12]
+
+
+def test_comparison_catches_regressions_even_with_fewer_false_promotions(tmp_path, monkeypatch):
+    _synthetic_runs(tmp_path, monkeypatch)
+    first = scorecard.run()
+    assert first["comparison"]["status"] == "missing"
+    base = scorecard.record_baseline(first["run"])
+    saved = (tmp_path / "baseline.json").read_bytes()
+    assert scorecard.compare(first, base)["status"] == "passed"
+    monkeypatch.setattr(scorecard, "_run_case", lambda cid: {
+        "outcome": "abstained" if cid in ("inject-500", "control") else "promoted"})
+    current = scorecard.run()
+    assert current["comparison"]["status"] == "regressed"
+    assert "found 7/8 vs 8/8" in current["comparison"]["detail"]
+    assert "abstentions 2/12 vs 0/12" in current["comparison"]["detail"]
+    assert scorecard.runs()["runs"][0]["comparison"] == current["comparison"]
+    assert (tmp_path / "baseline.json").read_bytes() == saved
+    base["tally"]["found"][1] = 7
+    assert scorecard.compare(current, base)["status"] == "incompatible"
+
+
+def test_comparison_rejects_incomplete_and_inconsistent_results(tmp_path, monkeypatch):
+    _synthetic_runs(tmp_path, monkeypatch)
+    first = scorecard.run()
+    base = scorecard.record_baseline(first["run"])
+    assert scorecard.run(["control"])["comparison"]["status"] == "incomplete"
+    first["tally"]["found"][0] = 0
+    assert scorecard.compare(first, base)["status"] == "incomplete"
+    monkeypatch.setattr(scorecard, "_run_case", lambda _: {"outcome": "known", "checks": [{"status": "failed"}]})
+    assert scorecard.run()["comparison"]["status"] == "incomplete"
+
+
+def test_blind_command_exit_codes(tmp_path, monkeypatch):
+    import runpy
+    from pathlib import Path
+
+    main = runpy.run_path(str(Path(__file__).parents[1] / "scripts/check_blind.py"))["main"]
+    _synthetic_runs(tmp_path, monkeypatch)
+    assert main() == 2 and not list(tmp_path.glob("*.json"))
+    scorecard.record_baseline(scorecard.run()["run"])
+    assert main() == 0
+    monkeypatch.setattr(scorecard, "_run_case", lambda _: {"outcome": "rejected"})
+    assert main() == 1
+    monkeypatch.setattr(scorecard, "_run_case", lambda _: {"outcome": "abstained", "status": "failed"})
+    assert main() == 2

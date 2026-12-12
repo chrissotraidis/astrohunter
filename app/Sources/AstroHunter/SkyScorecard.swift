@@ -144,7 +144,14 @@ struct SkyScorecardSheet: View {
                 tile(String(format: "%.1f", tally["review_minutes"] as? Double ?? 0),
                      "review minutes, \((tally["reviewed"] as? [Int])?.first ?? 0) of \(tally["put_to_a_person"] as? Int ?? 0) put to you", Theme.dim)
             }
-            Text("Found and missed are out of the cases with something real in them; false promotions out of those with nothing real; abstentions out of every case.")
+            if let comparison = run?["comparison"] as? JSON, let detail = comparison["detail"] as? String {
+                let status = comparison["status"] as? String
+                Text(detail)
+                    .font(.system(size: 13 * Theme.scale, weight: .semibold))
+                    .foregroundStyle(status == "passed" ? Theme.green : status == "missing" ? Theme.dim : Theme.amber)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Text("Found and missed count signals. A signal can also be an abstention. False promotions count negative cases. Abstentions cover all cases.")
                 .font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.faint).fixedSize(horizontal: false, vertical: true)
             VStack(spacing: 0) {
                 ForEach(Array(cases.enumerated()), id: \.offset) { i, c in
@@ -161,7 +168,8 @@ struct SkyScorecardSheet: View {
                 Spacer()
                 Button("Run again") { Task { await start() } }.buttonStyle(SecondaryButton())
                 Button("Keep as the baseline") { Task { await keep() } }.buttonStyle(PrimaryButton())
-                    .disabled(baseline?["run"] as? String == run?["run"] as? String)
+                    .disabled(baseline?["run"] as? String == run?["run"] as? String ||
+                              (run?["comparison"] as? JSON)?["status"] as? String == "incomplete")
             }
         }
     }
