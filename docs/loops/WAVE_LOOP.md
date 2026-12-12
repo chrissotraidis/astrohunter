@@ -97,3 +97,15 @@ The goal is to make **verification itself the product** (G1–G8 stage gates, pa
 - Updated `app/Sources/AstroHunter/ToolGuide.swift` with 16 new Toolbox tool entries (45 tools across 6 stages in `ToolGuide`, 83 tools in `astrohunter-tools`), 4 new DataSources (Roman WFI, SPHEREx DR1, NOIRLab Data Lab DECam/DESI, Pan-STARRS1, plus Gaia DR4 TAP), and chat step-line descriptions.
 - Added `testSkyCaseReadsVerificationGatesCorrectionsAndEgress` in `app/Tests/AstroHunterTests/BasicsTests.swift`.
 - **Checked:** `cd app && swift build && swift test` (0 warnings; 35 tests executed, 1 skipped, 0 failures), `scripts/check_human_authors.sh`.
+
+### 2026-12-11 · W10, docs, version `0.5.0`, full QA, and visual test-copy verification
+
+- Fixed off-scale padding caught by `tests/test_app_spacing.py` (`SkyRecords.swift:289`, `9` → `10`).
+- Bumped version to `0.5.0` (build `5`, `2026-12-11`) across `app/Info.plist`, `pyproject.toml`, `uv.lock`, `CITATION.cff`, and `README.md`.
+- Updated `CHANGELOG.md`, `README.md` (`83` tools, Roman WFI, SPHEREx, Gaia DR4, precovery, G1–G8 verification), `docs/PARITY.md` (`45` tools in six stages / `83` in `astrohunter-tools`, `15` archives, Records G1–G8 panel & Data local drafts), `install.sh` (final first-run line updated for Codex + Claude Code), and `docs/loops/README.md` (marked `WAVE_LOOP.md` **Done**).
+- Ran full release checks: `uv lock`, `app/scripts/qa.sh` (`113` offline Python tests passed, `5` deselected; `swift build` clean with `0` warnings; `35` Swift tests executed, `1` skipped, `0` failures), Python 3.11 `compileall`, `uv run --with pip-audit pip-audit --desc off` (`0` known vulnerabilities), `uv run python scripts/engine_check.py tools` (`83` tools), `app/scripts/bundle.sh`, and `app/scripts/test-copy.sh --fresh-settings`.
+- Visual test-copy pass in `AstroHunterTest.app` with isolated `ASTROHUNTER_HOME` and operator name `"Codex (test operator)"`:
+  - Verified Records › **Verification gates (G1–G8)** panel at 1440 × 900 Night (`docs/loops/wave/records-gates-night.png`): `6 passed · 0 failed · 2 untested`, per-gate summaries and coverage caveats, egress/cap/exclusions/corrections footer, and commit timeline.
+  - Verified Data › **Verification & local drafts** card at 1440 × 900 Night (`docs/loops/wave/data-drafts-night.png`): **Verification report**, **Skydex draft**, and **Export findings CSV** buttons beside **Hand the case over**.
+  - Verified Toolbox at 1440 × 900 Night (`docs/loops/wave/toolbox-night.png`).
+- **Not checked live (external services or human-only release steps):** Live network queries to Roman S3, SPHEREx IRSA, NOIRLab DECam/DESI, Gaia DR4 TAP, Pan-STARRS1, ALeRCE/Lasair, MPChecker, TNS, NED, and VizieR IJspeert/LoTSS/RACS were mocked in offline tests; live browser OAuth sign-ins, live paid API key calls, and Developer ID `.dmg` signing/notarization wait for Chris.

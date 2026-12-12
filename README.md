@@ -10,9 +10,9 @@
 </p>
 
 <p align="center">
-  <img alt="Version 0.4.0" src="https://img.shields.io/badge/version-0.4.0-F2A33A">
+  <img alt="Version 0.5.0" src="https://img.shields.io/badge/version-0.5.0-F2A33A">
   <img alt="macOS 14 or later on Apple silicon" src="https://img.shields.io/badge/macOS%2014%2B-Apple%20silicon-0A84FF?logo=apple">
-  <img alt="Data: TESS, NEOWISE, Gaia, Kepler, ZTF" src="https://img.shields.io/badge/data-TESS%20%C2%B7%20NEOWISE%20%C2%B7%20Gaia%20%C2%B7%20Kepler%20%C2%B7%20ZTF-1B2A4A">
+  <img alt="Data: TESS, NEOWISE, Roman, SPHEREx, Gaia, DECam, PS1, ZTF" src="https://img.shields.io/badge/data-TESS%20%C2%B7%20Roman%20%C2%B7%20SPHEREx%20%C2%B7%20NEOWISE%20%C2%B7%20Gaia-1B2A4A">
   <img alt="Your own AI model" src="https://img.shields.io/badge/AI-your%20own%20model-30D158">
   <img alt="Licence: Apache 2.0" src="https://img.shields.io/badge/licence-Apache%202.0-8A93A6">
 </p>
@@ -255,7 +255,7 @@ Please cite the archives and missions whose data you use. Each project's Notes l
 
 ## For developers
 
-AstroHunter is a SwiftUI app driving official local harnesses (OpenAI's Codex and Anthropic's Claude Code), with its 47 astronomy tools as a Python server that speaks the Model Context Protocol (MCP) directly to both the app and the harnesses.
+AstroHunter is a SwiftUI app driving official local harnesses (OpenAI's Codex and Anthropic's Claude Code), with its 83 astronomy and verification tools as a Python server that speaks the Model Context Protocol (MCP) directly to both the app and the harnesses.
 
 ~~~mermaid
 flowchart LR
@@ -275,7 +275,7 @@ app/scripts/test-copy.sh         # a copy with its own settings and projects, to
 app/scripts/qa.sh                # every check in one command
 ~~~
 
-**Without the app.** `uv run astrohunter-tools` starts the MCP server so Claude Code, Codex, or any MCP harness can use the same 47 tools, and `uv run astrohunter-agent --model openai/gpt-6-luna "Check TIC 1504460"` runs a standalone provider-agnostic agent loop over the official OpenAI, Anthropic, or local OpenAI-compatible APIs with spend caps. The agent's guide is [skills/astrohunter/SKILL.md](skills/astrohunter/SKILL.md).
+**Without the app.** `uv run astrohunter-tools` starts the MCP server so Claude Code, Codex, or any MCP harness can use the same 83 tools (covering G1–G8 verification gates, paired control queries, Roman WFI anonymous S3, SPHEREx DR1, Gaia DR3/DR4, Pan-STARRS1, DECam/NSC precovery, DESI, LoTSS/RACS, and human-gated Skydex/ADES/SARC/TNS local draft writers), and `uv run astrohunter-agent --model openai/gpt-6-luna "Check TIC 1504460"` runs a standalone provider-agnostic agent loop over the official OpenAI, Anthropic, or local OpenAI-compatible APIs with spend caps. The agent's guide is [skills/astrohunter/SKILL.md](skills/astrohunter/SKILL.md).
 
 **Where things are.** [docs/DESIGN.md](docs/DESIGN.md) covers the look, [docs/QA.md](docs/QA.md) the checks and the release steps, and [docs/loops](docs/loops) the build and visual plans with what was checked in the running app. [docs/PARITY.md](docs/PARITY.md) compares AstroHunter with [Dighouse](https://github.com/chrissotraidis/dighouse), its sister app for open archaeology, whose layout and way of checking finds it shares. The research behind the first star is in [research/](research), and replays with `uv run --python 3.11 --with numpy==2.4.6 --with astropy==8.0.3 python research/window_check.py --cache .cache/tess`. Rules for agents working here are in [AGENTS.md](AGENTS.md).
 
