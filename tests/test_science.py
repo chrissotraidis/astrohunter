@@ -44,3 +44,10 @@ def test_analysis_inputs_and_interpreter(tmp_path, monkeypatch):
                             "period_min": 5, "period_max": 2})
     with pytest.raises(ValueError, match="six"):
         science_worker.adam_core({"state": [1, 0], "epoch_mjd_tdb": 60000, "mjd_tdb": [60001]})
+
+
+def test_partition_bounds_before_network():
+    for bad in (dict(survey="unknown", order=1, pixel=2), dict(survey="neowise", order=5, pixel=12288, year=1),
+                dict(survey="ztf_lc", order=3, pixel=385, sample=26)):
+        with pytest.raises(ValueError):
+            science_worker.irsa_partition(bad)

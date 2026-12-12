@@ -14,6 +14,7 @@ import numpy as np
 
 from . import skychecks, verify
 from .project import Project
+from . import downloads
 from . import tap
 
 IRSA_TAP = "https://irsa.ipac.caltech.edu/TAP/sync"
@@ -50,19 +51,12 @@ def spherex_spectral_image(
     if s3_url:
         if not s3_url.startswith("https://"):
             raise ValueError("s3_url must be an HTTPS URL.")
-        headers = {}
         if byte_range is not None:
-            start, end = int(byte_range[0]), int(byte_range[1])
-            if start < 0 or end < start:
-                raise ValueError("Invalid byte_range.")
-            headers["Range"] = f"bytes={start}-{end}"
+            downloads.requested_range(*byte_range)
         try:
             with _client(timeout=90.0) as client:
-                r = client.get(s3_url, headers=headers)
-                if r.status_code not in (200, 206):
-                    return {**meta, "status": "could_not_check", "error": f"SPHEREx fetch answered HTTP {r.status_code}"}
-                raw = r.content
-        except httpx.HTTPError as exc:
+                raw = downloads.read(client, s3_url, byte_range)
+        except (httpx.HTTPError, ValueError) as exc:
             return {**meta, "status": "could_not_check", "error": f"SPHEREx fetch failed: {exc}"}
         if project is not None:
             p = project if isinstance(project, Project) else Project(project)

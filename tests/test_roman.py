@@ -50,6 +50,12 @@ def test_roman_list_and_byte_range_get_log_egress_and_register_observation(tmp_p
             return self
         def __exit__(self, *args):
             return False
+        def stream(self, method, url, headers):
+            from contextlib import nullcontext
+            response = self.get(url, headers=headers)
+            if response.status_code == 206:
+                response.headers["Content-Range"] = "bytes 0-11/100"
+            return nullcontext(response)
         def get(self, url, params=None, headers=None):
             seen_headers.append(headers or {})
             if params:
@@ -119,3 +125,19 @@ def test_roman_benchmark_1083_records_g2_g3_g6(tmp_path):
     assert gates["G2"]["status"] == "passed"
     assert gates["G3"]["status"] == "passed"
     assert gates["G6"]["status"] == "passed"
+
+
+def test_ignored_or_incomplete_range_cannot_register_a_full_download(tmp_path, monkeypatch):
+    from astrohunter import server
+    p = Project.create(tmp_path / "test", "Test", "Check")
+    key = "roman/public/1018/L4/file.parquet"
+    for code, span, raw in [(200, "", b"whole"), (206, "bytes 1-3/9", b"123"), (206, "bytes 0-2/9", b"12")]:
+        def respond(req):
+            return httpx.Response(code, headers={"Content-Range": span}, content=raw)
+        monkeypatch.setattr(roman, "_client", lambda **kw: httpx.Client(transport=httpx.MockTransport(respond)))
+        assert roman.roman_get(key, project=p, byte_range=(0, 2))["status"] == "could_not_check"
+    with pytest.raises(ValueError):
+        server.roman_get(key, project=str(p.root), byte_start=10, byte_end=2)
+    with pytest.raises(ValueError):
+        server.spherex_spectral_image(0, 1, byte_start=10, byte_end=2)
+    assert case.observations(p) == []

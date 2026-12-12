@@ -16,6 +16,7 @@ import httpx
 
 from . import case, verify
 from .project import Project
+from . import downloads
 
 ROMAN_S3_HTTPS = "https://stpubdata.s3.amazonaws.com"
 ROMAN_OBSERVATORY_CODE = "289"
@@ -194,20 +195,15 @@ def roman_get(
     if not clean_key.startswith("roman/public/"):
         raise ValueError("Roman S3 keys must start with 'roman/public/'.")
     url = f"{ROMAN_S3_HTTPS}/{clean_key}"
-    headers = {}
+    fname = dest_name or Path(clean_key).name
+    if not fname or fname in (".", "..") or "/" in fname or chr(92) in fname:
+        raise ValueError("Choose a single archive filename.")
     if byte_range is not None:
-        start, end = int(byte_range[0]), int(byte_range[1])
-        if start < 0 or end < start:
-            raise ValueError("Invalid byte_range: start must be >= 0 and end >= start.")
-        headers["Range"] = f"bytes={start}-{end}"
-
+        downloads.requested_range(*byte_range)
     try:
         with _client(timeout=120.0) as client:
-            r = client.get(url, headers=headers)
-            if r.status_code not in (200, 206):
-                return {"status": "could_not_check", "error": f"Roman S3 answered HTTP {r.status_code}", "url": url}
-            raw = r.content
-    except httpx.HTTPError as exc:
+            raw = downloads.read(client, url, byte_range)
+    except (httpx.HTTPError, ValueError) as exc:
         return {"status": "could_not_check", "error": f"Roman S3 download failed: {exc}", "url": url}
 
     sha256 = hashlib.sha256(raw).hexdigest()
@@ -217,12 +213,20 @@ def roman_get(
         p = project if isinstance(project, Project) else Project(project)
         if p.path("PROJECT.md").exists():
             verify.record_egress(p, "roman-s3", len(raw), queries=1)
-            fname = dest_name or Path(clean_key).name
             if byte_range is not None:
                 fname = f"{fname}.bytes-{byte_range[0]}-{byte_range[1]}"
             dest = p.path("data", "archive", "roman", fname)
             dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_bytes(raw)
+            if dest.resolve().parent != p.root / "data" / "archive" / "roman":
+                raise ValueError("Choose a file inside the Roman archive.")
+            with p.locked("roman-download"):
+                if dest.exists():
+                    with dest.open("rb") as existing:
+                        if hashlib.file_digest(existing, "sha256").hexdigest() != sha256:
+                            raise ValueError("A different Roman file already uses this name.")
+                else:
+                    with dest.open("xb") as output:
+                        output.write(raw)
             saved_path = p.rel(dest)
             if byte_range is None:
                 obs_record = case.add_observation(
@@ -230,7 +234,8 @@ def roman_get(
                     {
                         "id": f"roman:{Path(clean_key).stem}",
                         "instrument": "Roman WFI",
-                        "product": clean_key,
+                        "product": f"roman/{fname}",
+                        "archive_key": clean_key,
                         "url": url,
                         "sha256": sha256,
                         "time_system": "MJD_TAI",

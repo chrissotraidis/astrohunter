@@ -197,7 +197,103 @@ def adam_core(data):
     return {"mjd_tdb": dates.tolist(), "states": states.tolist(), "frame": "heliocentric ecliptic", "model": "two-body"}
 
 
-LIBRARIES = {"adam_core": ("adam-core", adam_core), "photutils": ("photutils", photutils),
+def irsa_partition(data):
+    """Inspect one named file. Never infer cone coverage from a sample."""
+    import io
+
+    order, pixel, part = data["order"], data["pixel"], data.get("part", 0)
+    if not all(type(v) is int for v in (order, pixel, part)) or not (
+            0 <= order <= 15 and 0 <= pixel < 12 * 4**order and 0 <= part < 1000):
+        raise ValueError("Check the HEALPix order, nested pixel and file part.")
+    survey = data["survey"]
+    if survey == "neowise":
+        year = data["year"]
+        if order != 5 or type(year) is not int or not 1 <= year <= 11:
+            raise ValueError("Use NEOWISE order 5 and mission year 1 to 11.")
+        url = ("https://nasa-irsa-wise.s3.amazonaws.com/wise/neowiser/catalogs/p1bs_psd/healpix_k5/"
+               f"year{year}/neowiser-healpix_k5-year{year}.parquet/healpix_k0={pixel // 1024}/healpix_k5={pixel}")
+        columns = ["source_id", "ra", "dec", "mjd", "w1mpro", "w2mpro"]
+    elif survey in ("ztf_objects", "ztf_lc"):
+        kind = survey.removeprefix("ztf_")
+        url = (f"https://ipac-irsa-ztf.s3.amazonaws.com/ztf/enhanced/dr24/{kind}/hats/ztf_dr24_{kind}-hats/"
+               f"dataset/Norder={order}/Dir={pixel // 10000 * 10000}/Npix={pixel}")
+        columns = ["oid", "ra", "dec", "meanmag"] if kind == "objects" else ["objectid", "objra", "objdec", "nepochs"]
+    else:
+        raise ValueError("Choose neowise, ztf_objects or ztf_lc.")
+    url += f"/part{part}.snappy.parquet"
+    count = data.get("sample", 0)
+    if type(count) is not int or not 0 <= count <= 25:
+        raise ValueError("Sample zero to 25 rows from the first row group.")
+
+    import pyarrow.parquet as pq
+    import requests
+
+    class Ranges(io.RawIOBase):
+        pos = transferred = queries = 0
+
+        def __init__(self):
+            super().__init__()
+            with requests.head(url, timeout=30, allow_redirects=False) as r:
+                self.queries += 1
+                if r.status_code != 200:
+                    raise ValueError(f"IRSA partition unavailable (HTTP {r.status_code}).")
+                self.size, self.etag = int(r.headers["Content-Length"]), r.headers["ETag"]
+
+        def tell(self):
+            return self.pos
+
+        def seekable(self):
+            return True
+
+        def readable(self):
+            return True
+
+        def seek(self, offset, whence=0):
+            self.pos = (0, self.pos, self.size)[whence] + offset
+            if not 0 <= self.pos <= self.size:
+                raise ValueError("Invalid Parquet offset.")
+            return self.pos
+
+        def read(self, n=-1):
+            n = min(self.size - self.pos, n if n >= 0 else self.size)
+            if not n:
+                return b""
+            if self.transferred + n > 64 * 1024**2 or self.queries >= 32:
+                raise ValueError("Partition read exceeds 64 MiB or 32 requests. Try metadata only.")
+            span = f"{self.pos}-{self.pos+n-1}"
+            with requests.get(url, headers={"Range": f"bytes={span}", "If-Match": self.etag},
+                              stream=True, timeout=45, allow_redirects=False) as r:
+                self.queries += 1
+                if r.status_code != 206 or r.headers.get("Content-Range") != f"bytes {span}/{self.size}":
+                    raise ValueError("Archive returned a different byte range.")
+                buf = r.raw.read(n)
+                if len(buf) != n:
+                    raise ValueError("Incomplete Parquet read.")
+                self.pos += n
+                self.transferred += n
+                return buf
+
+    with Ranges() as source:
+        table = pq.ParquetFile(source)
+        if not set(columns) <= set(table.schema_arrow.names):
+            raise ValueError("Unexpected archive columns.")
+        sample = []
+        if count:
+            group = table.read_row_group(0, columns=columns, use_threads=False)
+            sample = group.slice(0, count).to_pylist()
+            for row in sample:
+                row[columns[0]] = str(row[columns[0]])
+                for key, value in row.items():
+                    if isinstance(value, float) and not np.isfinite(value):
+                        row[key] = None
+        return {"url": url, "etag": source.etag, "rows": table.metadata.num_rows,
+                "row_groups": table.num_row_groups, "columns": table.schema_arrow.names,
+                "bytes": source.transferred, "queries": source.queries, "sample": sample,
+                "coverage_limit": "One file only. First rows are a sample, never a cone search."}
+
+
+LIBRARIES = {"irsa_partition": ("pyarrow", irsa_partition),
+             "adam_core": ("adam-core", adam_core), "photutils": ("photutils", photutils),
              "tls": ("transitleastsquares", tls), "leo": ("leo-vetter", leo), "triceratops": ("triceratops", triceratops),
              "kbmod": ("kbmod", kbmod), "heliolinc": ("heliolinx", heliolinc)}
 

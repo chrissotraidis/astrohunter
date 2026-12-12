@@ -13,3 +13,15 @@ Run `scripts/install-analysis.sh` for a second environment with Python 3.12 and 
 * [TRICERATOPS](https://triceratops.readthedocs.io/en/latest/user/api.html) (`triceratops`) uses an opened SPOC pixel_observation ID. The tool checks its checksum, target and sector and reads the aperture. Supply folded time_days around zero, normalized flux, scalar flux_err, fractional depth, period_days, exposure_days, boolean dilution_corrected and optionally draws from 10,000 to 1,000,000. The library looks up the target and field online. Catalogue changes can affect the probabilities. Low draw counts are for smoke tests only.
 
 Treat results as supporting evidence. A threshold flag or a scenario probability alone cannot establish the nature of a source.
+
+## Inspect a public IRSA partition
+
+After `scripts/install-analysis.sh`, run `uv run python scripts/check_partitions.py` to read two sample rows per survey file. This uses the network. The method `irsa_partition` reads Parquet metadata and, optionally, selected columns of the first row group. It returns the file URL, ETag, schema, row counts, request count, bytes read and sample. Successful reads log the volume in the case. Each call is limited to 32 requests and 64 MiB of range data.
+
+| survey | Example inputs | Sample fields |
+|---|---|---|
+| neowise | year 1, order 5, pixel 0 | Source ID, position, MJD, W1 and W2 |
+| ztf_objects | order 3, pixel 257 | DR24 object ID, position, mean magnitude |
+| ztf_lc | order 3, pixel 385 | DR24 object ID, position and epoch count |
+
+Use nested HEALPix indices. NEOWISE accepts mission years 1–11. Set part for a specific file within the partition (default 0). Set sample to 0 for metadata only or 1–25 for the first rows. A single file may cover only part of a pixel. These rows cannot establish absence or coverage. Use the coordinate tools for a cone search. The ZTF light-curve sample omits the nested time series.

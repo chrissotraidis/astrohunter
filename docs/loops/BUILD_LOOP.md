@@ -431,3 +431,7 @@ Added a Windows launcher and desktop checks over the shared Python tools. [P5](P
 ### 2026-12-11 · Additional compute controls
 
 The existing optional tool now also measures aperture flux, searches for transits with TLS and propagates supplied Cartesian states with adam_core. [P7](PARITY_LOOP.md) records the synthetic controls and [Science](../SCIENCE.md) describes the second environment.
+
+### 2026-12-11 · Direct IRSA reads
+
+Added bounded partition samples for NEOWISE and ZTF DR24. Corrected Roman and SPHEREx range checks. [P8](PARITY_LOOP.md) gives the controls and limitations.
