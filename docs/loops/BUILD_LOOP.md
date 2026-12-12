@@ -479,3 +479,7 @@ Added bounded partition samples for NEOWISE and ZTF DR24. Corrected Roman and SP
 ### 2026-12-11 · Motion predictions in the source preview
 
 [P19](PARITY_LOOP.md) adds NEOWISE season selection, sealing and separate reveal. A malformed IRSA reply can no longer look like missing coverage.
+
+### 2026-12-11 · Multi-target review in the source preview
+
+[P20](PARITY_LOOP.md) adds explicit selection across projects with a signed reason and confirmation. A changed project is skipped and identified. Undo stays in the individual project.

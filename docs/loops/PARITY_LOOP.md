@@ -152,3 +152,11 @@ Tested the [source preview](parity/desktop-motion.png) on macOS with a temporary
 IRSA search now rejects HTML, query errors, missing columns, malformed frames and incorrect row counts. The fixture recorder updates the declared count to match its 80-row sample. A valid zero-row table still means no coverage.
 
 QA passed with 164 offline tests, 42 Swift tests including rendering and 18 live controls. The local Mac bundle passed strict signature verification.
+
+### 2026-12-11 · P20 Review projects
+
+Used the Mac review rules in the desktop preview. A folder outside the projects home and one inside with the same name appeared separately. The test selected two eligible synthetic cases, cancelled without a write, then changed the second case before confirming. Only the first decision was saved. The result identified the changed case and requested a fresh review. No real case was decided.
+
+At 990 × 640 the projects list crowded the last two sidebar controls out of view. Reduced its requested height and verified the [minimum window](parity/desktop-review-min.png) and 1220 × 780 on macOS. Native Windows remains open.
+
+QA passed with 164 offline tests and 42 Swift tests including rendering. The Mac bundle passed strict signature verification. No archive code changed after the 18 live checks in P19.

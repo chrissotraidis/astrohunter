@@ -70,12 +70,13 @@ class Desktop:
         button(sidebar, "Start project", self.start).pack(fill="x")
         label(sidebar, "PROJECTS", 10, MUTED).pack(fill="x", pady=(25, 6))
         self.projects = tk.Listbox(sidebar, bg=PANEL, fg=TEXT, selectbackground="#365677",
-                                   relief="flat", exportselection=False, width=22, highlightthickness=0)
+                                   relief="flat", exportselection=False, height=2, width=22, highlightthickness=0)
         self.projects.pack(fill="both", expand=True)
         self.projects.bind("<<ListboxSelect>>", self.select)
         button(sidebar, "Transit predictions", self.predictions).pack(fill="x")
         button(sidebar, "Motion predictions", self.motion).pack(fill="x", pady=(6, 0))
         button(sidebar, "Blink seasons", self.blink).pack(fill="x", pady=(6, 0))
+        button(sidebar, "Review projects", self.review_projects).pack(fill="x", pady=(6, 0))
         button(sidebar, "Review decision", self.show_review).pack(fill="x", pady=6)
         button(sidebar, "Open folder…", self.folder).pack(fill="x")
         button(sidebar, "Refresh projects", self.refresh).pack(fill="x", pady=6)
@@ -123,6 +124,7 @@ class Desktop:
         field.configure(state="disabled")
 
     def clear(self):
+        self.title.config(text=self.project.root.name if self.project else "Explore a target")
         self.stop_blink()
         self.curve = None
         for child in self.body.winfo_children():
@@ -181,7 +183,6 @@ class Desktop:
         project = Project(folder).check()
         self.clear()
         self.project = project
-        self.title.config(text=self.project.root.name)
         self.write(self.chat, "")
         self.question.delete(0, "end")
         self.refresh()
@@ -473,6 +474,83 @@ class Desktop:
         if self.blink_timer is not None:
             self.root.after_cancel(self.blink_timer)
             self.blink_timer = None
+
+    def review_projects(self, note=""):
+        if self.busy:
+            return
+        paths = sorted({f.parent.resolve() for f in projects_home().glob("*/PROJECT.md")})
+        if self.project and self.project.root not in paths:
+            paths.append(self.project.root)
+
+        def title(path):
+            return path.name if path.parent == projects_home().resolve() else str(path)
+
+        def load():
+            cards, failures = {}, []
+            for path in paths:
+                try:
+                    cards[path] = server.review_target(str(path))
+                except Exception as exc:
+                    failures.append(f"{title(path)}   ·   {exc}")
+            return cards, failures
+
+        def display(result):
+            cards, failures = result
+            eligible = [p for p, card in cards.items() if card["suggestion"]]
+            lines = [note, f"{len(eligible)} eligible of {len(cards)} read", *failures]
+            if self.project:
+                lines.append(f"Local chat and project controls still use {self.project.root.name}.")
+            for path, card in cards.items():
+                latest = card["latest"]
+                state = "Eligible" if card["suggestion"] else "Needs review"
+                if latest:
+                    state = f"{latest['words']}   ·   {latest['by']}   ·   {latest['reason']}"
+                lines.extend(["", f"{title(path)}   ·   {card['name']}   ·   {state}",
+                              f"{card['revealed']}/{card['predictions']} revealed", *card["evidence"]])
+            lines.extend(["", "Open an individual project and choose Review decision for history or Undo."])
+            self.show("\n".join(lines).strip())
+            self.title.config(text="Review projects")
+            if not eligible:
+                return
+            label(self.body, "Select exact matches to record as known objects", 11, BLUE).pack(fill="x")
+            choices = tk.Listbox(self.body, selectmode="multiple", exportselection=False, height=4,
+                                 bg=PANEL, fg=TEXT, selectbackground="#365677")
+            choices.pack(fill="x", pady=5)
+            for path in eligible:
+                choices.insert("end", f"{title(path)}   ·   {cards[path]['name']}")
+            fields = []
+            for caption in ("Your name", "Reason for all selected decisions"):
+                label(self.body, caption, 10, MUTED).pack(fill="x")
+                field = ttk.Entry(self.body)
+                field.pack(fill="x", pady=3)
+                fields.append(field)
+
+            def confirm():
+                if self.busy:
+                    return
+                selected = [eligible[i] for i in choices.curselection()]
+                name, reason = (field.get().strip() for field in fields)
+                if not selected or not name or not reason:
+                    self.status.config(text="Select targets and enter your name and reason.")
+                    return
+                names = "\n".join(f"{title(p)}   ·   {cards[p]['name']}" for p in selected)
+                if messagebox.askyesno("Agree with known objects",
+                                       f"Record {len(selected)} decisions as {name}?\n\n{names}\n\n{reason}",
+                                       parent=self.root, default="no"):
+                    self.run(lambda: apply(selected, name, reason), self.review_projects)
+
+            def apply(selected, name, reason):
+                errors = []
+                for path in selected:
+                    try:
+                        server.review_target(str(path), "agree", cards[path]["revision"], name, reason)
+                    except Exception as exc:
+                        errors.append(f"{title(path)}   ·   {exc}")
+                return "\n".join([f"Saved {len(selected) - len(errors)} of {len(selected)} decisions.", *errors])
+
+            button(self.body, "Agree with selected…", confirm).pack(anchor="w", pady=6)
+
+        self.run(load, display)
 
     def show_review(self):
         if self.busy:
