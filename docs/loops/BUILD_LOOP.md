@@ -415,3 +415,7 @@ G0 to G13 are done and logged. What is left, from PARITY.md and the logs above:
 ### 2026-12-11 · Mac workflows
 
 [PARITY_LOOP P3](PARITY_LOOP.md) adds quick look, mark imports, editable questions, an opened-sample export and larger plots. The Python server now exposes 84 tools.
+
+### 2026-12-11 · Optional science checks
+
+Added run_science_check as tool 85. The separate environment and four package checks are documented in [Science](../SCIENCE.md) and [P4](PARITY_LOOP.md). 126 offline tests and 35 Swift tests passed with one optional render skipped.
