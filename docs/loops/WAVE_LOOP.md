@@ -48,3 +48,9 @@ The goal is to make **verification itself the product** (G1–G8 stage gates, pa
 - Added offline tests in `tests/test_prior_art.py`.
 - **Checked:** `uv run pytest -q` (92 passed, 5 deselected), Python 3.11 `compileall`, `scripts/check_human_authors.sh`.
 - **Not checked live:** Live network queries to VizieR `J/A+A/691/A242`, NED, MPChecker, TNS, and JPL Horizons were mocked in offline tests.
+
+### 2026-12-11 · W3, statistical controls and vetting suite
+
+- Added `src/astrohunter/controls.py` (Apache-2.0 clean, pure NumPy/SciPy) with `inverted_light_curve_null` (inverted null + odd/even + phase-0.5 secondary eclipse), `collapse_episodes_and_test_period` (independent episode collapsing + season-preserving permutation null + out-of-sample split test), `decoy_path_noise_check` (empirical decoy-path noise ratio calibration), `shuffled_tracklet_null` (time-scrambled moving-object false-track rate), `injection_recovery_transit` (G4 completeness and depth bias), and `estimate_blend_fpp` (deterministic screening FPP combining centroid shift, odd/even, secondary eclipse, and bright Gaia neighbours).
+- Added offline tests in `tests/test_controls.py`.
+- **Checked:** `uv run pytest -q` (97 passed, 5 deselected), Python 3.11 `compileall`, `scripts/check_human_authors.sh`.
