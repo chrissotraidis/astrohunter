@@ -475,6 +475,7 @@ final class AppState: ObservableObject {
             case "settings": show(.settings)
             case "toolbox": show(.toolbox)
             case "new": startProject()
+            case "lookup": whatIs(arguments["target"] as? String ?? "TIC 1504460")
             case "home": goHome()
             case "chat": newChat()
             case "welcome": showWelcome = true

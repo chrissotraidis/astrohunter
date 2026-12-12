@@ -157,7 +157,7 @@ struct TopBar: View {
     private var title: String {
         switch app.route {
         case .home: return "Home"
-        case .newProject: return "New project"
+        case .newProject: return app.draftProject.quickLook ? "What is this star?" : "New project"
         case .toolbox:
             // Where you are in the Toolbox: its tab, and the source open in it.
             return (["Toolbox", toolboxTab] + [app.toolboxDetail].compactMap { $0 }).joined(separator: "  ›  ")
@@ -530,7 +530,7 @@ private struct StartSheet: View {
                     ("You", "get a list: what each survey records, the years it covers, and where a target appears in it.")]
         case "place":
             return [("You", "name a star or a position."),
-                    ("The agent", "says which surveys observed it and what is on record about it. No project is made.")]
+                    ("AstroHunter", "shows the sky, survey coverage and available catalogue details.")]
         default:
             return flow.steps.map { ($0.who, $0.does) }
         }
@@ -587,6 +587,7 @@ private struct StartSheet: View {
                 Text(flow.id == "timed-research" && !app.timedResearchAllowed ? "Switch to an OpenAI API key in Settings to run unattended sessions."
                      : flow.id == "timed-research" ? "Starts at once in a project of its own. Stop it at any time."
                      : asksPlace && named.count < 3 ? "Type a star or a position, and Start lights up."
+                     : asksPlace ? "Look up this star without starting a chat or project."
                      : "Starts a chat, and the agent begins at once. Stop it at any time.")
                     .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
@@ -614,7 +615,7 @@ private struct StartSheet: View {
         if asksPlace, named.count < 3 { return }
         app.previewing = nil
         if asksPlace {
-            app.askGeneral("What is \(named)? Find it with find_target and target_coverage, and tell me which TESS sectors and NEOWISE seasons cover it, what SIMBAD and the catalogues say about it, and what a project on it could test. Do not make a project unless I ask.")
+            app.whatIs(named)
         } else {
             app.run(flow)
         }

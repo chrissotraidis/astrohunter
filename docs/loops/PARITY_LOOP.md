@@ -30,3 +30,11 @@ A live IRSA table had been read as zero rows. Read both TAP JSON schemas, reject
 13/13 live tests passed, including a Roman listing and 128-byte range, Gaia DR4, PS1, SPHEREx, NED, a known IJspeert binary and known LoTSS and RACS sources. 120 offline tests passed. Mac build and 34 Swift tests passed with one optional render skip. No screen changed. GitHub Actions could not start P1 due to account billing.
 
 Additional probes in scripts/check_surveys.py are separate from known-positive tests. Gaia DR3 responded. ALeRCE's ZTF endpoint and IRSA ZTF returned empty results for the chosen position. Lasair failed TLS hostname verification. NOIRLab returned database connection errors in XML with HTTP 200 for NSC and DESI. Keep all three unavailable until a live check succeeds. Never bypass TLS.
+
+### 2026-12-11 · P3 Mac workflows
+
+Quick look shares the sky picker. At 1440 × 900 and 1280 × 800, TIC 1504460 showed 11 TESS sectors, 333 NEOWISE exposures, the DSS2 field and the ExoFOP response. A changed target now needs a fresh lookup before project creation. No model call is needed.
+
+In a test copy signed as the test operator, imported one BTJD mark with the file chooser and checked its saved value. Imported a WISE position through the tool and saw it on season 1. Pressing Ask about this mark filled the draft with the time. No message was sent. Exported 5,622 rows and verified time order. Opened the enlarged curve and pixel grid. Contrast slider movement was not measured. Fixed negative folded phases, revealed-season positions, hover scaling and missing Gaia overlays. An offline test confirms a failed Gaia lookup no longer hides local pixels or caches an empty answer.
+
+124 offline tests passed. Mac build and 35 Swift tests passed with one optional render skip. The direct tools server listed 84 tools. These screens reuse Dighouse's form, map and split chat layout. The matching Dighouse project with populated field data was unavailable for a new visual comparison. The earlier baseline and V6 blind counts still differ. No measurement or screening change here.

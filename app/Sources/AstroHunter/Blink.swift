@@ -108,8 +108,10 @@ struct BlinkView: View {
                         .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint)
                 }
             }
+            ImportMarks(root: root, prediction: pid, reload: readMarks)
             ForEach(Array(marksHere.enumerated()), id: \.offset) { _, m in
                 Text(Self.markWords(m)).font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.dim)
+                AskAboutMark(mark: m)
             }
             if !problem.isEmpty {
                 Label(problem, systemImage: "exclamationmark.triangle").font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.amber)

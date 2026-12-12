@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import csv
 import functools
+import io
+import math
 import json
 import subprocess
 import time
@@ -649,7 +652,7 @@ def light_curve(project: str, observation_id: str, bin_minutes: float = 10) -> d
 def mark_light_curve(project: str, time_btjd: float, note: str, by: str, observation_id: str = "", phase: float = -1) -> dict:
     """For the app: a person's own mark on a light curve, where they see a dip, with their note. Kept in case/marks.json
     beside the measurements, never in place of them."""
-    return case.add_mark(Project(project).check(), time_btjd, note, by, observation_id, None if phase < 0 else phase)
+    return case.add_mark(Project(project).check(), time_btjd, note, by, observation_id, None if phase == -1 else phase)
 
 
 @tool
@@ -663,14 +666,20 @@ def pixel_grid(project: str, observation_id: str, center_btjd: float, duration_h
     o = next(o for o in case.observations(p) if o["id"] == observation_id)
     t = case.target(p) or {}
     kept = p.path("data", "gaia-neighbours.json")
+    gaia_available = True
     if kept.exists():
         neighbours = json.loads(kept.read_text())
     else:
         # The grid is 11 TESS pixels of 21″ across, so its corners are within 165″ of the target.
-        neighbours = skychecks.gaia_neighbours(t["ra_deg"], t["dec_deg"], 165)
-        kept.parent.mkdir(parents=True, exist_ok=True)
-        kept.write_text(json.dumps(neighbours, indent=1))
-    return {"observation_id": observation_id, "sector": o.get("sector"), "center_btjd": center_btjd,
+        try:
+            neighbours = skychecks.gaia_neighbours(t["ra_deg"], t["dec_deg"], 165)
+        except (ValueError, httpx.HTTPError):
+            gaia_available = False
+            neighbours = []
+        else:
+            kept.parent.mkdir(parents=True, exist_ok=True)
+            kept.write_text(json.dumps(neighbours, indent=1))
+    return {"gaia_available": gaia_available, "observation_id": observation_id, "sector": o.get("sector"), "center_btjd": center_btjd,
             **skychecks.pixel_grid(_archive_file(p, o), center_btjd, duration_hours, neighbours)}
 
 
@@ -704,21 +713,74 @@ def mark_blink(project: str, prediction_id: str, season_index: int, x: float, y:
     """For the app: a person's own mark on a blink season, in grid pixels (rows from the south edge), with how far it
     lies from the nearest saved track in that season: the training point, or after the reveal the point found."""
     p = Project(project).check()
+    entry = _blink_entry(p, _motion(p, prediction_id), season_index, x, y, note, by)
+    case.append_marks(p, [entry])
+    commit(p.root, f"Blink mark on {prediction_id} season {season_index + 1}, by {entry['by']}")
+    return entry
+
+
+def _motion(p, prediction_id):
     saved = next((s for s in case.predictions(p) if s["id"] == prediction_id), None)
     if saved is None or saved["kind"] != "motion_track":
         raise ValueError(f"{prediction_id} is not a saved motion prediction.")
+    return saved
+
+
+def _blink_entry(p, saved, season_index, x, y, note, by):
+    prediction_id = saved["id"]
+    height, width = saved["basis"]["grid"]["shape"]
+    if season_index < 0 or not (0 <= x < width and 0 <= y < height):
+        raise ValueError("Use a nonnegative season index and coordinates inside the image.")
     training = len(saved["basis"]["training_seasons"])
     reveal = next((r for r in case.reveals(p) if r["prediction"] == prediction_id), None)
     if season_index < training:
         tracks = [w["track"]["xy_training"][season_index] for w in saved["windows"]]
     elif season_index == training and reveal:
-        tracks = [w["found_xy"] for w in reveal["windows"] if w.get("found_xy")]
+        tracks = [w["found_xy"] for w in reveal["results"] if w.get("found_xy")]
     else:
         raise ValueError("The held-back season can be marked only after its reveal.")
     offsets = [float(np.hypot(x - t[0], y - t[1])) for t in tracks]
     nearest = int(np.argmin(offsets)) if offsets else None
-    return case.add_blink_mark(p, prediction_id, season_index, [x, y], note, by,
+    return case.blink_mark(prediction_id, season_index, [x, y], note, by,
                                None if nearest is None else tracks[nearest], None if nearest is None else offsets[nearest])
+
+
+@tool
+def import_marks_csv(project: str, contents: str, by: str, prediction_id: str = "") -> dict:
+    """Import a person's CSV annotations as one change. Use time_btjd or, for a motion prediction,
+    season_index,x_px,y_px (zero-based, origin at bottom left). A final note column is optional."""
+    p = Project(project).check()
+    if len(contents.encode()) > 1_000_000:
+        raise ValueError("Use a CSV file under 1 MB.")
+    motion = _motion(p, prediction_id) if prediction_id else None
+    fields = ["season_index", "x_px", "y_px"] if motion else ["time_btjd"]
+    reader = csv.reader(io.StringIO(contents.lstrip("\ufeff")), strict=True)
+    entries = []
+    try:
+        header = next(reader, [])
+        if header not in (fields, fields + ["note"]):
+            raise ValueError(f"Expected {','.join(fields)} with an optional final note column.")
+        for row in reader:
+            if not row:
+                continue
+            if len(row) != len(header) or len(entries) >= 1000:
+                raise ValueError("Check the column count and use at most 1,000 marks.")
+            note = row[-1] if len(header) > len(fields) else ""
+            if motion:
+                entry = _blink_entry(p, motion, int(row[0]), float(row[1]), float(row[2]), note, by)
+            else:
+                time_btjd = float(row[0])
+                if not math.isfinite(time_btjd):
+                    raise ValueError("Enter a finite BTJD time.")
+                entry = case.time_mark(time_btjd, note, by)
+            entries.append(entry)
+    except (ValueError, csv.Error) as exc:
+        raise ValueError(f"CSV line {reader.line_num}: {exc}") from exc
+    if not entries:
+        raise ValueError("The CSV contains no marks.")
+    case.append_marks(p, entries)
+    commit(p.root, f"Import {len(entries)} CSV marks by {by.strip()}")
+    return {"imported": len(entries)}
 
 
 @tool

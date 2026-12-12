@@ -10,6 +10,8 @@ struct SkyPixels: View {
     /// The window centre chosen above, in BTJD.
     var focus: Double?
 
+    @State private var enlarged = false
+    @State private var contrast = 1.0
     @State private var observation = ""
     @State private var grid: JSON = [:]
     @State private var hovered: (x: Int, y: Int)?
@@ -55,19 +57,32 @@ struct SkyPixels: View {
                             .font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.dim).frame(maxWidth: .infinity, minHeight: 160)
                     } else {
                         // Side by side where there is room; the facts go under the picture in a narrow pane.
+                        Button("Enlarge pixels") { enlarged = true }.buttonStyle(SecondaryButton())
                         ViewThatFits(in: .horizontal) {
                             HStack(alignment: .top, spacing: 20) {
-                                picture.frame(width: 330, height: 330)
+                                picture(side: 330).frame(width: 330, height: 330)
                                 facts.frame(minWidth: 220, idealWidth: 240, alignment: .leading)
                             }
                             VStack(alignment: .leading, spacing: 14) {
-                                picture.frame(width: 300, height: 300)
+                                picture(side: 300).frame(width: 300, height: 300)
                                 facts
                             }
                         }
                     }
                 }
                 .padding(14).panel()
+            }
+            .sheet(isPresented: $enlarged) {
+                VStack(spacing: 12) {
+                    HStack {
+                        Text("Pixel contrast")
+                        Slider(value: $contrast, in: 1...8).frame(width: 210)
+                        Button("Reset") { contrast = 1 }
+                        Button("Done") { enlarged = false }.keyboardShortcut(.cancelAction)
+                    }
+                    picture(side: 540).frame(width: 540, height: 540)
+                }
+                .padding(20).background(Theme.bg)
             }
             .onAppear { pick(options) }
             .onChange(of: focus) { pick(options) }
@@ -101,12 +116,12 @@ struct SkyPixels: View {
     private var values: [[Double?]] { PixelPicture.values(grid) }
     private var neighbours: [JSON] { PixelPicture.neighbours(grid) }
 
-    private var picture: some View {
+    private func picture(side: CGFloat) -> some View {
         let size = max(values.count, values.first?.count ?? 0)
-        return PixelPicture(grid: grid, hovered: hovered)
+        return PixelPicture(grid: grid, hovered: hovered, contrast: contrast)
             .onContinuousHover { phase in
                 guard case .active(let location) = phase, size > 0 else { hovered = nil; return }
-                let cell = 330 / CGFloat(size)
+                let cell = side / CGFloat(size)
                 hovered = (Int(location.x / cell), size - 1 - Int(location.y / cell))
             }
             .accessibilityElement(children: .ignore)
@@ -114,11 +129,13 @@ struct SkyPixels: View {
             .accessibilityValue(summary)
     }
 
+    private var gaiaAvailable: Bool { grid["gaia_available"] as? Bool ?? true }
+
     private var summary: String {
         let offset = grid["offset_pixels"] as? Double ?? 0
         let close = neighbours.filter { ($0["arcsec"] as? Double ?? 99) <= 21 }.count
         return String(format: "Most light lost %.1f pixel (%.0f″) from the target. ", offset, offset * 21)
-            + "\(counted(neighbours.count, "Gaia star")) on the grid, \(close) within one pixel of the target."
+            + (gaiaAvailable ? "\(counted(neighbours.count, "Gaia star")) on the grid, \(close) within one pixel of the target." : "Gaia unavailable.")
     }
 
     // MARK: beside it
@@ -130,20 +147,25 @@ struct SkyPixels: View {
                 .font(.system(size: 14 * Theme.scale, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
             legend("plus", "The target", Theme.text)
             legend("circle", "The pixel that lost most light", Theme.primary)
-            legend("circle.fill", "A Gaia DR3 star brighter than G 18; larger is brighter", Theme.text)
+            if gaiaAvailable { legend("circle.fill", "A Gaia DR3 star brighter than G 18. Larger is brighter.", Theme.text) }
             legend("square.fill", "Light lost during the window; darker lost less", Theme.amber)
             if let hovered, hovered.y >= 0, hovered.y < values.count, hovered.x >= 0, hovered.x < (values.first?.count ?? 0) {
                 Text(values[hovered.y][hovered.x].map { String(format: "This pixel lost %.1f e⁻/s", $0) } ?? "No data in this pixel")
                     .font(.system(size: 12.5 * Theme.scale, design: .monospaced)).foregroundStyle(Theme.dim)
             }
             Hairline()
-            Text("Within one pixel of the target · \(close.count)").font(.system(size: 13 * Theme.scale, weight: .semibold))
-            ForEach(Array(close.enumerated()), id: \.offset) { _, n in
-                Text(String(format: "Gaia DR3 %@ · G %.1f · %.0f″", n["source"] as? String ?? "?", n["g"] as? Double ?? 0, n["arcsec"] as? Double ?? 0))
-                    .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.dim).textSelection(.enabled)
+            if !gaiaAvailable {
+                Label("Gaia did not answer. Nearby stars are unknown.", systemImage: "exclamationmark.triangle")
+                    .font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.amber)
+            } else {
+                Text("Within one pixel of the target · \(close.count)").font(.system(size: 13 * Theme.scale, weight: .semibold))
+                ForEach(Array(close.enumerated()), id: \.offset) { _, n in
+                    Text(String(format: "Gaia DR3 %@ · G %.1f · %.0f″", n["source"] as? String ?? "?", n["g"] as? Double ?? 0, n["arcsec"] as? Double ?? 0))
+                        .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.dim).textSelection(.enabled)
+                }
+                Text("A neighbour this close shares the target's pixels, so its dimming could look like the target's.")
+                    .font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.faint).fixedSize(horizontal: false, vertical: true)
             }
-            Text("A neighbour this close shares the target's pixels, so its dimming could look like the target's.")
-                .font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.faint).fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -158,6 +180,7 @@ struct SkyPixels: View {
 struct PixelPicture: View {
     let grid: JSON
     var hovered: (x: Int, y: Int)?
+    var contrast = 1.0
 
     static func values(_ grid: JSON) -> [[Double?]] { (grid["grid"] as? [[Any]] ?? []).map { $0.map { $0 as? Double } } }
     static func neighbours(_ grid: JSON) -> [JSON] { (grid["neighbours"] as? [JSON] ?? []).filter { ($0["arcsec"] as? Double ?? 0) > 2 } }
@@ -179,7 +202,7 @@ struct PixelPicture: View {
                 for (y, row) in rows.enumerated() {
                     for (x, value) in row.enumerated() {
                         let rect = CGRect(x: CGFloat(x) * cell, y: canvas.height - CGFloat(y + 1) * cell, width: cell - 1, height: cell - 1)
-                        let share = (value ?? 0) / largest
+                        let share = largest > 0 ? min(1, max(-1, (value ?? 0) / largest * contrast)) : 0
                         let colour = share >= 0 ? Theme.amber.opacity(0.08 + 0.92 * share) : Theme.accent.opacity(0.08 + 0.6 * -share)
                         context.fill(Path(rect), with: .color(value == nil ? Theme.line : colour))
                     }
