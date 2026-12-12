@@ -145,7 +145,60 @@ def triceratops(data):
     return {"FPP": float(star.FPP), "NFPP": float(star.NFPP), "draws": n, "scenarios": len(star.probs)}
 
 
-LIBRARIES = {"leo": ("leo-vetter", leo), "triceratops": ("triceratops", triceratops),
+def photutils(data):
+    image, error = array(data["image"], 2), array(data["error"], 2)
+    x, y, radius = data["x"], data["y"], data["radius"]
+    h, w = image.shape
+    if error.shape != image.shape or np.any(error <= 0):
+        raise ValueError("Supply a positive uncertainty for each pixel.")
+    if not 0 < radius <= min(x + .5, y + .5, w - .5 - x, h - .5 - y):
+        raise ValueError("Keep the entire circular aperture within the image.")
+    from photutils.aperture import CircularAperture
+
+    aperture = CircularAperture((x, y), r=radius)
+    flux, sigma = aperture.do_photometry(image, error=error, method="exact")
+    return {"flux": float(flux[0]), "flux_error": float(sigma[0]), "area_pixels": float(aperture.area)}
+
+
+def tls(data):
+    t, f, error = times(data["time_btjd"]), array(data["flux"]), array(data["flux_err"])
+    low, high = data["period_min"], data["period_max"]
+    if not (100 <= len(t) == len(f) == len(error) <= 50000 and np.all(error > 0) and np.all(f > 0)):
+        raise ValueError("Supply 100 to 50,000 positive fluxes and errors.")
+    if not .1 <= low < high <= (t[-1] - t[0]) / 2:
+        raise ValueError("Check the period range. Two full cycles must fit in the time span.")
+    from transitleastsquares import transitleastsquares
+
+    result = transitleastsquares(t, f, error, verbose=False).power(
+        period_min=low, period_max=high, show_progress_bar=False, use_threads=1)
+    if not low <= result.period <= high or result.transit_count < 2:
+        raise ValueError("No supported period in the requested interval.")
+    return {"period_days": float(result.period), "epoch_btjd": float(result.T0), "duration_days": float(result.duration),
+            "fractional_depth": 1 - float(result.depth), "SDE": float(result.SDE), "transits": int(result.transit_count)}
+
+
+def adam_core(data):
+    state = array(data["state"])
+    epoch, dates = data["epoch_mjd_tdb"], array(data["mjd_tdb"])
+    if len(state) != 6 or np.linalg.norm(state[:3]) == 0:
+        raise ValueError("Use six heliocentric Cartesian components with nonzero distance.")
+    if len(dates) > 1000 or np.any(abs(dates - epoch) > 3652.5):
+        raise ValueError("Use at most 1,000 epochs within ten years of the supplied state.")
+    from adam_core.coordinates import CartesianCoordinates, Origin
+    from adam_core.dynamics.propagation import propagate_2body
+    from adam_core.orbits import Orbits
+    from adam_core.time import Timestamp
+
+    coords = CartesianCoordinates.from_kwargs(
+        **{key: [value] for key, value in zip(("x", "y", "z", "vx", "vy", "vz"), state)},
+        time=Timestamp.from_mjd([epoch], scale="tdb"), origin=Origin.from_kwargs(code=["SUN"]), frame="ecliptic")
+    orbit = Orbits.from_kwargs(orbit_id=["trial"], coordinates=coords)
+    states = propagate_2body(orbit, Timestamp.from_mjd(dates, scale="tdb")).coordinates.values
+    return {"mjd_tdb": dates.tolist(), "states": states.tolist(), "frame": "heliocentric ecliptic", "model": "two-body"}
+
+
+LIBRARIES = {"adam_core": ("adam-core", adam_core), "photutils": ("photutils", photutils),
+             "tls": ("transitleastsquares", tls), "leo": ("leo-vetter", leo), "triceratops": ("triceratops", triceratops),
              "kbmod": ("kbmod", kbmod), "heliolinc": ("heliolinx", heliolinc)}
 
 if __name__ == "__main__":

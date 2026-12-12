@@ -56,3 +56,9 @@ A [fresh Mac home](parity/welcome6.png) reached setup and detected the harnesses
 The updater now rejects another team, identifier or version before either installation path. Unit checks passed. No update installed. No owner sign-in, model spend, signed release, publishing or submissions. The blind rerun repeated P1 at 7/8 found, 0/8 missed, 0/3 false promotions and 4/12 abstentions. The baseline remains unchanged. Native Windows, authenticated Lasair, a newer signed update and populated Dighouse comparisons remain open. GitHub Actions jobs stopped before execution due to billing.
 
 All 132 offline tests passed with the desktop workflow enabled. All 37 Swift tests passed with the render check enabled. The dependency audit found no known issues in the resolved third-party packages. The local project itself was outside the audit.
+
+### 2026-12-11 · P7 additional compute tools from section 12.2
+
+The original NumPy 1 environment selected adam-core 0.1.0, which failed during import. A separate NumPy 2 environment runs adam-core 0.8.0. Its one-au test orbit crossed the opposite side after half a period and returned within 0.00002 au of the start after one period. Photutils measured 28.27433 counts on a uniform image at radius 3. Transit least squares found 1.99964 days and a fractional depth of 0.01041 on the two-day, 1% test. Reran the four P4 library checks successfully. No automatic screening, predictions or decisions changed.
+
+Running all tests with the Tk window enabled exposed an intermittent Tcl crash. A later test's background thread collected the closed interpreter. Run the widget test in a short-lived process so the interpreter stays on its own main thread. The full rerun passed with 133 Python tests.

@@ -427,3 +427,7 @@ Added a Windows launcher and desktop checks over the shared Python tools. [P5](P
 ### 2026-12-11 · Acceptance pass
 
 [Parity loop P6](PARITY_LOOP.md) covers the combined findings table, Mac update checks, the Data Lab SQL service and Lasair authentication. The combined file is kept separate from the project reports. The fresh setup and desktop checks used isolated homes. See the [parity table](../PARITY.md) for remaining checks and gaps.
+
+### 2026-12-11 · Additional compute controls
+
+The existing optional tool now also measures aperture flux, searches for transits with TLS and propagates supplied Cartesian states with adam_core. [P7](PARITY_LOOP.md) records the synthetic controls and [Science](../SCIENCE.md) describes the second environment.

@@ -1432,7 +1432,10 @@ def run_science_check(project: str, method: str, inputs: dict) -> dict:
     kbmod: mjd, images, variance, psfs, tracks [x,y,vx,vy]. heliolinc: geocentric mjd, ra_deg, dec_deg, mag,
     band, mag_error, sigma_arcsec, exposure_seconds, distance_au. leo: tic, time_btjd, raw, flux, flux_err,
     period_days, epoch_btjd, duration_days, star. triceratops: pixel_observation, time_days centered on transit,
-    flux, flux_err, period_days, depth, exposure_days, dilution_corrected, draws. Uses public catalogue queries."""
+    flux, flux_err, period_days, depth, exposure_days, dilution_corrected, draws. Uses public catalogue queries.
+    tls: time_btjd, flux, flux_err, period_min and period_max in days. photutils: background-subtracted image,
+    error image, x, y and radius in pixels. adam_core: heliocentric ecliptic state [x,y,z,vx,vy,vz] in au and
+    au/day, epoch_mjd_tdb and mjd_tdb array for two-body propagation."""
     from . import science
     return science.run(Project(project).check(), method, inputs)
 
