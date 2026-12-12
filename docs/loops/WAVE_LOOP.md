@@ -76,3 +76,9 @@ The goal is to make **verification itself the product** (G1–G8 stage gates, pa
 - Added offline tests in `tests/test_spectra_radio.py`.
 - **Checked:** `uv run pytest -q` (108 passed, 5 deselected), Python 3.11 `compileall`, `scripts/check_human_authors.sh`.
 - **Not checked live:** Live network calls to IRSA SPHEREx/NEOWISE, NOIRLab DESI, and VizieR LoTSS/RACS were mocked in offline tests.
+
+### 2026-12-11 · W7, human-gated clearing-house and Skydex writers + local validators
+
+- Added `src/astrohunter/writers.py` generating local-only validated drafts under `reports/` from the sealed case record (zero network transmission): `write_ades_psv` + `validate_ades_psv` (`space_observer=True`, Gaia DR3 `astCat` guard, TAI-to-UTC guard), `write_sarc_packet` + `validate_sarc_packet` (single-night & SARC contact checks), `write_tns_report` (enforcing prior `tns_search`), `write_skydex_finding` (findings, batches, and `audit`/`refutation`/`recovery` follow-ups + `validate_skydex_finding` hygiene check), and `export_findings_table` (CSV + JSON separating measured vs. inferred columns with `"candidate, not confirmed"` status).
+- Added offline tests in `tests/test_writers.py`.
+- **Checked:** `uv run pytest -q` (111 passed, 5 deselected), Python 3.11 `compileall`, `scripts/check_human_authors.sh`.
