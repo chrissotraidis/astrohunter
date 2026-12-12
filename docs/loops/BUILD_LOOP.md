@@ -459,3 +459,7 @@ Added bounded partition samples for NEOWISE and ZTF DR24. Corrected Roman and SP
 ### 2026-12-11 · Diagnostics and second opinions
 
 [P14](PARITY_LOOP.md) limits prefilled issue details to versions and status. Active second opinions keep the Mac busy even when no chat is running.
+
+### 2026-12-11 · Protect existing predictions
+
+[P15](PARITY_LOOP.md) keeps sealed IDs unique across gaps and orders new predictions against reveals. A changed list of opened observations or a mismatched prediction seal stops the read.

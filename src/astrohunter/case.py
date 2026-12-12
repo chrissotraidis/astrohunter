@@ -119,7 +119,7 @@ def prediction(p: Project, pid: str) -> dict:
     saved = _read(_path(p, "predictions", f"{pid}.json"))
     if saved is None:
         raise ValueError(f"No prediction {pid}.")
-    if saved.get("digest") != _digest(saved):
+    if saved.get("id") != pid or saved.get("digest") != _digest(saved):
         raise ValueError(f"{pid} was changed after it was saved. A saved prediction is final: save a new one instead.")
     return saved
 
@@ -129,66 +129,79 @@ def save_prediction(p: Project, kind: str, basis: dict, windows: list[dict], by:
 
     Each window names the held-back observations it is about, its centre and its half width, in a time system the
     case knows. The prediction is sealed and cannot be changed."""
-    if not by:
+    if not by.strip():
         raise ValueError("A prediction needs the name of whoever saved it.")
     if not windows:
         raise ValueError("A prediction needs at least one window.")
-    known = {o["id"]: o for o in observations(p)}
-    opened = _opened(p)
-    for w in windows:
-        for oid in w.get("observation_ids", []):
-            if oid not in known:
-                raise ValueError(f"{oid} is not an observation in this case.")
-            if not known[oid]["held_back"]:
-                raise ValueError(f"{oid} is not held back, so it was available when the prediction was made.")
-            if oid in opened:
-                raise ValueError(f"{oid} was already opened by the reveal of {opened[oid]}. A prediction must come before the data it is about.")
-        if not w.get("observation_ids"):
-            raise ValueError("Each window must name the held-back observations it is about.")
-        if w.get("time_system") not in TIME_SYSTEMS:
-            raise ValueError(f"Each window needs a time_system, one of {', '.join(TIME_SYSTEMS)}.")
     with p.locked("case-predictions"):
-        n = len(list(_path(p, "predictions").glob("P-*.json"))) + 1
+        known = {o["id"]: o for o in observations(p)}
+        opened = _opened(p)
+        for w in windows:
+            for oid in w.get("observation_ids", []):
+                if oid not in known:
+                    raise ValueError(f"{oid} is not an observation in this case.")
+                if not known[oid]["held_back"]:
+                    raise ValueError(f"{oid} is not held back, so it was available when the prediction was made.")
+                if oid in opened:
+                    raise ValueError(f"{oid} was already opened by the reveal of {opened[oid]}. A prediction must come before the data it is about.")
+            if not w.get("observation_ids"):
+                raise ValueError("Each window must name the held-back observations it is about.")
+            if w.get("time_system") not in TIME_SYSTEMS:
+                raise ValueError(f"Each window needs a time_system, one of {', '.join(TIME_SYSTEMS)}.")
+        existing = (int(f.stem[2:]) for f in _path(p, "predictions").glob("P-*.json") if f.stem[2:].isdigit())
+        n = max(existing, default=0) + 1
         saved = {"id": f"P-{n:03d}", "kind": kind, "basis": basis, "windows": windows, "note": note,
                  "saved_by": by, "saved": _now()}
         saved["digest"] = _digest(saved)
         _write(_path(p, "predictions", f"{saved['id']}.json"), saved)
-    commit(p.root, f"Prediction {saved['id']}, saved before its observations were opened")
+        commit(p.root, f"Prediction {saved['id']}, saved before its observations were opened")
     return saved
 
 
+def _read_reveal(p: Project, pid: str) -> dict:
+    done = _read(_path(p, "reveals", f"{pid}.json"))
+    if done is None:
+        raise ValueError(f"{pid} has not been revealed. Reveal it before recording what its observations showed.")
+    saved = prediction(p, pid)
+    expected = sorted({oid for w in saved["windows"] for oid in w["observation_ids"]})
+    if done.get("prediction") != pid or done.get("prediction_digest") != saved["digest"] or done.get("opened") != expected:
+        raise ValueError(f"The reveal of {pid} does not match the sealed prediction.")
+    return done
+
+
 def reveals(p: Project) -> list[dict]:
-    return [_read(f) for f in sorted(_path(p, "reveals").glob("P-*.json"))]
+    return [_read_reveal(p, f.stem) for f in sorted(_path(p, "reveals").glob("P-*.json"))]
 
 
 def reveal(p: Project, pid: str, by: str) -> dict:
     """Open the held-back observations a prediction is about. Only then can results be recorded against it."""
-    saved = prediction(p, pid)
-    f = _path(p, "reveals", f"{pid}.json")
-    if f.exists():
-        raise ValueError(f"{pid} has already been revealed.")
-    opened = sorted({oid for w in saved["windows"] for oid in w["observation_ids"]})
-    done = {"prediction": pid, "prediction_digest": saved["digest"], "opened": opened, "revealed_by": by,
-            "revealed": _now(), "results": []}
-    _write(f, done)
-    commit(p.root, f"Reveal {pid}: open {len(opened)} held-back observation{'' if len(opened) == 1 else 's'}")
+    if not by.strip():
+        raise ValueError("A reveal needs a name.")
+    with p.locked("case-predictions"):
+        saved = prediction(p, pid)
+        f = _path(p, "reveals", f"{pid}.json")
+        if f.exists():
+            raise ValueError(f"{pid} has already been revealed.")
+        opened = sorted({oid for w in saved["windows"] for oid in w["observation_ids"]})
+        done = {"prediction": pid, "prediction_digest": saved["digest"], "opened": opened, "revealed_by": by,
+                "revealed": _now(), "results": []}
+        _write(f, done)
+        commit(p.root, f"Reveal {pid}: open {len(opened)} held-back observation{'' if len(opened) == 1 else 's'}")
     return done
 
 
 def record_results(p: Project, pid: str, results: list[dict], method: str) -> dict:
     """Add what the code measured in each window of a revealed prediction, with the method that measured it."""
-    f = _path(p, "reveals", f"{pid}.json")
-    done = _read(f)
-    if done is None:
-        raise ValueError(f"{pid} has not been revealed. Reveal it before recording what its observations showed.")
-    prediction(p, pid)  # refuses a prediction changed since it was saved
-    opened = set(done["opened"])
-    for r in results:
-        if r.get("observation_id") not in opened:
-            raise ValueError(f"{r.get('observation_id')} was not opened by the reveal of {pid}.")
-    done["results"].extend({**r, "method": method, "recorded": _now()} for r in results)
-    _write(f, done)
-    commit(p.root, f"Results for {pid}: {len(results)} measurement{'' if len(results) == 1 else 's'}")
+    with p.locked("case-predictions"):
+        f = _path(p, "reveals", f"{pid}.json")
+        done = _read_reveal(p, pid)
+        opened = set(done["opened"])
+        for r in results:
+            if r.get("observation_id") not in opened:
+                raise ValueError(f"{r.get('observation_id')} was not opened by the reveal of {pid}.")
+        done["results"].extend({**r, "method": method, "recorded": _now()} for r in results)
+        _write(f, done)
+        commit(p.root, f"Results for {pid}: {len(results)} measurement{'' if len(results) == 1 else 's'}")
     return done
 
 
@@ -261,12 +274,11 @@ def _motion_state(r: dict) -> dict:
 
 def save_window_states(p: Project, pid: str) -> list[dict]:
     """Keep what each window of a revealed prediction showed in its reveal record, for the app to show."""
-    f = _path(p, "reveals", f"{pid}.json")
-    done = _read(f)
-    if done is None:
-        raise ValueError(f"{pid} has not been revealed.")
-    done["windows"] = window_states(done["results"])
-    _write(f, done)
+    with p.locked("case-predictions"):
+        f = _path(p, "reveals", f"{pid}.json")
+        done = _read_reveal(p, pid)
+        done["windows"] = window_states(done["results"])
+        _write(f, done)
     return done["windows"]
 
 

@@ -112,3 +112,9 @@ QA passed with 144 offline, 40 Swift and 17 live archive tests. The local releas
 The old issue URL included a synthetic bearer value, a personal path and a filename from an engine error. Limit the draft to validated version strings and two yes/no status fields. Tested the URL without opening GitHub. The old activity test also failed when two independent second opinions overlapped. A count now keeps the busy state through the second response. The test uses a temporary local tool server and checks the Mac activity token after starting, after the first error and after the final error. No model calls, permission prompts or issue submissions. No physical sleep test or delivered notification.
 
 Mac QA passed with 144 offline and 42 Swift tests, including the render. The release build passed local signature verification. The latest 17 live checks passed in P13 and no archive code changed.
+
+### 2026-12-11 · P15 sealed prediction integrity
+
+Reproduced a missing P-001 allowing a new save to overwrite P-002, and a reveal arriving between the eligibility check and a new save. Allocate after the highest existing number. Take the same lock for checking and saving, revealing, adding results and saving states. A reveal needs a nonblank name. Check the original digest and exact opened observations on read. Regression tests cover an extra opened observation and a substituted prediction with its own valid digest. The live replay reproduced all 15 reference measurements. Neither the measurement nor the screening rules changed.
+
+Mac QA passed with 148 offline and 42 Swift tests.

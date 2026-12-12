@@ -139,3 +139,64 @@ def test_a_star_project_made_before_gets_the_star_layout_and_keeps_its_lessons(t
     method = (p.root / "METHODOLOGY.md").read_text()
     assert "**Get the ground.**" not in method and "Sector 88's QLP light curve is noisy." in method
     assert (p.root / "case" / "README.md").exists() and not (p.root / "candidates").exists()
+
+
+def test_missing_earlier_prediction_does_not_reuse_a_sealed_id(tmp_path):
+    p, manifest = build(tmp_path / "tic")
+    def save(note):
+        return case.save_prediction(p, "transit_windows", {}, windows(manifest), "Codex (test operator)", note)
+    save("First")
+    second = save("Second")
+    p.path("case", "predictions", "P-001.json").rename(tmp_path / "moved.json")
+    assert save("Third")["id"] == "P-003"
+    assert case.prediction(p, "P-002") == second
+
+
+def test_a_reveal_while_waiting_for_the_lock_prevents_another_prediction(tmp_path, monkeypatch):
+    from contextlib import contextmanager
+    p, manifest = build(tmp_path / "tic")
+    who = "Codex (test operator)"
+    saved = case.save_prediction(p, "transit_windows", {}, windows(manifest), who)
+    original = p.locked
+
+    @contextmanager
+    def queued(name):
+        monkeypatch.setattr(p, "locked", original)
+        case.reveal(p, saved["id"], who)
+        with original(name):
+            yield
+
+    monkeypatch.setattr(p, "locked", queued)
+    with pytest.raises(ValueError, match="already opened"):
+        case.save_prediction(p, "transit_windows", {}, windows(manifest), who)
+    assert case.predictions(p) == [saved]
+
+
+def test_reveal_retains_its_original_seal_and_requires_a_name(tmp_path):
+    p, manifest = build(tmp_path / "tic")
+    who = "Codex (test operator)"
+    saved = case.save_prediction(p, "transit_windows", {}, windows(manifest), who)
+    with pytest.raises(ValueError, match="name"):
+        case.reveal(p, saved["id"], "  ")
+    case.reveal(p, saved["id"], who)
+    saved["note"] = "A different sealed file"
+    saved["digest"] = case._digest(saved)
+    case._write(p.path("case", "predictions", "P-001.json"), saved)
+    with pytest.raises(ValueError, match="seal"):
+        case.load(p)
+    with pytest.raises(ValueError, match="seal"):
+        case.record_results(p, saved["id"], [{"observation_id": "TESS-S0089-QLP"}], "test")
+
+
+def test_reveal_cannot_open_extra_observations(tmp_path):
+    p, manifest = build(tmp_path / "tic")
+    who = "Codex (test operator)"
+    expected, other = windows(manifest)[:2]
+    saved = case.save_prediction(p, "transit_windows", {}, [expected], who)
+    done = case.reveal(p, saved["id"], who)
+    oid = other["observation_ids"][0]
+    assert not case.openable(p, oid)
+    done["opened"].append(oid)
+    case._write(p.path("case", "reveals", "P-001.json"), done)
+    with pytest.raises(ValueError, match="sealed"):
+        case.openable(p, oid)

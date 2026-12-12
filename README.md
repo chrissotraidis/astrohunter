@@ -149,6 +149,8 @@ AstroHunter cannot confirm a planet or a brown dwarf. That takes telescope time 
 
 On Mac, a separate second opinion keeps the app busy and prevents idle system sleep until the last request finishes. **Settings → About → Report a problem** opens a GitHub draft with versions and tool status. Raw error text, model names and performance logs stay out of the link. Check what you add before sending.
 
+Saving and revealing a prediction take turns under the same project lock. A gap in the file numbers cannot cause a later prediction to be overwritten. A reveal must match the original prediction seal and the exact list of observations before the tools open its data.
+
 ## Inside a project
 
 Each project is one folder in ~/AstroHunter, with its own git history. You can read it in Finder or any editor, send it to a colleague, or carry it on with another agent. The project's overview in the app lists the same files, and each row opens the place in the app that shows it.
