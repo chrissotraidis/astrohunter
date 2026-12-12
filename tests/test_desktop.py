@@ -1,0 +1,95 @@
+import csv
+import os
+import time
+
+import pytest
+
+from astrohunter import case, review
+from astrohunter.project import Project
+
+pytest.importorskip("tkinter")
+from astrohunter import desktop
+
+
+def test_only_opened_curves_and_sorted_export(tmp_path, monkeypatch):
+    p = Project.create(tmp_path / "case", "Test", "Test")
+    rows = [dict(id=str(i), instrument="TESS", reduction=r, flux_field="FLUX", held_back=i == 0)
+            for i, r in enumerate(["QLP", "SPOC target pixels", "SPOC"])]
+    monkeypatch.setattr(case, "observations", lambda _: rows)
+    assert desktop.opened(p) == ["2"]
+    path = tmp_path / "points.csv"
+    curve = {"time": [5, 1], "ppt": [-2, 4]}
+    desktop.export(path, curve)
+    with path.open(newline="") as f:
+        assert list(csv.reader(f)) == [["time_btjd", "ppt"], ["1", "4"], ["5", "-2"]]
+    with pytest.raises(FileExistsError):
+        desktop.export(path, curve)
+    with pytest.raises(ValueError):
+        desktop.export(tmp_path / "bad.csv", {"time": [1], "ppt": []})
+
+
+def test_chat_stays_local_and_requires_configuration(tmp_path, monkeypatch):
+    p = Project.create(tmp_path / "case", "Test", "Test")
+    monkeypatch.setenv("ASTROHUNTER_LOCAL_MODEL", "test")
+    monkeypatch.setenv("ASTROHUNTER_LOCAL_URL", "https://example.com")
+    with pytest.raises(RuntimeError, match="loopback"):
+        desktop.ask(p, "Explain")
+    monkeypatch.setenv("ASTROHUNTER_LOCAL_URL", "http://localhost:8000/v1")
+    def answer(model, images, question, project):
+        assert model == "local/test" and not images and project == p.root
+        assert "Explain" in question and "G8" in question and "untested" in question
+        return "Test answer"
+    monkeypatch.setattr(review, "ask_raw", answer)
+    assert desktop.ask(p, "Explain") == "Test answer"
+
+
+@pytest.mark.skipif(os.environ.get("ASTROHUNTER_UI_TEST") != "1", reason="Requires a desktop session")
+def test_desktop_workflow(tmp_path, monkeypatch):
+    monkeypatch.setenv("ASTROHUNTER_PROJECTS_HOME", str(tmp_path))
+    p, other = [Project.create(tmp_path / name, name, "Test") for name in ("one", "two")]
+    root = desktop.tk.Tk()
+    errors = []
+    try:
+        ui = desktop.Desktop(root)
+        root.report_callback_exception = lambda _, e, tb: errors.append(e)
+        def wait():
+            limit = time.monotonic() + 5
+            while ui.busy and time.monotonic() < limit:
+                root.update()
+                time.sleep(.01)
+            root.update()
+            assert not ui.busy and not errors
+        assert ui.projects.size() == 2
+        monkeypatch.setattr(desktop.server, "start_target", lambda q, question: {"project": str(p.root)})
+        ui.start()
+        wait()
+        assert ui.project.root == p.root
+        monkeypatch.setattr(desktop.server, "list_observations", lambda path: {
+            "status": "found", "observations": [{"id": "A"}]})
+        fetched = []
+        monkeypatch.setattr(desktop.server, "fetch_observation", lambda *args: fetched.append(args))
+        ui.list_tess()
+        wait()
+        def press():
+            next(w for w in ui.body.winfo_children() if isinstance(w, desktop.ttk.Button)).invoke()
+            wait()
+        press()
+        assert fetched == [(str(p.root), "A", True)]
+        monkeypatch.setattr(desktop, "opened", lambda p: ["B"])
+        monkeypatch.setattr(desktop.server, "light_curve", lambda *args: {
+            "time": [1, 2], "ppt": [0, 1], "observation_id": "B"})
+        ui.sky()
+        press()
+        assert ui.curve["observation_id"] == "B"
+        monkeypatch.setattr(desktop.filedialog, "asksaveasfilename", lambda **kw: str(tmp_path / "test.csv"))
+        ui.save()
+        assert (tmp_path / "test.csv").read_text().splitlines()[-1] == "2,1"
+        monkeypatch.setattr(desktop, "ask", lambda p, q: "Test answer")
+        ui.question.insert(0, "Explain")
+        ui.send()
+        wait()
+        assert "Test answer" in ui.chat.get("1.0", "end")
+        ui.open(other.root)
+        assert ui.curve is None and not ui.chat.get("1.0", "end").strip()
+    finally:
+        root.destroy()

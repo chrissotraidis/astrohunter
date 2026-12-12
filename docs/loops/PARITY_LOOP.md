@@ -42,3 +42,7 @@ In a test copy signed as the test operator, imported one BTJD mark with the file
 ### 2026-12-11 · P4 optional science checks
 
 Installed all four libraries separately on Apple silicon. KBMOD scored the injected track 22.36 versus 4.47 for the wrong direction. HelioLinC returned one link covering three tracklets and all nine detections. LEO-Vetter recovered 10 transits at depth 0.01006 and flagged the artificial box as a false alarm. TRICERATOPS ran 39 scenarios with 10,000 draws on a test copy of TIC 1504460 sector 89 with assumed depth 0.0019. This exercises the integration only. No finding was classified. See [limits and inputs](../SCIENCE.md).
+
+### 2026-12-11 · P5 Windows preview, native validation open
+
+The shared desktop shell ran on Mac at 1280 × 800. The real project plot showed 11,484 samples in TESS-S0088-QLP. Excluded target pixels from curve choices. Three desktop tests passed with the GUI enabled, including simulated create, download with holdback on, chat, CSV export and switching projects. Added a Windows runner. No connected Windows session was available. The source launcher, a live local model and Windows-specific checks in windows/README.md remain open.

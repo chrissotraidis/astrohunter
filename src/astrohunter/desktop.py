@@ -1,0 +1,309 @@
+"""Windows desktop entry point. Keep the case, archive and measurement rules in the shared tools."""
+
+import csv
+import threading
+import tkinter as tk
+from concurrent.futures import Future
+from pathlib import Path
+from tkinter import filedialog, messagebox, ttk
+
+from . import case, review, server, verify
+from .project import Project, projects_home
+
+INK, PANEL, TEXT, MUTED, BLUE = "#101622", "#1c2637", "#edf3fc", "#afbed4", "#89c6ff"
+
+
+def opened(p):
+    return [o["id"] for o in case.observations(p) if o.get("instrument") == "TESS"
+            and o.get("flux_field") and o.get("reduction") != "SPOC target pixels" and case.openable(p, o["id"])]
+
+
+def records(p):
+    gates = verify.evaluate_case(p)["gates"]
+    return "\n\n".join(f"{key}   {g['title']}   ·   {g['status']}\n{g['summary']}" for key, g in gates.items())
+
+
+def export(path, curve):
+    rows = sorted(zip(curve["time"], curve["ppt"], strict=True))
+    if not rows:
+        raise ValueError("There are no good samples to export.")
+    with Path(path).open("x", encoding="utf-8", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["time_btjd", "ppt"])
+        writer.writerows(rows)
+
+
+def ask(p, question):
+    model = review.local_model_name()
+    if not model or not review.local_base_url():
+        raise ValueError("Set ASTROHUNTER_LOCAL_URL and ASTROHUNTER_LOCAL_MODEL before launch.")
+    return review.ask_raw("local/" + model, [], question + "\n\n" + records(p), project=p.root)
+
+
+def label(parent, title, size=12, color=TEXT):
+    return tk.Label(parent, text=title, fg=color, bg=parent["bg"], font=("Segoe UI", size, "bold"), anchor="w")
+
+
+def button(parent, title, action):
+    return ttk.Button(parent, text=title, command=action)
+
+
+class Desktop:
+    def __init__(self, root):
+        self.root = root
+        root.title("AstroHunter")
+        root.protocol("WM_DELETE_WINDOW", self.close)
+        root.geometry("1220x780")
+        root.minsize(990, 640)
+        root.configure(bg=INK)
+        root.report_callback_exception = lambda _, error, tb: messagebox.showerror("AstroHunter", str(error))
+        self.busy = False
+        self.project = self.curve = None
+        sidebar = tk.Frame(root, bg=PANEL, padx=16, pady=22)
+        sidebar.pack(side="left", fill="y")
+        label(sidebar, "AstroHunter", 18).pack(fill="x")
+        label(sidebar, "TARGET", 10, MUTED).pack(fill="x", pady=(28, 6))
+        self.query = ttk.Entry(sidebar, width=21)
+        self.query.pack(fill="x")
+        self.query.insert(0, "TIC 1504460")
+        button(sidebar, "Quick look", self.lookup).pack(fill="x", pady=6)
+        button(sidebar, "Start project", self.start).pack(fill="x")
+        label(sidebar, "PROJECTS", 10, MUTED).pack(fill="x", pady=(25, 6))
+        self.projects = tk.Listbox(sidebar, bg=PANEL, fg=TEXT, selectbackground="#365677",
+                                   relief="flat", exportselection=False, width=22, highlightthickness=0)
+        self.projects.pack(fill="both", expand=True)
+        self.projects.bind("<<ListboxSelect>>", self.select)
+        button(sidebar, "Open folder…", self.folder).pack(fill="x")
+        button(sidebar, "Refresh projects", self.refresh).pack(fill="x", pady=6)
+        self.status = label(root, "Ready", 10, MUTED)
+        self.status.pack(side="bottom", fill="x", padx=20, pady=10)
+        right = tk.Frame(root, bg=PANEL, padx=14, pady=22)
+        right.pack(side="right", fill="y")
+        label(right, "Local chat", 15).pack(fill="x")
+        label(right, "Sends your question and\nthe eight gate summaries.", 10, MUTED).pack(fill="x", pady=12)
+        self.chat = self.text(right, 29)
+        self.question = ttk.Entry(right)
+        self.question.pack(fill="x", pady=8)
+        self.question.bind("<Return>", self.send)
+        button(right, "Ask local model", self.send).pack(fill="x")
+        main = tk.Frame(root, bg=INK, padx=18, pady=22)
+        main.pack(fill="both", expand=True)
+        self.title = label(main, "Explore a target", 18)
+        self.title.pack(fill="x", pady=(0, 12))
+        tabs = tk.Frame(main, bg=INK)
+        tabs.pack(fill="x")
+        for title, action in [("Records", self.show_records), ("List TESS", self.list_tess),
+                              ("Sky", self.sky), ("Export CSV…", self.save)]:
+            button(tabs, title, action).pack(side="left", padx=(0, 4))
+        self.body = tk.Frame(main, bg=INK)
+        self.body.pack(fill="both", expand=True, pady=12)
+        self.refresh()
+        self.show("Enter a TIC number, star name or coordinates for a quick look.\n\n"
+                  "Start a project to keep observations, or open an existing project to inspect its records.")
+        root.bind("<Control-o>", lambda _: self.folder())
+
+    @staticmethod
+    def text(parent, width):
+        field = tk.Text(parent, width=width, height=5, wrap="word", bg=parent["bg"], fg=TEXT,
+                        relief="flat", font=("Segoe UI", 11), state="disabled", highlightthickness=0)
+        field.pack(fill="both", expand=True)
+        return field
+
+    @staticmethod
+    def write(field, value, append=False):
+        field.configure(state="normal")
+        if not append:
+            field.delete("1.0", "end")
+        field.insert("end", value)
+        field.see("end" if append else "1.0")
+        field.configure(state="disabled")
+
+    def clear(self):
+        self.curve = None
+        for child in self.body.winfo_children():
+            child.destroy()
+
+    def show(self, value):
+        self.clear()
+        self.write(self.text(self.body, 1), value)
+
+    def run(self, task, done):
+        if self.busy:
+            return
+        self.busy = True
+        self.status.config(text="Working…")
+        future = Future()
+
+        def work():
+            try:
+                future.set_result(task())
+            except Exception as exc:
+                future.set_exception(exc)
+
+        def finish():
+            if not future.done():
+                self.root.after(50, finish)
+                return
+            self.busy = False
+            self.status.config(text="Ready")
+            done(future.result())
+
+        threading.Thread(target=work, daemon=True).start()
+        finish()
+
+    def close(self):
+        if self.busy:
+            self.status.config(text="Wait for the current operation to finish before closing.")
+        else:
+            self.root.destroy()
+
+    def refresh(self):
+        self.projects.delete(0, "end")
+        for path in sorted(projects_home().glob("*/PROJECT.md")):
+            self.projects.insert("end", path.parent.name)
+
+    def select(self, event):
+        if self.busy:
+            self.projects.selection_clear(0, "end")
+        elif self.projects.curselection():
+            self.open(projects_home() / self.projects.get(self.projects.curselection()[0]))
+
+    def folder(self):
+        if not self.busy and (folder := filedialog.askdirectory()):
+            self.open(folder)
+
+    def open(self, folder):
+        project = Project(folder).check()
+        self.clear()
+        self.project = project
+        self.title.config(text=self.project.root.name)
+        self.write(self.chat, "")
+        self.question.delete(0, "end")
+        self.refresh()
+        self.show_records()
+
+    def require(self):
+        if not self.project:
+            raise ValueError("Open or start a project first.")
+        return str(self.project.root)
+
+    def lookup(self):
+        q = self.query.get().strip()
+
+        def display(r):
+            if r["status"] != "found":
+                self.show(f"{q} · {r['status']}\n{r.get('detail', '')}")
+                return
+            t, a, b = r["target"], r["tess"], r["neowise"]
+            self.show(f"Quick look   /   {t['name']}\n{t['ra_deg']}°, {t['dec_deg']}°\n\n"
+                      f"TESS   ·   {a['status']}\n{a['detail']}\nSectors   {a['sectors']}\n\n"
+                      f"NEOWISE   ·   {b['status']}\n{b['detail']}\n{b['exposures']} exposures in {b['seasons']} seasons")
+
+        if q:
+            self.run(lambda: server.target_coverage(q), display)
+
+    def start(self):
+        q = self.query.get().strip()
+
+        def created(r):
+            if "project" not in r:
+                raise ValueError(r.get("detail") or r["status"])
+            self.open(r["project"])
+
+        if q:
+            self.run(lambda: server.start_target(q, ""), created)
+
+    def show_records(self):
+        if not self.busy:
+            self.require()
+            self.show(records(self.project))
+
+    def chooser(self, choices, title, action):
+        self.clear()
+        box = ttk.Combobox(self.body, values=choices, state="readonly")
+        box.current(0)
+        box.pack(fill="x", pady=8)
+        button(self.body, title, lambda: action(box.get())).pack(anchor="w")
+
+    def list_tess(self):
+        path = self.require()
+
+        def listed(r):
+            known = {o["id"] for o in case.observations(self.project)}
+            ids = [o["id"] for o in r["observations"] if o["id"] not in known]
+            if r["status"] != "found" or not ids:
+                self.show(f"{r['status']}   {r['detail']}\nNo new observations to fetch.")
+                return
+            held = tk.BooleanVar(value=True)
+            self.chooser(ids, "Fetch observation", lambda oid: fetch(oid, held.get()))
+            ttk.Checkbutton(self.body, text="Hold back for a prediction", variable=held).pack(anchor="w", pady=8)
+
+        def fetch(oid, hold):
+            self.run(lambda: server.fetch_observation(path, oid, hold), lambda _: self.show_records())
+
+        self.run(lambda: server.list_observations(path), listed)
+
+    def sky(self):
+        if self.busy:
+            return
+        path = self.require()
+        ids = opened(self.project)
+        if not ids:
+            self.show("No opened TESS light curves. Held-back data stay sealed.")
+            return
+        self.chooser(ids, "Draw light curve", lambda oid: self.run(lambda: server.light_curve(path, oid, 0), self.draw))
+
+    def draw(self, curve):
+        self.clear()
+        xs, ys = curve["time"], curve["ppt"]
+        if not xs:
+            self.show("No good samples.")
+            return
+        self.curve = curve
+        label(self.body, curve["observation_id"], 12, BLUE).pack(fill="x")
+        label(self.body, f"{min(xs):.3f} – {max(xs):.3f} BTJD    ·    {len(xs):,} samples", 10, MUTED).pack(fill="x")
+        canvas = tk.Canvas(self.body, bg=INK, highlightthickness=0)
+        canvas.pack(fill="both", expand=True)
+        x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
+
+        def plot(event):
+            canvas.delete("all")
+            w, h = event.width - 78, event.height - 45
+            for i in range(5):
+                y = 15 + h*i/4
+                canvas.create_line(65, y, 65+w, y, fill=PANEL)
+                canvas.create_text(60, y, text=f"{y1-(y1-y0)*i/4:.1f}", anchor="e", fill=MUTED)
+            for x, y in zip(xs, ys):
+                a = 65 + w*(x-x0)/(x1-x0 or 1)
+                b = 15 + h*(y1-y)/(y1-y0 or 1)
+                canvas.create_line(a, b, a+1, b, fill=BLUE, width=2)
+            canvas.create_text(65+w/2, h+33, text="Time (BTJD)   ·   Brightness change (ppt)", fill=MUTED)
+
+        canvas.bind("<Configure>", plot)
+
+    def save(self):
+        if self.curve is None:
+            raise ValueError("Draw an opened curve first.")
+        if path := filedialog.asksaveasfilename(defaultextension=".csv", confirmoverwrite=False):
+            export(path, self.curve)
+            self.status.config(text=f"Saved {path}")
+
+    def send(self, event=None):
+        self.require()
+        q = self.question.get().strip()
+        if q and not self.busy:
+            def answer(value):
+                self.write(self.chat, f"You\n{q}\n\nLocal model\n{value}\n\n", True)
+                if self.question.get().strip() == q:
+                    self.question.delete(0, "end")
+            self.run(lambda: ask(self.project, q), answer)
+
+
+def main():
+    root = tk.Tk()
+    Desktop(root)
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()
