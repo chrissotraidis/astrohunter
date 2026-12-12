@@ -67,7 +67,10 @@ struct MainView: View {
         }
         .modifier(RenameChat())
         // The Mac stays awake while work runs.
-        .onChange(of: app.working, initial: true) { _, working in Awake.set(working) }
+        .onChange(of: app.working, initial: true) { _, working in
+            Awake.set(working)
+            if working { Notify.ask() }
+        }
     }
 
     @ViewBuilder private func page(width: CGFloat) -> some View {

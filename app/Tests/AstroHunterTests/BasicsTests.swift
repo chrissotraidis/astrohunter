@@ -4,6 +4,70 @@ import XCTest
 /// The day-one basics that can be checked without the window: telling versions apart, and keeping locations out of
 /// a problem report.
 final class BasicsTests: XCTestCase {
+    @MainActor
+    func testProblemDraftExcludesRawMessagesAndPaths() throws {
+        let app = AppState(startEngine: false)
+        app.setup.codexVersion = "codex-cli 0.123.4"
+        app.engine.problem = "Bearer synthetic-sample /Users/example/notes filename.md"
+        let url = try XCTUnwrap(ProblemReport.draft(app: app))
+        let parts = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false))
+        XCTAssertEqual(parts.host, "github.com")
+        XCTAssertEqual(parts.path, "/chrissotraidis/astrohunter/issues/new")
+        let body = try XCTUnwrap(parts.queryItems?.first { $0.name == "body" }?.value)
+        XCTAssertTrue(body.contains("0.123.4"))
+        for forbidden in ["synthetic-sample", "example/notes", "filename.md", "perf.log"] {
+            XCTAssertFalse(body.contains(forbidden))
+        }
+        app.setup.codexVersion = "0.123.4 /Users/example/notes"
+        XCTAssertFalse(try XCTUnwrap(ProblemReport.draft(app: app)).absoluteString.contains("example"))
+    }
+
+    @MainActor
+    func testIndependentOpinionsKeepMacBusyUntilBothFinish() async throws {
+        let app = AppState(startEngine: false)
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let script = dir.appendingPathComponent("fake-mcp.py")
+        let py = """
+        #!/usr/bin/env python3
+        import json, sys, time
+        for line in sys.stdin:
+            msg = json.loads(line)
+            if "id" not in msg: continue
+            if msg["method"] == "initialize":
+                out = {"protocolVersion":"2024-11-05","capabilities":{"tools":{}},"serverInfo":{"name":"test","version":"1"}}
+            elif msg["method"] == "tools/list":
+                out = {"tools":[{"name":"ask_sky_opinion"}]}
+            else:
+                time.sleep(.25)
+                out = {"isError": True, "content":[{"type":"text","text":"Simulated error"}]}
+            print(json.dumps({"jsonrpc":"2.0", "id":msg["id"], "result":out}), flush=True)
+        """
+        try py.write(to: script, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+        await app.engine.startTools(toolsBinary: script.path, path: "/usr/bin:/bin")
+        defer { app.engine.stopTools() }
+        XCTAssertTrue(app.engine.directToolsReady)
+        XCTAssertFalse(app.working)
+        defer { Awake.set(false) }
+        let first = Task { await app.askSkyOpinion(dir.path) }
+        try await Task.sleep(for: .milliseconds(60))
+        XCTAssertTrue(app.working)
+        Awake.set(app.working)
+        XCTAssertTrue(Awake.holding)
+        let second = Task { await app.askSkyOpinion(dir.path) }
+        let error = await first.value
+        XCTAssertTrue(error?.contains("Simulated error") == true)
+        XCTAssertTrue(app.working)
+        Awake.set(app.working)
+        XCTAssertTrue(Awake.holding)
+        _ = await second.value
+        XCTAssertFalse(app.working)
+        Awake.set(app.working)
+        XCTAssertFalse(Awake.holding)
+    }
+
     func testReportVersionsKeepEarlierRepliesSeparate() {
         let current = ReportFollowUp.Version(file: "sample.md", sha256: "new")
         let old = ReportFollowUp.Version(file: "sample.md", sha256: "old")

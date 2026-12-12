@@ -106,3 +106,9 @@ Compared Dighouse d299c1b's What happened next and [AstroHunter's report history
 The Python tests exercise observation logging, stale history, the signer check, a replaced and deleted report, and invalid event types. The Swift test distinguishes versions of the same file. The shared connection still has 77 tools. Direct desktop inspection showed 87.
 
 QA passed with 144 offline, 40 Swift and 17 live archive tests. The local release bundle built and passed strict signature verification.
+
+### 2026-12-11 · P14 Mac problem reports and sleep prevention
+
+The old issue URL included a synthetic bearer value, a personal path and a filename from an engine error. Limit the draft to validated version strings and two yes/no status fields. Tested the URL without opening GitHub. The old activity test also failed when two independent second opinions overlapped. A count now keeps the busy state through the second response. The test uses a temporary local tool server and checks the Mac activity token after starting, after the first error and after the final error. No model calls, permission prompts or issue submissions. No physical sleep test or delivered notification.
+
+Mac QA passed with 144 offline and 42 Swift tests, including the render. The release build passed local signature verification. The latest 17 live checks passed in P13 and no archive code changed.
