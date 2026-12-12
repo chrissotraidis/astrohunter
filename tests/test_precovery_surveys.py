@@ -43,9 +43,11 @@ def test_ps1_cutout_and_decam_precovery_log_egress(tmp_path, monkeypatch):
             return self
         def __exit__(self, *args):
             return False
-        def get(self, url, params=None):
+        def get(self, url, params=None, **kwargs):
             if "ps1filenames.py" in url:
                 return _resp(200, text="projcell subcell ra dec filter mjd type filename shortname\n1 2 303 -20 r 56000 stack /rings.v3/skycell.fits sc.fits\n")
+            if url.endswith("/query/query"):
+                return _resp(200, text="objectid,ra,dec,mjd,filter,mag_auto,magerr_auto,exposure\nnsc1,303,-20,58400.2,r,23.1,0.1,abc\n")
             if "datalab.noirlab.edu" in url:
                 return _resp(200, json_data={"metadata": [{"name": "objectid"}, {"name": "mjd"}, {"name": "mag_auto"}], "data": [["nsc1", 58400.2, 23.1]]})
             return _resp(404)
@@ -74,7 +76,7 @@ def test_gaia_dr4_tap_rubin_broker_and_ztf_query(tmp_path, monkeypatch):
             return self
         def __exit__(self, *args):
             return False
-        def get(self, url, params=None):
+        def get(self, url, params=None, **kwargs):
             if "gea.esac.esa.int" in url:
                 return _resp(200, json_data={"metadata": [{"name": "source_id"}, {"name": "phot_g_mean_mag"}], "data": [[728670102601913728, 14.8]]})
             if "alerce.online" in url:

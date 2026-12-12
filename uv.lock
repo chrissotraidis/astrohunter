@@ -30,10 +30,23 @@ wheels = [
 ]
 
 [[package]]
+name = "astro-datalab"
+version = "2.24.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "certifi" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/98/0b/00e551fd05cdcfd4337407e795f8a51e530b06f5135111e58444cc192f12/astro_datalab-2.24.0.tar.gz", hash = "sha256:e7dbcf806f1df4df2176f3e56c7f832ed2bec3a6c226a3ef7076bd61ce103fd8", size = 200318, upload-time = "2024-10-08T02:23:03.278Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/7b/f6/b91f448aa7f3d5bd2d3dd4cd9994d483bb1cd7edd5ee7a0a69f8ba96a4f3/astro_datalab-2.24.0-py3-none-any.whl", hash = "sha256:67706153660bd0b965fe1369a4a303c5f30648c3668fcb4606b8914b5bbb83e8", size = 206310, upload-time = "2024-10-08T02:23:01.292Z" },
+]
+
+[[package]]
 name = "astrohunter"
 version = "0.5.0"
 source = { editable = "." }
 dependencies = [
+    { name = "astro-datalab", marker = "python_full_version >= '3.12'" },
     { name = "astropy" },
     { name = "httpx" },
     { name = "mcp" },
@@ -53,6 +66,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "astro-datalab", marker = "python_full_version >= '3.12'", specifier = "==2.24.0" },
     { name = "astropy", specifier = ">=7" },
     { name = "httpx" },
     { name = "mcp", specifier = ">=2" },

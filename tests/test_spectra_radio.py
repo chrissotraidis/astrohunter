@@ -72,9 +72,11 @@ def test_neowise_desi_and_lotss_racs_queries(tmp_path, monkeypatch):
             return self
         def __exit__(self, *args):
             return False
-        def get(self, url, params=None):
+        def get(self, url, params=None, **kwargs):
             if "irsa.ipac.caltech.edu" in url:
                 return _resp(200, json_data={"metadata": [{"name": "mjd"}, {"name": "w1mpro"}], "data": [[59000.5, 14.2]]})
+            if url.endswith("/query/query"):
+                return _resp(200, text="targetid,mean_fiber_ra,mean_fiber_dec,z,zerr,spectype,zwarn\n39627781234,180,35,0.312,0.01,GALAXY,0\n")
             if "datalab.noirlab.edu" in url:
                 return _resp(200, json_data={"metadata": [{"name": "targetid"}, {"name": "z"}, {"name": "spectype"}], "data": [[39627781234, 0.312, "GALAXY"]]})
             return _resp(500)

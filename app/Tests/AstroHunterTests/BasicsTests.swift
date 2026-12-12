@@ -375,6 +375,19 @@ final class BasicsTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: backup, encoding: .utf8), "{not valid json")
     }
 
+    func testUpdateRequiresMatchingSignedAppEvenForManualInstall() {
+        func matches(_ team: String, _ current: String, _ id: String? = "com.chrissotraidis.astrohunter",
+                     _ version: String? = "0.6.0") -> Bool {
+            Updates.matchesRelease(team: team, currentTeam: current, identifier: id, version: version, release: "v0.6.0")
+        }
+        XCTAssertTrue(matches("A", "A"))
+        XCTAssertFalse(matches("A", "B"))
+        XCTAssertFalse(matches("", ""))
+        XCTAssertFalse(matches("A", "A", "other"))
+        XCTAssertFalse(matches("A", "A", nil))
+        XCTAssertFalse(matches("A", "A", "com.chrissotraidis.astrohunter", "0.5.0"))
+    }
+
     func testUpdatesParseReleaseAllowedDownloadAndSafeFilename() {
         XCTAssertTrue(Updates.allowedDownload(URL(string: "https://github.com/chrissotraidis/astrohunter/releases/download/v0.4.0/AstroHunter-0.4.0.dmg")!))
         XCTAssertTrue(Updates.allowedDownload(URL(string: "https://objects.githubusercontent.com/github-production-release-asset/foo.dmg")!))

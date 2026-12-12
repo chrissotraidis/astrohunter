@@ -1254,7 +1254,7 @@ def decam_precovery(
     mjd_max: float | None = None,
     project: str = "",
 ) -> dict:
-    """Query NOIRLab Data Lab NSC DR2 single-epoch measurements (`nsc_dr2.meas`) for archival DECam precovery."""
+    """Query linked NSC DR2 measurements. Both object and measurement must fall in the cone. Unlinked and moving sources can be missed."""
     from . import precovery
     return precovery.decam_precovery(
         ra, dec, radius_arcsec=radius_arcsec, mjd_min=mjd_min, mjd_max=mjd_max, project=project or None,
@@ -1276,7 +1276,7 @@ def gaia_dr4_tap(
 
 @tool
 def rubin_broker_search(ra: float, dec: float, radius_arcsec: float = 10.0, broker: str = "alerce", project: str = "") -> dict:
-    """Search ALeRCE or Lasair-LSST alert brokers near (ra, dec)."""
+    """Search ALeRCE ZTF or Lasair-LSST near (ra, dec). Lasair requires ASTROHUNTER_LASAIR_TOKEN."""
     from . import surveys
     return surveys.rubin_broker_search(ra, dec, radius_arcsec=radius_arcsec, broker=broker, project=project or None)
 
@@ -1418,9 +1418,11 @@ def write_skydex_finding(
 
 
 @tool
-def export_findings_table(project: str) -> dict:
-    """Export one unified dataset table (reports/findings-table.csv and .json) separating measured vs. inferred columns with plain 'candidate, not confirmed' status."""
+def export_findings_table(project: str, additional_projects: list[str] | None = None) -> dict:
+    """Export findings under reports/. With additional_projects, return combined CSV contents without writing to any case."""
     from . import writers
+    if additional_projects:
+        return writers.combined_findings([Project(path).check() for path in [project, *additional_projects]])
     return writers.export_findings_table(Project(project).check())
 
 

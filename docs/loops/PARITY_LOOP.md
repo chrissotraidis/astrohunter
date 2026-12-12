@@ -46,3 +46,13 @@ Installed all four libraries separately on Apple silicon. KBMOD scored the injec
 ### 2026-12-11 · P5 Windows preview, native validation open
 
 The shared desktop shell ran on Mac at 1280 × 800. The real project plot showed 11,484 samples in TESS-S0088-QLP. Excluded target pixels from curve choices. Three desktop tests passed with the GUI enabled, including simulated create, download with holdback on, chat, CSV export and switching projects. Added a Windows runner. No connected Windows session was available. The source launcher, a live local model and Windows-specific checks in windows/README.md remain open.
+
+### 2026-12-11 · P6 acceptance
+
+15/15 live tests passed. The original NOIRLab TAP path returned HTTP 200 with an XML database error. On Python 3.12 the public Data Lab SQL route returned the expected DESI identifier with all 17 digits and linked DECam measurements. The NSC query narrows by indexed object position before checking each measurement. It can miss unlinked sources and tracks whose mean position lies outside the cone. Do not treat a negative answer as a moving-object clearance. The additional survey probes answered 9/10, including NEOWISE. The Lasair client endpoint requires a token. Tested the 401 and the mock header path only.
+
+A [fresh Mac home](parity/welcome6.png) reached setup and detected the harnesses and tools. Stopped before sign-in. Checked the menus for slash commands, mentions and Jump To. Entered and left full screen and verified that a 1280 × 800 window reopened at its prior origin. [Data](parity/data-end.png) saved two cases to a separate CSV at 1280 × 800 after opening at 1440 × 900. A zip round trip of the test project retained all seven archive checksums, predictions, reveals, decisions, reports and notes. No new decisions or reveals. The [desktop preview](parity/desktop.png) shows the Tk window on Mac.
+
+The updater now rejects another team, identifier or version before either installation path. Unit checks passed. No update installed. No owner sign-in, model spend, signed release, publishing or submissions. The blind rerun repeated P1 at 7/8 found, 0/8 missed, 0/3 false promotions and 4/12 abstentions. The baseline remains unchanged. Native Windows, authenticated Lasair, a newer signed update and populated Dighouse comparisons remain open. GitHub Actions jobs stopped before execution due to billing.
+
+All 132 offline tests passed with the desktop workflow enabled. All 37 Swift tests passed with the render check enabled. The dependency audit found no known issues in the resolved third-party packages. The local project itself was outside the audit.

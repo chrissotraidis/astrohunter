@@ -23,3 +23,41 @@ def rows(response: httpx.Response, required: str) -> list[dict]:
         return [dict(zip(columns, row, strict=True)) for row in records]
     except (KeyError, TypeError, IndexError, AttributeError, ValueError) as exc:
         raise ValueError(f"Invalid or incomplete TAP table (expected {required})") from exc
+
+
+def datalab(client, query: str, columns: str, limit: int) -> tuple[bytes, list[dict]]:
+    """Use NOIRLab's public SQL service. Older Python installations retain the TAP path."""
+    import csv
+    import io
+
+    fields = columns.split(", ")
+    try:
+        from dl.Util import ANON_TOKEN
+    except ImportError:
+        response = client.get("https://datalab.noirlab.edu/tap/sync", params={
+            "REQUEST": "doQuery", "LANG": "ADQL", "FORMAT": "json", "QUERY": f"SELECT TOP {limit} {columns} {query}"})
+        if response.status_code != 200:
+            raise ValueError(f"NOIRLab TAP answered HTTP {response.status_code}")
+        return response.content, rows(response, fields[0])
+
+    response = client.get("https://datalab.noirlab.edu/query/query", headers={"X-DL-AuthToken": ANON_TOKEN},
+                          params={"sql": f"SELECT {columns} {query} LIMIT {limit}", "ofmt": "csv",
+                                  "out": "", "async": "False", "drop": "False"}, follow_redirects=False)
+    if response.status_code != 200:
+        raise ValueError(f"NOIRLab query answered HTTP {response.status_code}")
+    reader = csv.reader(io.StringIO(response.text), strict=True)
+    try:
+        if next(reader, None) != fields:
+            raise ValueError("Missing or incomplete NOIRLab column headers")
+        result = []
+        for row in reader:
+            record = dict(zip(fields, row, strict=True))
+            if not record[fields[0]]:
+                raise ValueError("Missing NOIRLab identifier")
+            for key in fields:
+                if key not in {"objectid", "targetid", "filter", "exposure", "spectype"}:
+                    record[key] = float(record[key]) if record[key] else None
+            result.append(record)
+    except csv.Error as exc:
+        raise ValueError("Malformed NOIRLab table") from exc
+    return response.content, result

@@ -412,13 +412,7 @@ def write_skydex_finding(
     return {"written": p.rel(out), "valid": len(problems) == 0, "problems": problems, "markdown": md, "transmitted": False}
 
 
-def export_findings_table(
-    p: Project,
-    *,
-    extra_rows: Sequence[dict] | None = None,
-) -> dict:
-    """Export one unified dataset table (`reports/findings-table.csv` and `.json`) separating measured
-    vs. inferred columns, gate counts, public links, and plain `'candidate, not confirmed'` status."""
+def _finding(p: Project) -> dict:
     t = case.target(p) or {}
     ev = verify.evaluate_case(p)
     preds = case.predictions(p)
@@ -426,7 +420,7 @@ def export_findings_table(
     status = decs[-1]["words"] if decs else "candidate, not confirmed"
     seal = preds[-1]["digest"] if preds else ""
 
-    base_row = {
+    return {
         "target": t.get("name") or p.root.name,
         "status": status,
         "measured_ra_deg": t.get("ra_deg"),
@@ -440,23 +434,41 @@ def export_findings_table(
         "sha256_seal": seal,
         "public_record": t.get("source") or "",
     }
-    rows = [base_row] + [dict(r) for r in (extra_rows or [])]
-    fieldnames = list(base_row.keys())
-    for r in rows[1:]:
-        for k in r:
-            if k not in fieldnames:
-                fieldnames.append(k)
+
+def _csv(rows: list[dict]) -> str:
+    def cell(value):
+        if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@")):
+            return "'" + value
+        return value
 
     buf = io.StringIO()
-    w = csv.DictWriter(buf, fieldnames=fieldnames)
-    w.writeheader()
-    for r in rows:
-        w.writerow({k: r.get(k, "") for k in fieldnames})
+    fields = list(dict.fromkeys(key for row in rows for key in row))
+    writer = csv.DictWriter(buf, fieldnames=fields)
+    writer.writeheader()
+    for row in rows:
+        writer.writerow({key: cell(value) for key, value in row.items()})
+    return buf.getvalue()
 
+
+def combined_findings(projects: Sequence[Project]) -> dict:
+    """Return the table for a save dialog without adding other projects' data to a case."""
+    unique = {p.root: p for p in projects}
+    rows = [{"project": p.root.name, **_finding(p)} for p in unique.values()]
+    return {"contents": _csv(rows), "row_count": len(rows), "transmitted": False}
+
+
+def export_findings_table(
+    p: Project,
+    *,
+    extra_rows: Sequence[dict] | None = None,
+) -> dict:
+    """Export one unified dataset table (`reports/findings-table.csv` and `.json`) separating measured
+    vs. inferred columns, gate counts, public links, and plain `'candidate, not confirmed'` status."""
+    rows = [_finding(p)] + [dict(r) for r in (extra_rows or [])]
     csv_path = p.path("reports", "findings-table.csv")
     json_path = p.path("reports", "findings-table.json")
     csv_path.parent.mkdir(parents=True, exist_ok=True)
-    csv_path.write_text(buf.getvalue(), encoding="utf-8", newline="\n")
+    csv_path.write_text(_csv(rows), encoding="utf-8", newline="\n")
     json_path.write_text(json.dumps({"status_note": "Candidates only; nothing here is a confirmed discovery.", "rows": rows}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     commit(p.root, "Export findings table (CSV and JSON)")
     return {"csv": p.rel(csv_path), "json": p.rel(json_path), "row_count": len(rows), "transmitted": False}
