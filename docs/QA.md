@@ -9,6 +9,7 @@ What is checked on every change, what someone runs before a release, and what on
 | The app (`app/`) | `swift build` and `swift test` | Press through the screens you touched in the test copy (`app/scripts/test-copy.sh`), and add a screenshot to the pull request. |
 | The tools (`src/`, `skills/`) | The offline tests, `uv run pytest -q` | After a change to how windows are measured or screened, a prompt or the skill, run Test it blind and compare it with the baseline (AGENTS.md). |
 | Fetching from an archive | `uv run pytest -m live`, which needs the internet | Say in the pull request which archives you reached. |
+| Windows preview | Offline package checks and the Windows desktop workflow | Extract the ZIP on Windows and run `AstroHunter.cmd --check`. Then try the [manual checks](../windows/README.md). |
 | Only docs | The links test (`tests/test_docs_links.py`) and the authorship check | Nothing more. |
 
 `app/scripts/qa.sh` runs the package check, the offline tests, the app's build and its tests in one command.

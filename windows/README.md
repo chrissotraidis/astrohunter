@@ -1,6 +1,16 @@
-# AstroHunter for Windows · source preview
+# AstroHunter for Windows · x64 preview
+
+## Portable ZIP
+
+This is a private, unsigned test build. Native Windows validation is pending. Build from a Git checkout with uv using `uv run python windows/package.py`. The build downloads Python 3.12, Tk and locked wheels. It writes the ZIP and a SHA-256 file in dist. Nothing is published.
+
+In PowerShell compare `Get-FileHash .\AstroHunter-Windows-x64.zip` with the checksum file. Extract the whole ZIP to a short path outside OneDrive. Inside the extracted AstroHunter-Windows-x64 folder, run `.\AstroHunter.cmd --check` to open a temporary project, draw an image and write a FITS file and CSV offline. Double-click AstroHunter.cmd to start. This copy includes Python and Tk. Git for Windows is optional for local history. Archive requests still need internet access.
+
+## From source
 
 Extract the complete source outside OneDrive. Install uv and Git for Windows. Open AstroHunter.cmd in this folder. The launcher uses uv to set up Python 3.12 and the locked packages on first launch. Allow network access for setup. If Tk is missing, install Python 3.12 with Tcl/Tk and run `uv run --python 3.12 python -m astrohunter.desktop` from the repository root.
+
+## Using the preview
 
 The layout follows Dighouse's project list, workspace and chat. The interface uses Tk over the same Python functions as the Mac app. It has no separate astronomy engine. Use Quick look for public coverage, then Start project or Ctrl+O to open a project. Projects default to the AstroHunter folder in your home. ASTROHUNTER_PROJECTS_HOME selects another location.
 

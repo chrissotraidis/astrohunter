@@ -507,3 +507,7 @@ Added bounded partition samples for NEOWISE and ZTF DR24. Corrected Roman and SP
 ### 2026-12-11 · Project history and desktop workspace
 
 [P26](PARITY_LOOP.md) preserves simultaneous summaries and fixes the Mac source list showing outdated entries. The desktop preview opens project notes, sources and data, writes summaries and exports local verification reports and findings tables.
+
+### 2026-12-11 · Portable Windows preview
+
+[P27](PARITY_LOOP.md) adds a private x64 ZIP with Python, Tk and locked packages. The offline check exercises project startup and exports. Windows launch remains open.
