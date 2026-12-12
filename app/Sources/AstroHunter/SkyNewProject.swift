@@ -363,7 +363,7 @@ struct NewSkyProjectView: View {
                                                                                      "radius_arcsec": radius, "folder": folder])).first ?? [:]
             guard let path = reply["project"] as? String else { problem = reply["detail"] as? String ?? "The project was not made."; return }
             store.register(path: path)
-            if let project = store.projects.first(where: { $0.path == path }) {
+            if let project = store.project(at: path) {
                 app.open(project)
                 app.tab = .map
             }

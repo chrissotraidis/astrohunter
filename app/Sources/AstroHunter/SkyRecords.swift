@@ -72,7 +72,7 @@ struct SkyRecordsView: View {
     // MARK: the chain of steps
 
     private static let short = ["observations": "Files", "predictions": "Sealed", "reveals": "Revealed", "checks": "Checks",
-                                "opinions": "Opinions", "marks": "Marks", "decisions": "Decided"]
+                                "opinions": "Opinions", "marks": "Marks", "decisions": "Decisions"]
 
     private func chain(_ go: @escaping (String) -> Void) -> some View {
         HStack(alignment: .top, spacing: 0) {
@@ -189,7 +189,8 @@ struct SkyRecordsView: View {
         case "marks":
             row(item["kind"] as? String == "blink" ? BlinkView.markWords(item) : SkyLightCurve.markWords(item), [day(item["marked"])])
         default:
-            row(item["words"] as? String ?? "", ["by \(item["by"] as? String ?? "?")", day(item["decided"]), item["reason"] as? String ?? ""])
+            let prefix = item["undone_at"] == nil ? "" : "Undone · "
+            row(prefix + (item["words"] as? String ?? ""), ["by \(item["by"] as? String ?? "?")", day(item["decided"]), item["reason"] as? String ?? "", (item["evidence"] as? [String] ?? []).joined(separator: " · "), day(item["undone_at"])])
         }
     }
 

@@ -198,7 +198,7 @@ struct BatchSheet: View {
     private func open(_ star: JSON) {
         guard let root = star["project"] as? String else { return }
         store.register(path: root)
-        if let project = store.projects.first(where: { $0.path == root }) {
+        if let project = store.project(at: root) {
             dismiss()
             app.open(project)
         }

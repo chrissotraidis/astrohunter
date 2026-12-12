@@ -460,7 +460,7 @@ final class AppState: ObservableObject {
             let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
             if let folder = arguments["openProject"] as? String {
                 store.register(path: folder)
-                if let project = store.projects.first(where: { $0.path == folder }) {
+                if let project = store.project(at: folder) {
                     self.open(project)
                     if let name = arguments["openTab"] as? String, let tab = WorkTab(rawValue: name) { self.tab = tab }
                     // For checks: -openDecide YES opens the star's decision on its Sky page.
@@ -646,11 +646,12 @@ final class AppState: ObservableObject {
     @discardableResult
     func carry(_ source: String, into path: String) async -> Bool {
         store.register(path: path)
+        let path = store.project(at: path)?.path ?? path
         var moved: ChatThread?
         var problem: String?
-        let name = store.projects.first { $0.path == path }?.name
+        let name = store.project(at: path)?.name
         do { moved = try await chat.move(source, into: path, projectName: name) } catch { problem = error.localizedDescription }
-        if let project = store.projects.first(where: { $0.path == path }) {
+        if let project = store.project(at: path) {
             sidebarPeek = false
             store.open(project)
             route = .chat
@@ -669,7 +670,7 @@ final class AppState: ObservableObject {
     func bringChat(into path: String) {
         guard store.current == nil, let id = chat.active else {
             store.register(path: path)
-            if let project = store.projects.first(where: { $0.path == path }) { open(project) }
+            if let project = store.project(at: path) { open(project) }
             return
         }
         let title = chat.generalThreads.first { $0.id == id }?.title ?? "Chat"
@@ -707,7 +708,7 @@ final class AppState: ObservableObject {
         panel.message = "Choose an AstroHunter project folder (one that contains PROJECT.md)."
         if panel.runModal() == .OK, let url = panel.url {
             store.register(path: url.path)
-            if let project = store.projects.first(where: { $0.path == url.path }) { open(project) }
+            if let project = store.project(at: url.path) { open(project) }
         }
     }
 
@@ -913,7 +914,7 @@ final class AppState: ObservableObject {
                 return
             }
             store.register(path: path)
-            guard let project = store.projects.first(where: { $0.path == path }) else { return }
+            guard let project = store.project(at: path) else { return }
             store.open(project)
             tab = .map
             await chat.open(project: path)
@@ -1151,7 +1152,7 @@ final class AppState: ObservableObject {
     func showTimedSession() {
         guard let id = UserDefaults.standard.string(forKey: "timedThread") else { return }
         // A session started since sessions got projects of their own runs in its project.
-        if let path = UserDefaults.standard.string(forKey: "timedProject"), let project = store.projects.first(where: { $0.path == path }) {
+        if let path = UserDefaults.standard.string(forKey: "timedProject"), let project = store.project(at: path) {
             let thread = chat.chats(in: path).first { $0.id == id } ?? ChatThread(id: id, title: "Find something")
             openChat(thread, in: project)
             return

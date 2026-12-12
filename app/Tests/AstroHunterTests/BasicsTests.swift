@@ -4,6 +4,23 @@ import XCTest
 /// The day-one basics that can be checked without the window: telling versions apart, and keeping locations out of
 /// a problem report.
 final class BasicsTests: XCTestCase {
+    func testReviewRecognizesProjectAliasesAndIgnoresUndoneDecisions() throws {
+        let fm = FileManager.default
+        let folder = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: folder) }
+        let root = folder.appendingPathComponent("star")
+        let alias = folder.appendingPathComponent("alias")
+        try fm.createDirectory(at: root.appendingPathComponent("case"), withIntermediateDirectories: true)
+        try fm.createSymbolicLink(at: alias, withDestinationURL: root)
+        XCTAssertEqual(ProjectStore.identity(root.path), ProjectStore.identity(alias.path))
+        try Data("{}".utf8).write(to: root.appendingPathComponent("case/target.json"))
+        let history = #"[{"words":"First"},{"words":"Second","undone_at":"now"}]"#
+        try Data(history.utf8).write(to: root.appendingPathComponent("case/decisions.json"))
+        let sky = try XCTUnwrap(SkyCase.read(alias.path))
+        XCTAssertEqual(sky.decisions.count, 1)
+        XCTAssertEqual(sky.decisions.last?["words"] as? String, "First")
+    }
+
     func testNewerVersions() {
         XCTAssertTrue(Updates.isNewer("v0.3.0", than: "0.2.0"))
         XCTAssertTrue(Updates.isNewer("0.10", than: "0.9.4"))

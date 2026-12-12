@@ -11,16 +11,27 @@ final class ProjectStore: ObservableObject {
     private var signature = ""
     private var timer: Timer?
 
+    nonisolated static func identity(_ path: String) -> String {
+        URL(fileURLWithPath: path).resolvingSymlinksInPath().standardizedFileURL.path
+    }
+
+    func project(at path: String) -> ProjectRef? {
+        if let match = projects.first(where: { $0.path == path }) { return match }
+        let key = Self.identity(path)
+        return projects.first { Self.identity($0.path) == key }
+    }
+
     init() {
         if let data = UserDefaults.standard.data(forKey: "projects"),
            let saved = try? JSONDecoder().decode([ProjectRef].self, from: data) {
             // A project can be renamed while the app is closed (the tools' name_project), so names are read again at launch.
-            projects = saved.filter { FileManager.default.fileExists(atPath: $0.path + "/PROJECT.md") }
+            var seen = Set<String>()
+            projects = saved.filter { FileManager.default.fileExists(atPath: $0.path + "/PROJECT.md") && seen.insert(Self.identity($0.path)).inserted }
                 .map { ProjectRef(path: $0.path, name: Self.savedName(of: $0.path) ?? $0.name) }
             for i in projects.indices { projects[i].name = listed(projects[i].name, for: projects[i].path, among: projects[..<i]) }
         }
         if let last = UserDefaults.standard.string(forKey: "currentProject") {
-            current = projects.first { $0.path == last }
+            current = project(at: last)
         }
         var ticks = 0
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
@@ -44,7 +55,7 @@ final class ProjectStore: ObservableObject {
     /// Code or the tools in another harness. A project the person removed from the list stays off it.
     func adoptNew() {
         let home = Paths.projectsHome.path
-        let removed = Set(UserDefaults.standard.stringArray(forKey: "removedProjects") ?? [])
+        let removed = Set((UserDefaults.standard.stringArray(forKey: "removedProjects") ?? []).map(Self.identity))
         // Only folders made since this was added: before, a project taken off the list was not remembered, and it
         // should not come back.
         let since = UserDefaults.standard.object(forKey: "adoptSince") as? Date ?? {
@@ -54,18 +65,18 @@ final class ProjectStore: ObservableObject {
         let fm = FileManager.default
         for name in ((try? fm.contentsOfDirectory(atPath: home)) ?? []).sorted() where !name.hasPrefix(".") {
             let path = home + "/" + name
-            guard !removed.contains(path), !projects.contains(where: { $0.path == path }),
+            guard !projects.contains(where: { $0.path == path }),
                   fm.fileExists(atPath: path + "/PROJECT.md"), fm.fileExists(atPath: path + "/private/state/project.json"),
-                  let made = (try? fm.attributesOfItem(atPath: path + "/PROJECT.md"))?[.creationDate] as? Date, made > since else { continue }
+                  let made = (try? fm.attributesOfItem(atPath: path + "/PROJECT.md"))?[.creationDate] as? Date, made > since, !removed.contains(Self.identity(path)) else { continue }
             register(path: path)
         }
     }
 
     /// Add a project folder to the list without opening it.
     func register(path: String) {
-        guard FileManager.default.fileExists(atPath: path + "/PROJECT.md"), !projects.contains(where: { $0.path == path }) else { return }
+        guard FileManager.default.fileExists(atPath: path + "/PROJECT.md"), project(at: path) == nil else { return }
         // Opened on purpose, so it is no longer one the person removed.
-        UserDefaults.standard.set((UserDefaults.standard.stringArray(forKey: "removedProjects") ?? []).filter { $0 != path }, forKey: "removedProjects")
+        UserDefaults.standard.set((UserDefaults.standard.stringArray(forKey: "removedProjects") ?? []).filter { Self.identity($0) != Self.identity(path) }, forKey: "removedProjects")
         let state = json(path + "/private/state/project.json") as? JSON
         // A project someone shared has no private state, so its name comes from the heading of PROJECT.md.
         let heading = (try? String(contentsOfFile: path + "/PROJECT.md", encoding: .utf8))?.split(separator: "\n").first

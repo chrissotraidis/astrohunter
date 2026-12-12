@@ -76,7 +76,7 @@ final class ToolsClient {
         lastEnv = envOverrides
         let p = Process()
         p.executableURL = URL(fileURLWithPath: toolsBinary)
-        p.arguments = []
+        p.arguments = ["--desktop-review"]
         var env = ProcessInfo.processInfo.environment
         env["PATH"] = path
         env["ASTROHUNTER_PROJECTS_HOME"] = Paths.projectsHome.path
@@ -456,7 +456,7 @@ final class Engine: ObservableObject {
     /// Prefers the direct local `astrohunter-tools` MCP process (so Claude-only users need zero Codex),
     /// falling back to Codex's MCP bridge only when the direct tools server is unavailable.
     func callTool(_ tool: String, _ arguments: JSON) async throws -> String {
-        if toolsClient.ready || !ready {
+        if toolsClient.ready || !ready || tool == "decide_target" || tool == "review_target" {
             let reply = try await toolsClient.callTool(tool, arguments)
             directToolsReady = toolsClient.ready
             return reply

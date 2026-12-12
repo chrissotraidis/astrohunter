@@ -29,6 +29,7 @@ from .project import Project
 AGENT_HIDDEN_TOOLS = frozenset({
     "ask_sky_opinion",
     "decide_target",
+    "review_target",
     "run_scorecard",
     "review_scorecard_case",
     "record_scorecard_baseline",

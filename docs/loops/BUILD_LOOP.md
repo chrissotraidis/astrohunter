@@ -435,3 +435,7 @@ The existing optional tool now also measures aperture flux, searches for transit
 ### 2026-12-11 · Direct IRSA reads
 
 Added bounded partition samples for NEOWISE and ZTF DR24. Corrected Roman and SPHEREx range checks. [P8](PARITY_LOOP.md) gives the controls and limitations.
+
+### 2026-12-11 · Review and Undo
+
+[Review decisions](PARITY_LOOP.md) gives the person a checklist of exact target matches and a Done list with Undo. Withdrawn entries remain in Records. Active decisions drive the header, reports and exports. The shared server lists 84 tools and the Mac app's direct process lists 86. Project folder aliases no longer duplicate the sidebar.

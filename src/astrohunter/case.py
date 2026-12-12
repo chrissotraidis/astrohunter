@@ -277,8 +277,12 @@ DECISIONS = {
 }
 
 
-def decisions(p: Project) -> list[dict]:
+def decision_history(p: Project) -> list[dict]:
     return _read(_path(p, "decisions.json"), [])
+
+
+def decisions(p: Project) -> list[dict]:
+    return [d for d in decision_history(p) if "undone_at" not in d]
 
 
 def checks(p: Project) -> list[dict]:
@@ -390,11 +394,62 @@ def decide(p: Project, decision: str, reason: str, by: str) -> dict:
         raise ValueError(f"Not yet {DECISIONS[decision]}: " + "; ".join(missing) + ".")
     entry = {"decision": decision, "words": DECISIONS[decision], "reason": reason.strip(), "by": by.strip(), "decided": _now()}
     with p.locked("case-decisions"):
-        listed = decisions(p)
+        listed = decision_history(p)
         listed.append(entry)
         _write(_path(p, "decisions.json"), listed)
     commit(p.root, f"Decision: {entry['words']}, by {entry['by']}")
     return entry
+
+
+def _review(p: Project, history: list[dict]) -> dict:
+    star = target(p) or {}
+    tic = str(star.get("ids", {}).get("TIC", "")).strip().lstrip("0")
+    saved, opened, evidence = predictions(p), reveals(p), checks(p)
+    latest = next((d for d in reversed(history) if "undone_at" not in d), None)
+    complete = bool(saved) and {s["id"]: s["digest"] for s in saved} == {
+        r["prediction"]: r["prediction_digest"] for r in opened if r.get("results") or r.get("windows")}
+    matches = []
+    for c in evidence:
+        field = {"tess_eb": "TIC", "toi": "tid"}.get(c.get("check"))
+        if field and tic and c.get("status") == "matched" and c.get("about") == "target":
+            if any(str(row.get(field, "")).strip().lstrip("0") == tic for row in c.get("rows", [])):
+                matches.append(f"{c['source']} · {c['words']}")
+    revision = _digest(dict(project=str(p.root), target=star, checks=evidence, history=history,
+                            predictions=saved, reveals=opened, opinions=opinions(p)))
+    return {"revision": revision, "name": star.get("name") or p.root.name, "latest": latest,
+            "suggestion": "known_object" if matches and complete and not latest else "",
+            "evidence": matches, "revealed": len(opened), "predictions": len(saved)}
+
+
+def review_target(p: Project, action: str, revision: str, by: str, reason: str) -> dict:
+    """Apply one explicitly selected review to the same evidence the person saw."""
+    by, reason = by.strip(), reason.strip()
+    with p.locked("case-decisions"), p.locked("case-checks"), p.locked("case-predictions"):
+        history = decision_history(p)
+        state = _review(p, history)
+        if action == "read":
+            return state
+        if not by:
+            raise ValueError("Set your name in Settings first.")
+        if state["revision"] != revision:
+            raise ValueError("The case changed. Review the current evidence again.")
+        if action == "undo":
+            last = state["latest"]
+            if not last or last["by"] != by:
+                raise ValueError("Only the name on the latest decision can undo it.")
+            last.update(undone_by=by, undone_at=_now())
+        elif action == "agree":
+            if not state["suggestion"]:
+                raise ValueError("This target is not eligible for bulk agreement.")
+            if not reason:
+                raise ValueError("A decision needs a reason.")
+            history.append(dict(decision="known_object", words=DECISIONS["known_object"], by=by, decided=_now(),
+                                reason=reason, evidence=state["evidence"], reviewed_revision=revision))
+        else:
+            raise ValueError("Choose read, agree or undo.")
+        _write(_path(p, "decisions.json"), history)
+    commit(p.root, f"Review: {action} by {by}")
+    return _review(p, history)
 
 
 def target(p: Project) -> dict | None:
