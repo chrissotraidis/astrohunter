@@ -1,12 +1,12 @@
 cff-version: 1.2.0
 message: "If you use AstroHunter in your work, please cite it as below, and cite the missions and archives whose data you used."
 title: "AstroHunter"
-abstract: "A Mac app that puts an AI agent to work on public telescope data (TESS, NEOWISE, Gaia, Kepler, K2 and ZTF). It saves a prediction before later data is opened, measures every result with code, checks finds against catalogues and papers, and leaves the decision to a person."
+abstract: "A Mac app and MCP tool suite that puts an AI agent to work on public telescope data (TESS, NEOWISE, Roman WFI, SPHEREx, Gaia DR3/DR4, Pan-STARRS1, DECam/NSC, Kepler, K2, ZTF, DESI, and LoTSS/RACS). It seals predictions before later data is opened, enforces G1-G8 verification gates with paired control queries, measures every result with code, and leaves every decision and submission to a person."
 type: software
 authors:
   - family-names: "Sotraidis"
     given-names: "Chris"
-version: "0.4.0"
+version: "0.5.0"
 date-released: "2026-12-11"
 license: Apache-2.0
 repository-code: "https://github.com/chrissotraidis/astrohunter"

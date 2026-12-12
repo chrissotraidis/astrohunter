@@ -286,7 +286,7 @@ struct SkyRecordsView: View {
                         let color: Color = g.status == "passed" ? Theme.green : g.status == "failed" ? Theme.amber : Theme.faint
                         Badge(text: g.status.capitalized, color: color)
                     }
-                    .padding(.horizontal, 14).padding(.vertical, 9)
+                    .padding(.horizontal, 14).padding(.vertical, 10)
                 }
                 if queries > 0 || !sky.corrections.isEmpty || !sky.excluded.isEmpty {
                     Hairline()

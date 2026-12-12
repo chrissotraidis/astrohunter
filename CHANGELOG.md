@@ -2,6 +2,19 @@
 
 What changed in each version of AstroHunter, newest first. Versions follow [Semantic Versioning](https://semver.org/). The version is set in `app/Info.plist` and `pyproject.toml`.
 
+## 0.5.0, 11 December 2026
+
+Verification as the product (`WAVE_LOOP`, `W1`–`W10`): G1–G8 stage gates, paired control queries, statistical nulls, Roman WFI, second-epoch archival precovery, Gaia DR4, SPHEREx DR1, DESI, LoTSS/RACS radio, human-gated Skydex/ADES/SARC/TNS writers, and Mac Verification UI.
+
+- **Verification gate engine (G1–G8).** Added `verify.py` with three-state gate outcomes (`passed`, `failed`, `untested`), TAI-vs-UTC 37 s calibration guard (G1), dated corrections (`case/corrections.json`), exclusions (`case/excluded.json`), egress & query logging with per-run candidate cap (default 25, `case/egress.json`), and single-source-of-truth Markdown verification reports separating measured from inferred quantities.
+- **G5 control queries & G7 prior-art sweep.** Added `prior_art.py` enforcing Barbaste's paired control-query check (downgrading silent empty catalogue responses to `could_not_check`), IJspeert et al. 2024 TESS eclipsing binaries, NED (paired with M31), local/GitHub Skydex overlap search, MPChecker, TNS prior-report check, and JPL Horizons (including space-observer centers `500@-211` Roman and `500@-288` SPHEREx).
+- **Statistical controls & vetting suite.** Added Apache-2.0-clean `controls.py`: inverted light-curve null + odd/even & secondary-eclipse checks, multi-night episode collapsing + season-preserving permutation null + out-of-sample split test, decoy-path empirical noise calibration, time-shuffled tracklet null, synthetic transit injection–recovery, and deterministic blend FPP estimator.
+- **Roman WFI module & PID 1083 benchmark.** Added `roman.py` with anonymous public S3 listing and HTTP `Range` byte-range reads (`s3://stpubdata/roman/public/<PID>/{L2,L3,L4}/`), STScI commissioning dataset catalogue & caveats (Datasets J/K/L/M, `1084`, `1020`, `1061`), short-arc Centaur/TNO parallax check, and the PID 1083 replication benchmark (requiring 100% G6 pixel coverage).
+- **Second-epoch precovery & multi-archive surveys.** Added `precovery.py` and `surveys.py`: short-arc inner/outer branch propagation with ground-archive depth warnings, Pan-STARRS1 cutouts, NOIRLab Data Lab DECam/NSC DR2 precovery, ESA Gaia DR4 TAP (with explicit MPC `astCat` Gaia DR3 guard), ALeRCE/Lasair alert brokers, IRSA ZTF light curves, and same-field control-star photometry.
+- **SPHEREx DR1, NEOWISE, DESI & LoTSS/RACS radio.** Added `spectra_radio.py`: SPHEREx DR1 IRSA TAP & byte-range reads with IRSA DOI citations and 3.0/4.27 um ice-absorption screening, NEOWISE TAP photometry, DESI redshifts, and LoTSS / RACS-low radio cone cross-matching.
+- **Human-gated clearing-house & Skydex draft writers.** Added `writers.py` generating local-only validated drafts under `reports/` (never transmitting): IAU ADES PSV (`space_observer=True`, Gaia DR3 & UTC guards), SARC packets, TNS AT JSON, Skydex findings & `audit`/`refutation`/`recovery` follow-ups + hygiene validator, and unified measured-vs-inferred CSV/JSON findings tables.
+- **MCP server, skill & Mac SwiftUI UI.** Expanded `astrohunter-tools` to **83** MCP tools, updated `SKILL.md` with the 10-stage gated loop and Skydex 4c collegiality etiquette, added the **Verification gates (G1–G8)** panel in `SkyRecordsView`, added one-click local draft/export buttons (**Verification report**, **Skydex draft**, **Export findings CSV**) in `SkyDataView`, and updated `ToolGuide.swift` (45 tools across 6 stages, 15 archives).
+
 ## 0.4.0, 11 December 2026
 
 Parity with Dighouse 0.3.0: official provider harnesses, direct API second opinions, spend caps, zero-Codex tools, native Claude Code chat, verified in-app updates, and security hygiene.

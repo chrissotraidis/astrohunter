@@ -40,6 +40,6 @@ fi
 ditto app/build/AstroHunter.app "$DEST/AstroHunter.app"
 
 say "Done: $DEST/AstroHunter.app, version $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$DEST/AstroHunter.app/Contents/Info.plist")"
-echo "On first start it fetches the Codex engine and prepares the tools, then asks for a model."
+echo "On first start it prepares the tools and lets you sign in with ChatGPT (Codex), an OpenAI API key, or Claude (Claude Code)."
 [ "$1" = "--no-open" ] || open "$DEST/AstroHunter.app"
 
