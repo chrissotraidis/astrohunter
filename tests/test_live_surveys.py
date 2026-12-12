@@ -38,6 +38,26 @@ def test_radio_source(survey, ra, dec):
     assert answer["status"] == "matched" and answer["sources"], answer
 
 
+def test_desi_coadd_preserves_samples_and_units(tmp_path):
+    import hashlib
+    import json
+    from astrohunter import server, verify
+    from astrohunter.project import Project
+
+    p = Project.create(tmp_path / "desi", "DESI control", "Check the coadd")
+    result = server.desi_spectrum(251.535903, 25.290052, 1.8, project=str(p.root), targetid="39628379988689587")
+    assert result.get("coadd", {}).get("status") == "ok", result
+    product = result["coadd"]
+    raw = p.path(product["path"]).read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == product["sha256"]
+    data = json.loads(raw)
+    assert data["targetid"] == "39628379988689587" and data["units"]["wavelength"] == "AA"
+    assert data["wavelength_range"] == pytest.approx([3600, 9824])
+    assert all(len(data[key]) == 7781 for key in ("flux", "wavelength", "ivar", "mask"))
+    assert data["unmasked_positive_weight"] > 0
+    assert verify.egress_summary(p)["by_source"]["sparcl"]["queries"] == 2
+
+
 def test_desi_target_id_preserves_all_digits():
     answer = spectra_radio.desi_spectrum(251.535903, 25.290052, radius_arcsec=1.8)
     assert answer["status"] == "matched", answer

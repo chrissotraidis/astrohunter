@@ -176,3 +176,9 @@ Rechecked the mismatch against the original cases. Only the 500 ppm signal and q
 Ran scripts/check_blind.py on a copy of the baseline. Run 2026-12-11-2323 exited 1 with 7/8 found, 0/8 missed, 0/3 false promotions and 4/12 abstentions against 8/8, 0/8, 1/3 and 2/12. Baseline checksums remained identical. Chose Show the score now on the test copy without answering. The [Mac result](parity/blind-comparison.png) identifies both regressions. No measurement, screen, prompt or skill changed.
 
 QA passed with 168 offline tests, 43 Swift tests including rendering and strict Mac bundle signature verification.
+
+### 2026-12-11 · P23 DESI DR1 spectra
+
+The brief's desi.spectrum entry had a catalogue endpoint only. Extended the existing tool to fetch a selected coadd through SPARCL. Tested the [Mac tool description](parity/desi.png) and called the shared server twice on a temporary project at 251.535903°, 25.290052° within 1.8 arcseconds. The first call listed target 39628379988689587 and the second retrieved it. Four requests transferred 480,916 bytes. Verified the saved SHA-256 and compared every wavelength, flux, mask and inverse variance value against a separate direct download. All four arrays agreed across 7,781 samples from 3,600 to 9,824 angstroms. Offline checks covered an ambiguous selection, changed identifiers, failed replies and malformed arrays.
+
+QA passed with 169 offline tests, 43 Swift tests including rendering and 19 live controls. The local Mac bundle passed strict signature verification. Separate service probes returned nine responses out of ten. Lasair needs a token.

@@ -34,3 +34,11 @@ Use an existing target project. These tools expose pixels, so they refuse sector
 * `tess_cut(project, sector=8, size_px=5)` requests a [TESScut](https://masttest.stsci.edu/tesscut/docs/getting_started.html) time series with a square width of 3 to 15 pixels. Pass its observation ID to `pixel_grid` for a particular BTJD and duration. A small cutout may omit neighbouring sources.
 
 Each listing or image response and the uncompressed cutout are limited to 64 MiB. A missing sector, a covered day with no calibrated files and a failed request stay distinct. The saved observation records the URL, byte count and SHA-256. For a single-part S3 frame the size and MD5 must match the listing. A matching download alone cannot establish scientific validity. Inspect the warning if an embedded FITS checksum fails. Do not treat the affected data as verified.
+
+## DESI spectra
+
+`desi_spectrum(ra, dec, radius_arcsec=5.0)` lists up to ten redshift rows from NOIRLab Data Lab. To download a [DESI DR1 coadded spectrum](https://datalab.noirlab.edu/data/desi), repeat the query with the project folder and the selected `targetid` as text. Keep all digits. If more than one spectrum is available, choose a returned `sparcl_id` and repeat. This tool requests combined observations from SPARCL. Individual exposures are outside its scope.
+
+Check `coadd.status` independently of the catalogue match. A successful response gives the relative path and SHA-256 of a JSON file under data/archive. It records wavelength in angstroms, flux, inverse variance, mask, units and source identifiers. Retain the mask and weights during analysis. A zero mask and positive weight alone do not establish scientific validity. The download accepts JSON responses up to 2 MB each. A failed retrieval leaves the catalogue row intact. A different target, missing units or inconsistent arrays cannot become a saved product.
+
+See the [DR1 release](https://data.desi.lbl.gov/doc/releases/dr1/) and include the [required citation and acknowledgments](https://data.desi.lbl.gov/doc/acknowledgments/) when using DESI data. Retrieval does not submit a report.
