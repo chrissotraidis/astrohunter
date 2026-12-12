@@ -112,3 +112,31 @@ def test_the_tools_reproduce_the_15_reference_measurements_from_the_archive(tmp_
     for product in manifest["products"]:
         archives.fetch(product["url"], files, product["file"], expected_sha256=product["sha256"])
     replay_matches_reference(project_with_files(tmp_path / "tic", files))
+
+
+@pytest.mark.parametrize("first, second, cycles, hours", [
+    (1, 1, 1, 2), (1, 2, 0, 2), (1, 2, -1, 2), (1, 2, 1.5, 2), (1, 2, 1, 0),
+    (1, 2, 1, float("nan")), (1, float("inf"), 1, 2), (1, 2, 12, 3),
+])
+def test_invalid_transit_inputs_fail_before_reading_files(tmp_path, first, second, cycles, hours):
+    p = Project.create(tmp_path / "case", "Test", "Test")
+    with pytest.raises(ValueError, match="^The second|cycle|duration|finite"):
+        server.save_transit_prediction(str(p.root), first, second, cycles, hours, "Codex (test operator)")
+    assert not case.predictions(p)
+
+
+def test_new_transit_uses_only_unopened_light_curves(tmp_path, monkeypatch):
+    p = Project.create(tmp_path / "case", "Test", "Test")
+    who = "Codex (test operator)"
+    for name in ("opened", "pixels", "new"):
+        case.add_observation(p, dict(id=name, instrument="TESS", product=name, url="test", time_system="BTJD",
+                                     held_back=True, sector="01", sha256="1" * 64, flux_field="FLUX",
+                                     reduction="SPOC target pixels" if name == "pixels" else "SPOC"))
+    previous = case.save_prediction(p, "transit_windows", {}, [{"observation_ids": ["opened"], "time_system": "BTJD"}], who)
+    case.reveal(p, previous["id"], who)
+    def header(file):
+        assert file.name == "new"
+        return 2, 4
+    monkeypatch.setattr(lightcurves, "time_span", header)
+    saved = server.save_transit_prediction(str(p.root), -1, 1, 1, 2, who)
+    assert [w["observation_ids"] for w in saved["windows"]] == [["new"]]

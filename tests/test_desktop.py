@@ -130,6 +130,45 @@ def exercise_desktop(tmp_path, monkeypatch):
                                 if isinstance(w, desktop.tk.Text)).get("1.0", "end")
         ui.open(other.root)
         assert ui.curve is None and not ui.chat.get("1.0", "end").strip()
+        import hashlib
+        import numpy as np
+        from astropy.io import fits
+        t = np.arange(2, 4, 1 / 720)
+        flux = np.where(abs(t - 3) < .05, .99, 1.)
+        data = fits.BinTableHDU.from_columns([
+            fits.Column(name="TIME", array=t, format="D"),
+            fits.Column(name="QUALITY", array=np.zeros(len(t)), format="J"),
+            fits.Column(name="FLUX", array=flux, format="D")])
+        data.header["TSTART"], data.header["TSTOP"] = 2.0, 4.0
+        file = other.path("data", "archive", "test.fits")
+        file.parent.mkdir(parents=True, exist_ok=True)
+        data.writeto(file)
+        case.add_observation(other, dict(id="TESS-A", instrument="TESS", product=file.name, url="test",
+            time_system="BTJD", held_back=True, sector="01", reduction="SPOC", flux_field="FLUX",
+            sha256=hashlib.sha256(file.read_bytes()).hexdigest()))
+        ui.predictions()
+        fields()[0].insert(0, WHO)
+        rows = [w for w in ui.body.winfo_children() if isinstance(w, desktop.tk.Frame)]
+        for row, value in zip(rows, ("-1", "1", "1", "2.4"), strict=True):
+            next(w for w in row.winfo_children() if isinstance(w, desktop.ttk.Entry)).insert(0, value)
+        monkeypatch.setattr(desktop.messagebox, "askyesno", lambda *a, **kw: False)
+        press()
+        assert not case.predictions(other)
+        monkeypatch.setattr(desktop.messagebox, "askyesno", lambda *a, **kw: True)
+        press()
+        assert len(case.predictions(other)) == 1 and not case.openable(other, "TESS-A")
+        fields()[0].insert(0, WHO)
+        monkeypatch.setattr(desktop.messagebox, "askyesno", lambda *a, **kw: False)
+        press()
+        assert not case.reveals(other)
+        monkeypatch.setattr(desktop.messagebox, "askyesno", lambda *a, **kw: True)
+        press()
+        assert case.openable(other, "TESS-A")
+        reveal = case.reveals(other)[0]
+        assert reveal["revealed_by"] == WHO
+        assert [row["depth_ppt"] for row in reveal["results"] if row["offset_hours"] == 0] == [10.]
+        assert "Revealed" in next(w for w in ui.body.winfo_children()
+                                  if isinstance(w, desktop.tk.Text)).get("1.0", "end")
     finally:
         root.destroy()
 

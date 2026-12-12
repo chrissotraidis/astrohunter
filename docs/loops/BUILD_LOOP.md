@@ -463,3 +463,7 @@ Added bounded partition samples for NEOWISE and ZTF DR24. Corrected Roman and SP
 ### 2026-12-11 · Protect existing predictions
 
 [P15](PARITY_LOOP.md) keeps sealed IDs unique across gaps and orders new predictions against reveals. A changed list of opened observations or a mismatched prediction seal stops the read.
+
+### 2026-12-11 · Transit predictions in the source preview
+
+[P16](PARITY_LOOP.md) adds separate seal and reveal actions. The shared transit tool validates time order, cycle count and duration before reading a header. Only unopened held-back light curves qualify.

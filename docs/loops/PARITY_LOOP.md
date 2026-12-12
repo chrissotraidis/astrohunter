@@ -118,3 +118,11 @@ Mac QA passed with 144 offline and 42 Swift tests, including the render. The rel
 Reproduced a missing P-001 allowing a new save to overwrite P-002, and a reveal arriving between the eligibility check and a new save. Allocate after the highest existing number. Take the same lock for checking and saving, revealing, adding results and saving states. A reveal needs a nonblank name. Check the original digest and exact opened observations on read. Regression tests cover an extra opened observation and a substituted prediction with its own valid digest. The live replay reproduced all 15 reference measurements. Neither the measurement nor the screening rules changed.
 
 Mac QA passed with 148 offline and 42 Swift tests.
+
+### 2026-12-11 · P16 desktop transit predictions
+
+Ran the Tk interface on macOS at 1440 × 900, 1280 × 800 and 990 × 640. The widget test used synthetic FITS data, cancelled both prompts and then exercised both confirmations with test answers. The 10 ppt injection measured 10 ppt. A separate isolated replay used [the form](parity/transit-form.png) with five copied archive files for TIC 1504460. Confirmations were automated under the test operator. The project held five sealed windows before reveal, then 15 measurements. [After reopening](parity/transit-results.png), sector 88 showed disagreement, sector 89 showed both reductions dimming and sector 99 had too little data. Dighouse has no two-dip prediction form.
+
+The shared tool now validates the dip times, cycle count and duration. Opening a later sector after an earlier reveal no longer tries to include the already-opened observations in a new prediction. Pixel files stay out of the light-curve list. No measurement or screening algorithm changed. Native Windows testing is still open. The local Windows 11 VM is registered as invalid and its configured folder is absent. Both available T3 environments report macOS.
+
+QA passed with 157 offline tests including the final widget replay, 42 Swift tests and 17 live controls. Verified the local bundle signature.
