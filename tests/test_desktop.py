@@ -243,9 +243,53 @@ def exercise_desktop(tmp_path, monkeypatch):
         assert case.decisions(sample)[0]["by"] == WHO and not case.decisions(batch)
         summary = next(w for w in ui.body.winfo_children() if isinstance(w, desktop.tk.Text)).get("1.0", "end")
         assert "Saved 1 of 2" in summary and "case changed" in summary
+        exercise_workspace(ui, wait, monkeypatch, p)
         exercise_blind(ui, wait, monkeypatch, WHO)
     finally:
         root.destroy()
+
+
+def exercise_workspace(ui, wait, monkeypatch, p):
+    import json
+    from astrohunter import ledger
+
+    def press(parent, title):
+        next(w for f in parent.winfo_children() for w in [f, *f.winfo_children()]
+             if isinstance(w, desktop.ttk.Button) and w["text"] == title).invoke()
+        wait()
+
+    def text(parent):
+        return next(w for w in parent.winfo_children() if isinstance(w, desktop.tk.Text))
+
+    ui.open(p.root)
+    ledger.log_source(p, "Test paper", "could_not_open", "Retry")
+    ledger.log_source(p, "Test paper", "read", "Latest finding")
+    ui.sources()
+    assert text(ui.body).get("1.0", "end").startswith("Test paper   ·   read\nLatest finding")
+    ui.notes()
+    assert "PROJECT.md" in next(w for w in ui.body.winfo_children() if isinstance(w, desktop.ttk.Combobox))["values"]
+    press(ui.body, "New run summary…")
+    draft = next(w for w in ui.root.winfo_children() if isinstance(w, desktop.tk.Toplevel))
+    text(draft).insert("1.0", "Measured a test window.")
+    monkeypatch.setattr(desktop.messagebox, "askyesno", lambda *a, **kw: False)
+    press(draft, "Save summary…")
+    assert not list(p.path("notes").glob("*-run-*.md"))
+    monkeypatch.setattr(desktop.messagebox, "askyesno", lambda *a, **kw: True)
+    press(draft, "Save summary…")
+    assert "Measured a test window." in text(ui.body).get("1.0", "end")
+    ui.open(p.root)
+    ui.data()
+    monkeypatch.setattr(desktop.messagebox, "askyesno", lambda *a, **kw: False)
+    press(ui.body, "Findings CSV + JSON…")
+    assert not p.path("reports", "findings-table.csv").exists()
+    monkeypatch.setattr(desktop.messagebox, "askyesno", lambda *a, **kw: True)
+    press(ui.body, "Findings CSV + JSON…")
+    assert p.path("reports", "findings-table.csv").is_file()
+    assert len(json.loads(p.path("reports", "findings-table.json").read_text())["rows"]) == 1
+    ui.data()
+    press(ui.body, "Verification report…")
+    assert "Verification report" in text(ui.body).get("1.0", "end")
+    assert p.path("reports", "verification-report.md").is_file()
 
 
 def exercise_blind(ui, wait, monkeypatch, who):

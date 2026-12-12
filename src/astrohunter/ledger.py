@@ -54,8 +54,8 @@ def log_source(p: Project, title: str, status: str, finding: str, link: str = ""
         tmp = path.with_suffix(".tmp")
         tmp.write_text(json.dumps(sources, indent=2), encoding="utf-8", newline="\n")
         tmp.replace(path)
-    log = p.path("sources", "read-log.md")
-    if not log.exists():
-        log.write_text("# Sources read\n\n", encoding="utf-8", newline="\n")
-    with log.open("a", encoding="utf-8", newline="\n") as fh:
-        fh.write(f"- {today()} · project · {status} · {title}" + (f" · {link}" if link else "") + f" · {finding}\n")
+        log = p.path("sources", "read-log.md")
+        if not log.exists():
+            log.write_text("# Sources read\n\n", encoding="utf-8", newline="\n")
+        with log.open("a", encoding="utf-8", newline="\n") as fh:
+            fh.write(f"- {today()} · project · {status} · {title} · {link} · {finding}\n")

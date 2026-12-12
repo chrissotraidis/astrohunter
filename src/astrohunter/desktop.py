@@ -9,7 +9,7 @@ from concurrent.futures import Future
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from . import case, review, server, verify
+from . import case, ledger, review, server, verify
 from .project import Project, projects_home
 
 INK, PANEL, TEXT, MUTED, BLUE = "#101622", "#1c2637", "#edf3fc", "#afbed4", "#89c6ff"
@@ -98,11 +98,14 @@ class Desktop:
         main.pack(fill="both", expand=True)
         self.title = label(main, "Explore a target", 18)
         self.title.pack(fill="x", pady=(0, 12))
-        tabs = tk.Frame(main, bg=INK)
-        tabs.pack(fill="x")
-        for title, action in [("Records", self.show_records), ("List TESS", self.list_tess),
-                              ("Sky", self.sky), ("Export CSV…", self.save)]:
-            button(tabs, title, action).pack(side="left", padx=(0, 4))
+        for group in [
+            [("Records", self.show_records), ("Notes", self.notes), ("Sources", self.sources), ("Data", self.data)],
+            [("Sky", self.sky), ("List TESS", self.list_tess), ("Export curve CSV…", self.save)],
+        ]:
+            tabs = tk.Frame(main, bg=INK)
+            tabs.pack(fill="x", pady=2)
+            for title, action in group:
+                button(tabs, title, action).pack(side="left", padx=(0, 4))
         self.body = tk.Frame(main, bg=INK)
         self.body.pack(fill="both", expand=True, pady=12)
         self.refresh()
@@ -226,6 +229,130 @@ class Desktop:
         if not self.busy:
             self.require()
             self.show(records(self.project))
+
+    def notes(self, selected=None):
+        if self.busy:
+            return
+        self.require()
+        p = self.project
+        files = [p.path(name) for name in ("RESEARCH.md", "PROJECT.md", "METHODOLOGY.md")]
+        for folder in ("notes", "reports"):
+            files.extend(sorted(p.path(folder).glob("*.md"), reverse=True))
+        paths = {p.rel(f): f for f in files if f.is_file() and not f.is_symlink()}
+        if not paths:
+            self.show("No project documents yet.")
+            return
+        self.clear()
+        picker = ttk.Combobox(self.body, values=list(paths), state="readonly")
+        picker.set(selected if selected in paths else next(iter(paths)))
+        picker.pack(fill="x", pady=(0, 8))
+        page = self.text(self.body, 1)
+
+        def read(event=None):
+            path = paths[picker.get()]
+            p.rel(path)
+            self.write(page, path.read_text(encoding="utf-8"))
+
+        picker.bind("<<ComboboxSelected>>", read)
+        read()
+        button(self.body, "New run summary…", self.new_summary).pack(anchor="w", pady=6)
+
+    def new_summary(self):
+        if self.busy:
+            return
+        path = self.require()
+        draft = tk.Toplevel(self.root, bg=INK, padx=16, pady=16)
+        draft.title(f"Run summary · {self.project.root.name}")
+        draft.geometry("540x380")
+        draft.transient(self.root)
+        draft.grab_set()
+        label(draft, "Run summary   ·   Markdown", 12, BLUE).pack(fill="x")
+        editor = self.text(draft, 1)
+        editor.config(state="normal", undo=True)
+        editor.focus_set()
+
+        def close():
+            if not self.busy and (not editor.get("1.0", "end").strip() or messagebox.askyesno(
+                    "Discard summary", "Discard the unsaved summary?", parent=draft, default="no")):
+                draft.destroy()
+
+        def saved(result, submitted):
+            if editor.get("1.0", "end").strip() != submitted:
+                self.status.config(text="Saved the earlier text. The latest edits are still in the draft.")
+                return
+            draft.destroy()
+            self.notes(result["written"])
+
+        def save():
+            if self.busy:
+                return
+            text = editor.get("1.0", "end").strip()
+            if not any(line.strip() and not line.startswith("# ") for line in text.splitlines()):
+                messagebox.showerror("Empty summary", "Enter a summary below the heading.", parent=draft)
+                return
+            if messagebox.askyesno("Save summary", f"Save in {self.project.root.name} and update its research record?",
+                                   parent=draft, default="no"):
+                self.run(lambda: server.write_summary(path, text), lambda result: saved(result, text))
+
+        draft.protocol("WM_DELETE_WINDOW", close)
+        button(draft, "Save summary…", save).pack(side="left", pady=6)
+        button(draft, "Cancel", close).pack(side="left", padx=6)
+
+    def sources(self):
+        if self.busy:
+            return
+        self.require()
+        entries = ledger.project_sources(self.project)
+        for check in case.checks(self.project):
+            title = check.get("source")
+            if title and check["check"] not in ("pixels", "quality"):
+                entries.setdefault(title, {"status": check["status"], "finding": check.get("words", ""),
+                                           "link": ((check.get("papers") or [{}])[0]).get("link", "")})
+        lines = []
+        for title, entry in sorted(entries.items()):
+            lines.extend([f"{title}   ·   {entry['status'].replace('_', ' ')}", entry["finding"]])
+            if entry.get("link"):
+                lines.append(entry["link"])
+            lines.append("")
+        history = self.project.path("sources", "read-log.md")
+        if history.is_file():
+            self.project.rel(history)
+            lines.extend(["Source history", history.read_text(encoding="utf-8")])
+        self.show("\n".join(lines) or "No sources or catalogue checks recorded yet.")
+
+    def data(self):
+        if self.busy:
+            return
+        path = self.require()
+        rows = case.observations(self.project)
+        opened_ids = {oid for r in case.reveals(self.project) for oid in r["opened"]}
+        lines = [f"Observations   ·   {len(rows)}", "Files and checksums from the case record."]
+        for row in rows:
+            state = "Held back" if row.get("held_back") and row["id"] not in opened_ids else "Open"
+            lines.extend(["", f"{row['id']}   ·   {state}"])
+            if row.get("warning"):
+                lines.append(row["warning"])
+            lines.extend([row.get("reduction") or row["instrument"], row["product"], f"SHA-256   {row['sha256']}"])
+        self.show("\n".join(lines))
+
+        def write(report):
+            if self.busy:
+                return
+            files = "verification-report.md" if report else "findings-table.csv and findings-table.json"
+            if not messagebox.askyesno("Write local files", f"Write {files} in {self.project.root.name}/reports? "
+                                       "Existing exports with these names will be replaced. Nothing will be sent.",
+                                       parent=self.root, default="no"):
+                return
+            if report:
+                self.run(lambda: server.write_verification_report(path), lambda result: self.notes(result["written"]))
+            else:
+                self.run(lambda: server.export_findings_table(path),
+                         lambda r: self.show(f"Saved {r['row_count']} row(s) in {path}\n\n{r['csv']}\n{r['json']}"))
+
+        bar = tk.Frame(self.body, bg=INK)
+        bar.pack(fill="x", pady=6)
+        button(bar, "Verification report…", lambda: write(True)).pack(side="left")
+        button(bar, "Findings CSV + JSON…", lambda: write(False)).pack(side="left", padx=4)
 
     def prediction_controls(self, path, pending, refresh):
         label(self.body, "Your name", 10, MUTED).pack(fill="x")

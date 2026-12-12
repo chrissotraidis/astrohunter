@@ -177,7 +177,7 @@ final class ProjectStore: ObservableObject {
             if !allSources.isEmpty { allSources = []; objectWillChange.send() }
             return
         }
-        let watched = ["/case/checks.json", "/case/reveals", "/case/decisions.json", "/sources/read-log.md", "/private/state/project.json"]
+        let watched = ["/case/checks.json", "/case/reveals", "/case/decisions.json", "/sources/read-log.md", "/sources/project.json", "/private/state/project.json"]
         let now = watched.map { "\($0)@\(FileInfo.modified(root + $0)?.timeIntervalSince1970 ?? 0)" }.joined(separator: "|") + root
         guard now != signature else { return }
         signature = now
@@ -207,13 +207,21 @@ final class ProjectStore: ObservableObject {
 
     /// The read log's lines for the project as a whole: "- date · project · status · title · link · what it says".
     nonisolated static func readProjectSources(_ root: String) -> [Source] {
+        let data = FileManager.default.contents(atPath: root + "/sources/project.json")
+        let entries = data.flatMap { try? JSONDecoder().decode([String: [String: String]].self, from: $0) } ?? [:]
+        var seen = Set(entries.keys)
+        var logged = entries.keys.sorted().compactMap { title -> Source? in
+            guard let row = entries[title] else { return nil }
+            return Source(title: title, status: row["status"] ?? "", finding: row["finding"] ?? "", link: row["link"] ?? "")
+        }
+        // Handovers can have only the chronological log. Older lines omitted the empty link column.
         let log = (try? String(contentsOfFile: root + "/sources/read-log.md", encoding: .utf8)) ?? ""
-        var seen = Set<String>()
-        let logged = log.split(separator: "\n").compactMap { line -> Source? in
-            guard line.hasPrefix("- ") else { return nil }
+        for line in log.split(separator: "\n").reversed() where line.hasPrefix("- ") {
             let parts = line.dropFirst(2).components(separatedBy: " · ")
-            guard parts.count >= 5, parts[1] == "project", seen.insert(parts[3]).inserted else { return nil }
-            return Source(title: parts[3], status: parts[2], finding: parts.dropFirst(5).joined(separator: " · "), link: parts[4])
+            guard parts.count >= 5, parts[1] == "project", seen.insert(parts[3]).inserted else { continue }
+            let linked = parts.count > 5 && (parts[4].isEmpty || parts[4].hasPrefix("https://") || parts[4].hasPrefix("http://"))
+            logged.append(Source(title: parts[3], status: parts[2],
+                                 finding: parts.dropFirst(linked ? 5 : 4).joined(separator: " · "), link: linked ? parts[4] : ""))
         }
         return logged + catalogueChecks(root, seen: &seen)
     }

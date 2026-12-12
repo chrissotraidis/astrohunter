@@ -330,7 +330,16 @@ class Project:
 
     def summary(self, text: str) -> str:
         """Write the end-of-run summary as its own file in notes/, beside the dated log."""
-        f = self.path("notes", f"{today()}-run-{dt.datetime.now():%H%M}.md")
+        with self.locked("run-summary"):
+            return self._write_summary(text)
+
+    def _write_summary(self, text: str) -> str:
+        stem = f"{today()}-run-{dt.datetime.now():%H%M}"
+        f = self.path("notes", f"{stem}.md")
+        sequence = 0
+        while f.exists():
+            sequence += 1
+            f = self.path("notes", f"{stem}_{sequence:06d}.md")
         body = text.strip()
         if body.startswith("# "):  # the agent often adds its own title; keep one
             body = body.split("\n", 1)[1].strip() if "\n" in body else ""

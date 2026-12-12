@@ -503,3 +503,7 @@ Added bounded partition samples for NEOWISE and ZTF DR24. Corrected Roman and SP
 ### 2026-12-11 · Separate opinions from replication
 
 [P25](PARITY_LOOP.md) keeps model judgements separate from independent G8 replication. It rejects malformed replies, repeat model IDs and concurrent duplicates. Legacy automatic G8 counts no longer qualify. Explicitly recorded gate results are preserved.
+
+### 2026-12-11 · Project history and desktop workspace
+
+[P26](PARITY_LOOP.md) preserves simultaneous summaries and fixes the Mac source list showing outdated entries. The desktop preview opens project notes, sources and data, writes summaries and exports local verification reports and findings tables.
