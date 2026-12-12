@@ -48,3 +48,11 @@ def test_decam_measurements():
     answer = precovery.decam_precovery(270.623441, -37.294578, radius_arcsec=1.8, limit=3)
     assert answer["status"] == "matched" and answer["detections"], answer
     assert all(row["mjd"] > 0 for row in answer["detections"])
+
+
+def test_spherex_range_is_a_fits_header():
+    import hashlib
+    url = ("https://nasa-irsa-spherex.s3.amazonaws.com/dr1/level2/2025W17_4B/l2b-v27-2026-196/2/"
+           "level2_2025W17_4B_0044_1D2_spx_l2b-v27-2026-196.fits")
+    answer = spectra_radio.spherex_spectral_image(*TARGET, s3_url=url, byte_range=(0, 7))
+    assert answer["status"] == "ok" and answer["sha256"] == hashlib.sha256(b"SIMPLE  ").hexdigest(), answer

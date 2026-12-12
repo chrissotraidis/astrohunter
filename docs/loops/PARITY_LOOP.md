@@ -62,3 +62,11 @@ All 132 offline tests passed with the desktop workflow enabled. All 37 Swift tes
 The original NumPy 1 environment selected adam-core 0.1.0, which failed during import. A separate NumPy 2 environment runs adam-core 0.8.0. Its one-au test orbit crossed the opposite side after half a period and returned within 0.00002 au of the start after one period. Photutils measured 28.27433 counts on a uniform image at radius 3. Transit least squares found 1.99964 days and a fractional depth of 0.01041 on the two-day, 1% test. Reran the four P4 library checks successfully. No automatic screening, predictions or decisions changed.
 
 Running all tests with the Tk window enabled exposed an intermittent Tcl crash. A later test's background thread collected the closed interpreter. Run the widget test in a short-lived process so the interpreter stays on its own main thread. The full rerun passed with 133 Python tests.
+
+### 2026-12-11 · P8 direct archive reads
+
+Read two rows each from NEOWISE year 1, ZTF DR24 objects and DR24 light curves with PyArrow. Their file metadata reported 732,246, 4,203,830 and 835,427 rows respectively. These are file counts, not search results. See [partition controls](../SCIENCE.md). A missing partition or a range mismatch is an unavailable check.
+
+Roman and SPHEREx now reject inverted byte ranges, ignored range headers, mismatched offsets and incomplete data. A Roman archive product points to the local file for handover and retains the remote key separately. Refuse to overwrite a different file at the same destination.
+
+Local QA passed with 135 offline Python tests including the desktop workflow, 37 Swift tests including the render check and 16 live controls. SPHEREx returned the eight expected FITS header bytes. All three direct partition samples and the download accounting check passed. The server listed 85 tools.

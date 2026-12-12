@@ -1179,7 +1179,8 @@ def roman_list(pid: str, level: str = "L4", prefix_extra: str = "", max_keys: in
 def roman_get(key: str, project: str = "", byte_start: int = -1, byte_end: int = -1, held_back: bool = True) -> dict:
     """Fetch a Roman public S3 file (full or HTTP byte-range slice), compute SHA-256, and log egress."""
     from . import roman
-    br = (byte_start, byte_end) if byte_start >= 0 and byte_end >= byte_start else None
+    from .downloads import requested_range
+    br = requested_range(byte_start, byte_end)
     return roman.roman_get(key, byte_range=br, project=project or None, held_back=held_back)
 
 
@@ -1300,7 +1301,8 @@ def spherex_spectral_image(
 ) -> dict:
     """Query IRSA SPHEREx DR1 spectral images or fetch an HTTPS byte-range slice, with code 288 and IRSA DOI attribution."""
     from . import spectra_radio
-    br = (byte_start, byte_end) if byte_start >= 0 and byte_end >= byte_start else None
+    from .downloads import requested_range
+    br = requested_range(byte_start, byte_end)
     return spectra_radio.spherex_spectral_image(
         ra, dec, radius_arcsec=radius_arcsec, s3_url=s3_url or None, byte_range=br, project=project or None,
     )
@@ -1433,6 +1435,8 @@ def run_science_check(project: str, method: str, inputs: dict) -> dict:
     band, mag_error, sigma_arcsec, exposure_seconds, distance_au. leo: tic, time_btjd, raw, flux, flux_err,
     period_days, epoch_btjd, duration_days, star. triceratops: pixel_observation, time_days centered on transit,
     flux, flux_err, period_days, depth, exposure_days, dilution_corrected, draws. Uses public catalogue queries.
+    irsa_partition: survey (neowise, ztf_lc or ztf_objects), order, pixel, part (default 0), sample (0 to 25),
+    and year for NEOWISE. Reads one public Parquet file’s metadata and optional first rows only.
     tls: time_btjd, flux, flux_err, period_min and period_max in days. photutils: background-subtracted image,
     error image, x, y and radius in pixels. adam_core: heliocentric ecliptic state [x,y,z,vx,vy,vz] in au and
     au/day, epoch_mjd_tdb and mjd_tdb array for two-body propagation."""

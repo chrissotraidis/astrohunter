@@ -27,6 +27,12 @@ def test_spherex_byte_range_and_tap_carry_doi_and_log_egress(tmp_path, monkeypat
             return self
         def __exit__(self, *args):
             return False
+        def stream(self, method, url, headers):
+            from contextlib import nullcontext
+            response = self.get(url, headers=headers)
+            if response.status_code == 206:
+                response.headers["Content-Range"] = "bytes 0-12/100"
+            return nullcontext(response)
         def get(self, url, params=None, headers=None):
             if headers and "Range" in headers:
                 return _resp(206, content=b"SPHEREX_SLICE")

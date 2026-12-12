@@ -15,8 +15,9 @@ from astropy.io import fits
 from . import case, system
 from .project import Project
 
-ANALYSIS = {"photutils", "tls", "adam_core"}
+ANALYSIS = {"irsa_partition", "photutils", "tls", "adam_core"}
 METHODS = {
+    "irsa_partition": {"url", "etag", "rows", "columns", "bytes", "queries", "sample"},
     "photutils": {"flux", "flux_error", "area_pixels"},
     "tls": {"period_days", "epoch_btjd", "duration_days", "fractional_depth", "SDE", "transits"},
     "adam_core": {"mjd_tdb", "states", "frame", "model"},
@@ -87,4 +88,7 @@ def run(p: Project, method: str, inputs: dict) -> dict:
         json.dumps(reply, allow_nan=False)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         return {**receipt, "status": "could_not_check", "error": str(exc), "untrusted": True}
+    if method == "irsa_partition":
+        from . import verify
+        verify.record_egress(p, "irsa-partition", result["bytes"], queries=result["queries"])
     return {**receipt, "status": "ok", "version": reply["version"], "result": reply["result"], "untrusted": True}
