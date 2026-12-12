@@ -1424,6 +1424,17 @@ def export_findings_table(project: str) -> dict:
     return writers.export_findings_table(Project(project).check())
 
 
+@tool
+def run_science_check(project: str, method: str, inputs: dict) -> dict:
+    """Run an optional check on opened evidence. No gate or decision changes. See docs/SCIENCE.md.
+    kbmod: mjd, images, variance, psfs, tracks [x,y,vx,vy]. heliolinc: geocentric mjd, ra_deg, dec_deg, mag,
+    band, mag_error, sigma_arcsec, exposure_seconds, distance_au. leo: tic, time_btjd, raw, flux, flux_err,
+    period_days, epoch_btjd, duration_days, star. triceratops: pixel_observation, time_days centered on transit,
+    flux, flux_err, period_days, depth, exposure_days, dilution_corrected, draws. Uses public catalogue queries."""
+    from . import science
+    return science.run(Project(project).check(), method, inputs)
+
+
 def main() -> None:
     mcp.run()
 
