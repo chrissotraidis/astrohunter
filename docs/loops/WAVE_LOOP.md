@@ -61,3 +61,11 @@ The goal is to make **verification itself the product** (G1–G8 stage gates, pa
 - Added offline tests in `tests/test_roman.py`.
 - **Checked:** `uv run pytest -q` (101 passed, 5 deselected), Python 3.11 `compileall`, `scripts/check_human_authors.sh`.
 - **Not checked live:** Live HTTPS requests to `stpubdata.s3.amazonaws.com` were mocked in offline tests.
+
+### 2026-12-11 · W5, second-epoch precovery, Gaia DR4, Rubin brokers, ZTF, and control-star photometry
+
+- Added `src/astrohunter/precovery.py` with `propagate_short_arc` (linear + 3-sigma search cone + inner/outer Centaur/TNO reflex branches + ground-archive depth feasibility warnings), `ps1_cutout` (Pan-STARRS1 via MAST), and `decam_precovery` (NOIRLab Data Lab NSC DR2 TAP) with egress logging.
+- Added `src/astrohunter/surveys.py` with `gaia_dr4_tap` (exact string `source_id` + explicit MPC `astCat` Gaia DR3 guard), `rubin_broker_search` (ALeRCE and Lasair), `ztf_hats_query` (IRSA ZTF light curves), and `control_star_photometry` (verifying dimming against same-field control stars).
+- Added offline tests in `tests/test_precovery_surveys.py`.
+- **Checked:** `uv run pytest -q` (105 passed, 5 deselected), Python 3.11 `compileall`, `scripts/check_human_authors.sh`.
+- **Not checked live:** Live network requests to PS1, NOIRLab Data Lab, ESA Gaia DR4 TAP, ALeRCE/Lasair, and IRSA ZTF were mocked in offline tests.
