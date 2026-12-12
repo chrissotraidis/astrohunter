@@ -22,3 +22,11 @@ Four regressions reproduced before the fix. Two checks of SIMBAD for different o
 The report and Records use the same calculated gates. Their inputs stay separate, so a later match can reverse a clearance. In the isolated Mac app at 1440 × 900 the report and Records agreed on 1/8 passed and 7/8 untested. Replacing one clearance with a match changed the visible result at 1280 × 800 to 0/8 passed, 1/8 failed and 7/8 untested. Dighouse d299c1b uses the same project layout and shows an empty state before finds. AstroHunter keeps the evidence visible before a decision.
 
 QA passed with 117 offline Python tests, 34 Swift passes and one optional render skip. A fresh blind run found 7/8, missed 0/8, falsely promoted 0/3 and abstained on 4/12. The saved baseline found 8/8, missed 0/8, falsely promoted 1/3 and abstained on 2/12. The difference matches V6 in VISUAL_LOOP. The 500 ppm injection and quiet control stay within the noise. This change leaves window measurement, screening, prompts and the baseline untouched.
+
+### 2026-12-11 · P2 live archives
+
+A live IRSA table had been read as zero rows. Read both TAP JSON schemas, reject malformed tables and intersect SPHEREx image footprints. NED uses prefphytype. Query the IJspeert binary subset instead of the parent stellar catalogue. LoTSS uses SpeakTot. The previous RACS identifier returned a VizieR error with HTTP 200. Use CASDA RACS-low2 and check its columns. Broker errors and missing ZTF, PS1 or TNS headers cannot count as empty results.
+
+13/13 live tests passed, including a Roman listing and 128-byte range, Gaia DR4, PS1, SPHEREx, NED, a known IJspeert binary and known LoTSS and RACS sources. 120 offline tests passed. Mac build and 34 Swift tests passed with one optional render skip. No screen changed. GitHub Actions could not start P1 due to account billing.
+
+Additional probes in scripts/check_surveys.py are separate from known-positive tests. Gaia DR3 responded. ALeRCE's ZTF endpoint and IRSA ZTF returned empty results for the chosen position. Lasair failed TLS hostname verification. NOIRLab returned database connection errors in XML with HTTP 200 for NSC and DESI. Keep all three unavailable until a live check succeeds. Never bypass TLS.

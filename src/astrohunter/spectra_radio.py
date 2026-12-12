@@ -3,6 +3,7 @@ photometry, DESI spectra, and LoTSS / RACS radio cone cross-matching (WAVE_LOOP 
 
 from __future__ import annotations
 
+import csv
 import hashlib
 import math
 from pathlib import Path
@@ -13,6 +14,7 @@ import numpy as np
 
 from . import skychecks, verify
 from .project import Project
+from . import tap
 
 IRSA_TAP = "https://irsa.ipac.caltech.edu/TAP/sync"
 IRSA_SIA_SPHEREX = "https://irsa.ipac.caltech.edu/SIA"
@@ -79,7 +81,7 @@ def spherex_spectral_image(
     adql = (
         f"SELECT TOP 50 obs_id, access_url, t_min, t_max, em_min, em_max "
         f"FROM spherex.obscore "
-        f"WHERE CONTAINS(POINT('ICRS', s_ra, s_dec), CIRCLE('ICRS', {ra:.6f}, {dec:.6f}, {radius_arcsec / 3600.0:.6f}))=1"
+        f"WHERE INTERSECTS(s_region, CIRCLE('ICRS', {ra:.6f}, {dec:.6f}, {radius_arcsec / 3600.0:.6f}))=1"
     )
     try:
         with _client() as client:
@@ -87,7 +89,7 @@ def spherex_spectral_image(
             if r.status_code != 200:
                 return {**meta, "status": "could_not_check", "error": f"IRSA SPHEREx TAP answered HTTP {r.status_code}"}
             raw = r.content
-            data = r.json()
+            rows = tap.rows(r, "obs_id")
     except (httpx.HTTPError, ValueError) as exc:
         return {**meta, "status": "could_not_check", "error": f"IRSA SPHEREx TAP request failed: {exc}"}
 
@@ -96,8 +98,6 @@ def spherex_spectral_image(
         if p.path("PROJECT.md").exists():
             verify.record_egress(p, "spherex-irsa", len(raw), queries=1)
 
-    cols = [m.get("name", f"c{i}") for i, m in enumerate(data.get("metadata") or [])]
-    rows = [dict(zip(cols, row)) for row in (data.get("data") or [])]
     return {**meta, "status": "matched" if rows else "no_match", "count": len(rows), "observations": rows}
 
 
@@ -172,7 +172,7 @@ def neowise_parquet_query(
             if r.status_code != 200:
                 return {"status": "could_not_check", "error": f"IRSA NEOWISE TAP answered HTTP {r.status_code}"}
             raw = r.content
-            data = r.json()
+            rows = tap.rows(r, "mjd")
     except (httpx.HTTPError, ValueError) as exc:
         return {"status": "could_not_check", "error": f"IRSA NEOWISE request failed: {exc}"}
 
@@ -181,8 +181,6 @@ def neowise_parquet_query(
         if p.path("PROJECT.md").exists():
             verify.record_egress(p, "irsa-neowise", len(raw), queries=1)
 
-    cols = [m.get("name", f"c{i}") for i, m in enumerate(data.get("metadata") or [])]
-    rows = [dict(zip(cols, row)) for row in (data.get("data") or [])]
     return {"status": "matched" if rows else "no_match", "count": len(rows), "epochs": rows, "source": "IRSA NEOWISE-R"}
 
 
@@ -209,7 +207,7 @@ def desi_spectrum(
             if r.status_code != 200:
                 return {"status": "could_not_check", "table": table, "error": f"DESI TAP answered HTTP {r.status_code}"}
             raw = r.content
-            data = r.json()
+            rows = tap.rows(r, "targetid")
     except (httpx.HTTPError, ValueError) as exc:
         return {"status": "could_not_check", "table": table, "error": f"DESI TAP request failed: {exc}"}
 
@@ -218,13 +216,9 @@ def desi_spectrum(
         if p.path("PROJECT.md").exists():
             verify.record_egress(p, "noirlab-desi", len(raw), queries=1)
 
-    cols = [m.get("name", f"c{i}") for i, m in enumerate(data.get("metadata") or [])]
-    rows = []
-    for row in data.get("data") or []:
-        rec = dict(zip(cols, row))
+    for rec in rows:
         if rec.get("targetid") is not None:
             rec["targetid"] = str(rec["targetid"])
-        rows.append(rec)
     return {
         "status": "matched" if rows else "no_match",
         "table": table,
@@ -243,26 +237,39 @@ def lotss_cone(
     survey: str = "lotss",
     project: Project | Path | str | None = None,
 ) -> dict:
-    """Radio cone cross-match in LoTSS (VizieR J/A+A/659/A1) or RACS-low (VizieR J/PASA/38/e058)."""
+    """Radio cone cross-match in LoTSS (VizieR J/A+A/659/A1) or RACS-low2 (CASDA)."""
     s = survey.strip().lower()
     if s == "lotss":
-        cat, out_cols, label = "J/A+A/659/A1/catalog", "Source,RAJ2000,DEJ2000,Sint,Speak", "LoTSS via VizieR"
+        label = "LoTSS via VizieR"
+        r, url = skychecks._first_answer(
+            skychecks.VIZIER_ASU,
+            {"-source": "J/A+A/659/A1/catalog", "-c": f"{ra} {dec}", "-c.rs": radius_arcsec,
+             "-out": "Source,RAJ2000,DEJ2000,SpeakTot,Speak", "-out.max": 25},
+        )
+        if r is None or "#INFO\tError=" in r.text or not r.text.lstrip().startswith("#"):
+            return {"status": "could_not_check", "survey": s, "source": label, "error": "Invalid VizieR response"}
+        rows = skychecks._tsv(r.text)
     elif s == "racs":
-        cat, out_cols, label = "J/PASA/38/e058/catalog", "ID,RAJ2000,DEJ2000,Ftot,Fpeak", "RACS-low via VizieR"
+        label = "RACS-low2 via CASDA"
+        url = "https://casda.csiro.au/casda_vo_tools/tap/sync"
+        query = ("SELECT TOP 25 source_id,ra,dec,total_flux,peak_flux FROM AS110.racs_low2_v02 "
+                 f"WHERE 1=CONTAINS(POINT('ICRS',ra,dec), CIRCLE('ICRS',{ra:.7f},{dec:.7f},{radius_arcsec/3600:.9f}))")
+        try:
+            with _client() as client:
+                r = client.get(url, params={"REQUEST": "doQuery", "LANG": "ADQL", "FORMAT": "csv", "QUERY": query})
+                r.raise_for_status()
+            reader = csv.DictReader(r.text.splitlines())
+            if reader.fieldnames != ["source_id", "ra", "dec", "total_flux", "peak_flux"]:
+                raise ValueError("Missing RACS columns")
+            rows = list(reader)
+        except (httpx.HTTPError, csv.Error, ValueError) as exc:
+            return {"status": "could_not_check", "survey": s, "source": label, "error": str(exc)}
     else:
         raise ValueError("survey must be 'lotss' or 'racs'.")
-
-    r, url = skychecks._first_answer(
-        skychecks.VIZIER_ASU,
-        {"-source": cat, "-c": f"{ra} {dec}", "-c.rs": radius_arcsec, "-out": out_cols, "-out.max": 25},
-    )
-    if r is None:
-        return {"status": "could_not_check", "survey": s, "source": label, "error": f"{label} did not answer"}
     if project is not None:
         p = project if isinstance(project, Project) else Project(project)
         if p.path("PROJECT.md").exists():
             verify.record_egress(p, f"radio-{s}", len(r.content), queries=1)
-    rows = skychecks._tsv(r.text)
     return {
         "status": "matched" if rows else "no_match",
         "survey": s,

@@ -407,3 +407,7 @@ G0 to G13 are done and logged. What is left, from PARITY.md and the logs above:
 ### 2026-12-11 · Verification and parity
 
 [PARITY_LOOP P1](PARITY_LOOP.md) fixes catalogue and pixel checks, Skydex identifier matching and the saved results shown in Records. See that log for the running-app comparison and blind counts.
+
+### 2026-12-11 · Live survey checks
+
+[PARITY_LOOP P2](PARITY_LOOP.md) adds live controls and corrects SPHEREx, NED, IJspeert and radio queries. Archive errors remain visible.

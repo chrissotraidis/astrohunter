@@ -11,6 +11,7 @@ import numpy as np
 
 from . import verify
 from .project import Project
+from . import tap
 
 GAIA_TAP = "https://gea.esac.esa.int/tap-server/tap/sync"
 ALERCE_API = "https://api.alerce.online/ztf/v1/objects/"
@@ -55,7 +56,7 @@ def gaia_dr4_tap(
                     "mpc_astcat_warning": MPC_GAIA_DR4_WARNING,
                 }
             raw = r.content
-            data = r.json()
+            rows = tap.rows(r, "source_id")
     except (httpx.HTTPError, ValueError) as exc:
         return {
             "status": "could_not_check",
@@ -69,13 +70,9 @@ def gaia_dr4_tap(
         if p.path("PROJECT.md").exists():
             verify.record_egress(p, "gaia-tap", len(raw), queries=1)
 
-    cols = [m.get("name", f"c{i}") for i, m in enumerate(data.get("metadata") or [])]
-    rows = []
-    for row in data.get("data") or []:
-        rec = dict(zip(cols, row))
+    for rec in rows:
         if "source_id" in rec and rec["source_id"] is not None:
             rec["source_id"] = str(rec["source_id"])  # never round 64-bit Gaia IDs
-        rows.append(rec)
 
     return {
         "status": "matched" if rows else "no_match",
@@ -118,7 +115,9 @@ def rubin_broker_search(
         if p.path("PROJECT.md").exists():
             verify.record_egress(p, f"broker-{name}", len(raw), queries=1)
 
-    items = data.get("items", []) if isinstance(data, dict) else (data if isinstance(data, list) else [])
+    items = data.get("items") if isinstance(data, dict) else data
+    if not isinstance(items, list):
+        return {"status": "could_not_check", "broker": name, "error": "Unexpected broker response"}
     return {
         "status": "matched" if items else "no_match",
         "broker": name,
@@ -156,6 +155,8 @@ def ztf_hats_query(
             verify.record_egress(p, "irsa-ztf", len(text.encode("utf-8")), queries=1)
 
     lines = [l.strip() for l in text.splitlines() if l.strip() and not l.startswith("#")]
+    if not lines or "mjd" not in lines[0].split(","):
+        return {"status": "could_not_check", "error": "Missing ZTF time column"}
     if len(lines) < 2:
         return {"status": "no_match", "epochs": 0, "by_filter": {}, "source": "IRSA ZTF"}
 

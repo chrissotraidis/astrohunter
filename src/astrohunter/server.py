@@ -1260,7 +1260,7 @@ def desi_spectrum(ra: float, dec: float, radius_arcsec: float = 5.0, table: str 
 
 @tool
 def lotss_cone(ra: float, dec: float, radius_arcsec: float = 30.0, survey: str = "lotss", project: str = "") -> dict:
-    """Cross-match LoTSS or RACS-low radio catalogues (VizieR) within radius_arcsec of (ra, dec)."""
+    """Cross-match LoTSS (VizieR) or RACS-low2 (CASDA) within radius_arcsec of (ra, dec)."""
     from . import spectra_radio
     return spectra_radio.lotss_cone(ra, dec, radius_arcsec=radius_arcsec, survey=survey, project=project or None)
 
