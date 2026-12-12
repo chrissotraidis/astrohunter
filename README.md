@@ -136,7 +136,7 @@ These rules live in the tools, so they hold whichever model is running.
 - **Predict, then look.** A prediction is sealed before the later data is opened, and cannot change afterwards.
 - **Too little data is its own answer.** A window without enough observations gets no verdict, and a dip shallower than three times the noise around it is marked as within the noise.
 - **Two reductions of one sector are one observation.**
-- **A different model gives the second opinion,** from the same evidence, without seeing the first.
+- **A different model gives the second opinion,** from the same evidence, without seeing the first. An opinion examines supplied measurements. G8 requires separate replication. Older automatic G8 results based on agreement alone now appear as untested. Regenerate old verification reports to see this change.
 - **Nothing is called a discovery.** A record says what was searched and what matched.
 - **A person decides and a person sends.** AstroHunter drafts reports for ExoFOP, the Transient Name Server or the Minor Planet Center, and never sends one itself.
 - **Every file is kept with its SHA-256,** so a case replays byte for byte on another Mac.

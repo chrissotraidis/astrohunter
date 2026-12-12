@@ -37,7 +37,12 @@ struct SkyCase {
     var gates: [VerificationGate] {
         let stored = verification["gates"] as? [String: JSON] ?? [:]
         return Self.gateOrder.map { entry in
-            let g = stored[entry.id] ?? [:]
+            var g = stored[entry.id] ?? [:]
+            // Older snapshots counted opinions on supplied measurements as independent replication.
+            if entry.id == "G8", (g["recorded"] as? String ?? "").isEmpty,
+               (g["measured"] as? JSON)?["opinions"] != nil {
+                g = ["summary": "Second opinion received. Independent replication is still untested."]
+            }
             let raw = (g["status"] as? String ?? "untested").lowercased()
             let st = ["passed", "failed", "untested"].contains(raw) ? raw : "untested"
             return VerificationGate(

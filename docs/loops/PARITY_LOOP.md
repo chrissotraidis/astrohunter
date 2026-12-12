@@ -190,3 +190,11 @@ Compared Dighouse d299c1b's Windows test picker and scorecard with the Mac astro
 [Local chat](parity/desktop-local.png) used the existing Ollama server on 127.0.0.1 port 11434 with llama3.2:latest. Sent an empty test project's eight gate summaries and asked for G1. The reply said all were untested. Recorded one call, 182 input tokens, 13 output tokens and zero dollars. The Windows 11 VM still reports invalid. These are Mac-hosted preview checks.
 
 QA passed with 169 offline tests and 43 Swift tests including rendering. The local Mac bundle passed strict signature verification.
+
+### 2026-12-11 · P25 Second opinions and G8
+
+Reproduced a false pass when a model returned the string "false". It was converted to true. The same model ID under a second name also counted twice. Tested seven malformed replies, an alias and simultaneous replies. Validate the response fields and recheck the model ID and display name under the write lock. This detects matching identifiers and labels. It cannot establish the underlying identity of different model endpoints. A legacy value already converted to a Boolean cannot be reconstructed from the stored opinion.
+
+A local Qwen 3.5 4B vision call on a disposable copy of the WISE 0855 motion replay labelled it a stellar outburst. That interpretation is unsupported by this test. The old code marked G8 passed on the basis of one sealed prediction, 72 observation hashes and that agreement. The model saw the measurements and was asked to avoid recomputing them. The research brief requires independent replication. The revised [Mac Records](parity/opinion-replication.png) opened the same snapshot and showed one opinion and eight untested gates. Python also ignores old automatic G8 results. Previously exported reports need regeneration. No prompt, measurement, screening, baseline or original project was changed.
+
+Replayed the saved opinion fields in a separate project. The verification report retained the opinion and marked G8 untested. Checked that changing a prediction still stops evaluation. The final Python suite passed 181 offline tests including the desktop flow. All 44 Swift tests and 19 live controls passed. The local Mac bundle passed strict signature verification. The desktop preview also reached Ready on macOS with a fresh locked environment, no development packages, Python 3.12.14 and Tk 9.0.

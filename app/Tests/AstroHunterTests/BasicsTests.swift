@@ -616,3 +616,17 @@ extension BasicsTests {
         XCTAssertEqual(ToolGuide.describe("desi_spectrum", [:]).1, "DESI redshifts")
     }
 }
+
+extension BasicsTests {
+    func testLegacyOpinionAloneNeverDisplaysAsIndependentReplication() throws {
+        var record = SkyCase()
+        var gate: JSON = ["status": "passed", "recorded": "", "measured": ["opinions": 1]]
+        record.verification = ["gates": ["G8": gate]]
+        let old = try XCTUnwrap(record.gates.first { $0.id == "G8" })
+        XCTAssertEqual(old.status, "untested")
+        XCTAssertTrue(old.summary.contains("replication"))
+        gate["recorded"] = "2026-12-11"
+        record.verification = ["gates": ["G8": gate]]
+        XCTAssertEqual(record.gates.first { $0.id == "G8" }?.status, "passed")
+    }
+}
