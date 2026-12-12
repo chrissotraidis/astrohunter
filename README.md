@@ -311,7 +311,7 @@ For Lasair set ASTROHUNTER_LASAIR_TOKEN before launching the tools. ALeRCE searc
 
 [Optional science checks](docs/SCIENCE.md) use two isolated environments for KBMOD, HelioLinC, LEO-Vetter, TRICERATOPS, transit least squares, Photutils and adam_core. Their results never pass a gate. The same tool can inspect one public NEOWISE Parquet or ZTF DR24 HATS file at a time. The separate IRSA cone queries search by position. Roman and SPHEREx check the returned byte range before accepting a slice.
 
-**Windows source preview.** [Setup and limits](windows/README.md) for project browsing, TESS downloads, sealed transit and NEOWISE motion predictions, reveals, blink playback, verification records, single and multi-target catalogue review and individual Undo, light curves, CSV export and local questions. Windows launch still needs verification.
+**Windows source preview.** [Setup and limits](windows/README.md) for project browsing, TESS downloads, sealed transit and NEOWISE motion predictions, reveals, blink playback, blind review and baseline comparison, verification records, single and multi-target catalogue review and individual Undo, light curves, CSV export and local questions. Windows launch still needs verification.
 
 **Find a tool.** In Settings → Tools, search the 79 shared tools by name or description. [Searching for `tess_`](docs/loops/parity/tool-search.png) shows both image tools and two catalogue and validation checks. Ten desktop-only actions, including decisions and second opinions, stay outside the shared list.
 

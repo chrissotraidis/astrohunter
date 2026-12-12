@@ -495,3 +495,7 @@ Added bounded partition samples for NEOWISE and ZTF DR24. Corrected Roman and SP
 ### 2026-12-11 · DESI spectra
 
 [P23](PARITY_LOOP.md) adds selected DESI DR1 spectra to the redshift tool through NOIRLab SPARCL. Spectrum failures remain separate from catalogue matches.
+
+### 2026-12-11 · Desktop blind review and local chat
+
+[P24](PARITY_LOOP.md) adds the twelve-case blind review to the source preview, with separate baseline confirmation. Checked chat with a running local model on macOS.
