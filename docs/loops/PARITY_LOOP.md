@@ -218,3 +218,10 @@ Verified the checksum and ZIP contents on Mac, including 266 x64 binaries and 43
 Windows CI now extracts to a path containing spaces and runs the packaged launcher with --check. The local Windows 11 VM still reports invalid. Native Windows launch, dialogs, display scaling, local model and Mac handover remain open.
 
 QA passed with 186 offline tests and 45 Swift tests including rendering.
+
+### 2026-12-12 · Public-release polish (Records, Data, README and CHANGELOG)
+
+- Surfaced inline **Left out / excluded** and **Corrections & superseded conclusions** sections inside the `Verification gates (G1–G8)` card in `SkyRecordsView`, added a clean empty-state panel under `By sector` in `SkyDataView`, classified Roman WFI, DESI, and SPHEREx files in `SkyDataView.kind(_:)` (with unit checks in `BasicsTests.swift`), and updated `Engine.swift` fallback `clientInfo.version` strings to `0.5.0`.
+- Updated `CHANGELOG.md` (`0.5.0`) to cover all `PARITY_LOOP` (`P1`–`P27`) Mac, live-archive, science-tool, and Windows preview work; expanded `README.md` (`Open data` table, `Inside a project` `case/` layout, and structured sections under `For developers`).
+- Verified visually in `AstroHunterTest.app` at 1440 × 900 Night (`docs/loops/wave/records-gates-night.png`, `docs/loops/wave/data-drafts-night.png`, operator `"Codex (test operator)"`).
+- **Checked:** `app/scripts/qa.sh` (`185` offline tests passed, `1` Tk GUI opt-in skipped; `swift build` `0` warnings; `45` Swift tests executed, `1` render opt-in skipped, `0` failures), `uv run pytest -m live -q` (`19/19` live archive tests passed), Python 3.11 `compileall`, `pip-audit` (`0` known vulnerabilities), `bundle.sh` & `test-copy.sh`, and `scripts/check_human_authors.sh`.

@@ -173,9 +173,14 @@ TIC 1504460/
 │   ├── reveals/         what each window showed when the held-back data opened
 │   ├── windows/         the points of each reduction around each window
 │   ├── checks.json      catalogue and archive checks: matched, no match, could not check
+│   ├── verification.json   G1–G8 verification gates (passed, failed, untested) and caveats
+│   ├── corrections.json dated corrections and superseded conclusions
+│   ├── excluded.json    items explicitly left out of a claim
+│   ├── egress.json      logged archive query/byte totals and candidate cap
 │   ├── opinions.json    second opinions from other models
 │   ├── marks.json       your own marks on light curves and blinks
-│   └── decisions.json   who decided what, when and why
+│   ├── decisions.json   who decided what, when and why (including withdrawn entries)
+│   └── follow-ups.json  local history of reports sent, replies and observations
 ├── notes/               run summaries and a dated log of every step
 ├── sources/             every paper and page read
 ├── reports/             the search report, share cards and drafts only you send
@@ -268,14 +273,18 @@ SPHEREx searches use image footprints. Radio checks use LoTSS through VizieR and
 
 | Archive | What AstroHunter uses |
 |---|---|
-| [MAST](https://archive.stsci.edu/missions-and-data/tess/data-products) | TESS light curves (SPOC and QLP), target pixel files and data validation reports; Kepler and K2 light curves |
-| [IRSA](https://irsa.ipac.caltech.edu/) | NEOWISE single exposures in W2, 2014 to 2024; ZTF light curves |
-| [Gaia DR3](https://gea.esac.esa.int/archive/) via [VizieR](https://vizier.cds.unistra.fr/) | The stars around a target, drawn on its pixels |
-| [SIMBAD](https://simbad.cds.unistra.fr/simbad/) and VizieR | What is known about a star, the variable star index and the TESS eclipsing binaries |
-| [NASA Exoplanet Archive](https://exoplanetarchive.ipac.caltech.edu/) and [ExoFOP](https://exofop.ipac.caltech.edu/tess/) | Known planets, TESS candidates and their follow-up |
-| [CDS HiPS](https://aladin.cds.unistra.fr/hips/) and [Aladin Lite](https://aladin.cds.unistra.fr/AladinLite/) | The zoomable DSS2 sky |
-| [IMCCE SkyBoT](https://ssp.imcce.fr/webservices/skybot/) | Known asteroids near a position at a date |
-| [arXiv](https://arxiv.org/) and [OpenAlex](https://openalex.org/) | The published papers |
+| [MAST](https://archive.stsci.edu/missions-and-data/tess/data-products) | TESS light curves (SPOC and QLP), target pixel files, calibrated full-frame images, TESScut series and data validation reports; Kepler and K2 light curves; Pan-STARRS1 stack cutouts |
+| [Roman WFI (STScI S3)](https://archive.stsci.edu/missions-and-data/roman) | Public commissioning L2–L4 data over anonymous HTTPS/S3 with byte-range reads and STScI dataset caveats (MPC code `289`) |
+| [IRSA](https://irsa.ipac.caltech.edu/) | NEOWISE single exposures in W2 (2014–2024), SPHEREx DR1 spectral footprints and byte-range reads (MPC code `288`), and ZTF light curves / HATS |
+| [ESA Gaia](https://gea.esac.esa.int/archive/) & [VizieR](https://vizier.cds.unistra.fr/) | Gaia DR3 and DR4 TAP sources (keeping Gaia DR3 `astCat` for MPC drafts), nearby stars on TESS pixels, VSX, Prša 2022 and IJspeert 2024 TESS eclipsing binaries, and LoTSS radio |
+| [NOIRLab Data Lab](https://datalab.noirlab.edu/) | DECam NSC DR2 single-epoch precovery measurements and DESI DR1 redshift tables & SPARCL coadded spectra |
+| [SIMBAD](https://simbad.cds.unistra.fr/simbad/) & [NASA/IPAC NED](https://ned.ipac.caltech.edu/) | Known stellar and extragalactic objects, paired with control queries |
+| [NASA Exoplanet Archive](https://exoplanetarchive.ipac.caltech.edu/) & [ExoFOP](https://exofop.ipac.caltech.edu/tess/) | Known planets, TESS Objects of Interest and follow-up records |
+| [CASDA](https://data.csiro.au/) | RACS-low2 radio cross-matching |
+| [CDS HiPS](https://aladin.cds.unistra.fr/hips/) & [Aladin Lite](https://aladin.cds.unistra.fr/AladinLite/) | The zoomable DSS2 sky |
+| [IMCCE SkyBoT](https://ssp.imcce.fr/webservices/skybot/), [MPC](https://minorplanetcenter.net/) & [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/) | Known solar system objects and ground/space-observer ephemerides (`500@-211` Roman, `500@-288` SPHEREx) |
+| [ALeRCE](https://alerce.science/) & [Lasair](https://lasair-lsst.lsst.ac.uk/) | Public ZTF/Rubin alert broker searches |
+| [arXiv](https://arxiv.org/), [OpenAlex](https://openalex.org/), [TNS](https://www.wis-tns.org/) & [Skydex](https://skydex.org/) | Published papers, prior transient reports and community overlap checks |
 
 Please cite the archives and missions whose data you use. Each project's Notes list them.
 
@@ -301,23 +310,26 @@ app/scripts/test-copy.sh         # a copy with its own settings and projects, to
 app/scripts/qa.sh                # every check in one command
 ~~~
 
-In **Toolbox → What it can read**, click the sky to estimate TESS coverage. Zoom up to 8×, drag to pan and click the scale to reset. Use Layers to toggle TESS shading, the ecliptic and Milky Way, or project stars. The two-degree grid cannot establish whether a particular star has observations. Check the archive for that.
+### Mac workflows and exports
 
-On the Mac, **Review decisions** opens from Home or Sky. Select individual targets with exact TIC matches from the eclipsing binary or TOI catalogue, check the evidence, give a reason and press **Agree** to record them as known objects. Only measured, revealed cases qualify. A catalogue entry alone cannot explain a signal. Use **Open** to inspect a target separately. **Undo** withdraws your latest decision and keeps the history in Records. Regenerate any earlier reports after a change. The app’s direct connection has two additional tools for decisions. The standard MCP server omits both.
+- **Toolbox → What it can read:** click the sky to estimate TESS coverage. Zoom up to 8×, drag to pan and click the scale to reset. Use Layers to toggle TESS shading, the ecliptic and Milky Way, or project stars. The two-degree grid cannot establish whether a particular star has observations; check the archive for that.
+- **Review decisions:** opens from Home or Sky. Select individual targets with exact TIC matches from the eclipsing binary or TOI catalogue, check the evidence, give a reason and press **Agree** to record them as known objects. Only measured, revealed cases qualify. **Undo** withdraws your latest decision and keeps the history in Records. Regenerate any earlier reports after a change. The app's direct connection holds the two decision tools; the standard MCP server omits both.
+- **Data → All projects CSV:** saves one row per sidebar project to a file you choose (kept out of individual reports). Updates verify the signing team, app identifier and release version before automatic or manual installation.
+- **Project history:** Sources shows the latest finding for a title while the read log preserves earlier entries. Run summaries saved in the same minute receive distinct filenames and index entries.
+- **Find a tool:** in Settings → Tools, search the 79 shared tools by name or description ([example search for `tess_`](docs/loops/parity/tool-search.png)). Ten desktop-only actions, including decisions and second opinions, stay outside the shared list.
 
-On the Mac, **Data → All projects CSV** saves one row per sidebar project to a file you choose. The combined file stays out of individual reports. Updates check the signing team, app identifier and release version before automatic or manual installation.
+### Optional science checks and archive access
 
-For Lasair set ASTROHUNTER_LASAIR_TOKEN before launching the tools. ALeRCE searches ZTF. Python 3.12 or later uses the public NOIRLab SQL service for DESI and DECam. Python 3.11 retains the TAP path, which was unavailable in the latest check. DECam matches require both the linked NSC object position and its measurement in the cone. This can miss unlinked or fast-moving sources.
+- [Optional science checks](docs/SCIENCE.md) run in two isolated environments for KBMOD, HelioLinC, LEO-Vetter, TRICERATOPS, transit least squares, Photutils and `adam_core` (results never auto-pass a gate). The same tool inspects one public NEOWISE Parquet or ZTF DR24 HATS partition at a time, and Roman/SPHEREx verify returned HTTP byte ranges before accepting a slice.
+- For Lasair set `ASTROHUNTER_LASAIR_TOKEN` before launching the tools. ALeRCE searches ZTF. Python 3.12 or later uses the public NOIRLab SQL service for DESI and DECam (DECam matches require both the linked NSC object position and its measurement in the cone, which can miss unlinked or fast-moving sources).
 
-[Optional science checks](docs/SCIENCE.md) use two isolated environments for KBMOD, HelioLinC, LEO-Vetter, TRICERATOPS, transit least squares, Photutils and adam_core. Their results never pass a gate. The same tool can inspect one public NEOWISE Parquet or ZTF DR24 HATS file at a time. The separate IRSA cone queries search by position. Roman and SPHEREx check the returned byte range before accepting a slice.
+### Windows x64 preview
 
-**Windows x64 preview.** Build an unsigned portable ZIP with `uv run python windows/package.py` or run from source. The ZIP includes Python and Tk. [Setup and limits](windows/README.md) for project browsing, notes, source history, local verification reports, findings exports, TESS downloads, sealed transit and NEOWISE motion predictions, reveals, blink playback, blind review and baseline comparison, verification records, single and multi-target catalogue review and individual Undo, light curves, CSV export and local questions. Windows launch still needs verification.
+Build an unsigned portable ZIP with `uv run python windows/package.py` or run from source. The ZIP bundles Python and Tk. See [windows/README.md](windows/README.md) for setup and limits (project browsing, notes, source history, local verification reports, findings exports, TESS downloads, sealed transit and NEOWISE motion predictions, reveals, blink playback, blind review and baseline comparison, verification records, catalogue review with Undo, light curves, CSV export and local chat). Native Windows launch still needs verification on a Windows machine.
 
-**Project history.** Sources shows the latest finding for a title. The read log preserves earlier entries. Run summaries saved in the same minute now have distinct filenames and index entries.
+### Command line and MCP
 
-**Find a tool.** In Settings → Tools, search the 79 shared tools by name or description. [Searching for `tess_`](docs/loops/parity/tool-search.png) shows both image tools and two catalogue and validation checks. Ten desktop-only actions, including decisions and second opinions, stay outside the shared list.
-
-**Without the app.** `uv run astrohunter-tools` starts the MCP server so Claude Code, Codex, or any MCP harness can use the 79 shared tools (covering G1–G8 verification gates, paired control queries, Roman WFI anonymous S3, SPHEREx DR1, Gaia DR3/DR4, Pan-STARRS1, DECam/NSC precovery, DESI, LoTSS/RACS, and human-gated Skydex/ADES/SARC/TNS local draft writers), and `uv run astrohunter-agent --model openai/gpt-6-luna "Check TIC 1504460"` runs a standalone provider-agnostic agent loop over the official OpenAI, Anthropic, or local OpenAI-compatible APIs with spend caps. The agent's guide is [skills/astrohunter/SKILL.md](skills/astrohunter/SKILL.md).
+`uv run astrohunter-tools` starts the MCP server so Claude Code, Codex, or any MCP harness can use the 79 shared tools (covering G1–G8 verification gates, paired control queries, Roman WFI anonymous S3, SPHEREx DR1, Gaia DR3/DR4, Pan-STARRS1, DECam/NSC precovery, DESI DR1 / SPARCL, LoTSS / RACS-low2, and human-gated Skydex/ADES/SARC/TNS local draft writers), and `uv run astrohunter-agent --model openai/gpt-6-luna "Check TIC 1504460"` runs a standalone provider-agnostic agent loop over the official OpenAI, Anthropic, or local OpenAI-compatible APIs with spend caps. The agent's guide is [skills/astrohunter/SKILL.md](skills/astrohunter/SKILL.md).
 
 **Where things are.** [docs/DESIGN.md](docs/DESIGN.md) covers the look, [docs/QA.md](docs/QA.md) the checks and the release steps, and [docs/loops](docs/loops) the build and visual plans with what was checked in the running app. [docs/PARITY.md](docs/PARITY.md) compares AstroHunter with [Dighouse](https://github.com/chrissotraidis/dighouse), its sister app for open archaeology, whose layout and way of checking finds it shares. The research behind the first star is in [research/](research), and replays with `uv run --python 3.11 --with numpy==2.4.6 --with astropy==8.0.3 python research/window_check.py --cache .cache/tess`. Rules for agents working here are in [AGENTS.md](AGENTS.md).
 

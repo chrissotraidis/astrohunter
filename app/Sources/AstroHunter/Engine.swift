@@ -103,7 +103,7 @@ final class ToolsClient {
         process = p
         input = stdin.fileHandleForWriting
         do {
-            let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.4.0"
+            let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.5.0"
             _ = try await request("initialize", [
                 "protocolVersion": "2024-11-05",
                 "capabilities": [:] as JSON,
@@ -288,7 +288,7 @@ final class Engine: ObservableObject {
         input = stdin.fileHandleForWriting
         do {
             // The experimental API is needed to read chats the engine stores page by page.
-            _ = try await request("initialize", ["clientInfo": ["name": "astrohunter", "title": "AstroHunter", "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.2.1"],
+            _ = try await request("initialize", ["clientInfo": ["name": "astrohunter", "title": "AstroHunter", "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.5.0"],
                                                  "capabilities": ["experimentalApi": true]])
             send(["method": "initialized"])
             let who = try await request("account/read")

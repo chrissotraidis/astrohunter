@@ -290,6 +290,40 @@ struct SkyRecordsView: View {
                     }
                     .padding(.horizontal, 14).padding(.vertical, 10)
                 }
+                if !sky.excluded.isEmpty {
+                    Hairline()
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Left out / excluded").font(.system(size: 12 * Theme.scale, weight: .semibold)).foregroundStyle(Theme.dim)
+                        ForEach(Array(sky.excluded.enumerated()), id: \.offset) { _, ex in
+                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                Text(ex["item"] as? String ?? "Item").font(.system(size: 12 * Theme.scale, weight: .medium))
+                                Text(ex["reason"] as? String ?? "").font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.dim)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 14).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading)
+                }
+                if !sky.corrections.isEmpty {
+                    Hairline()
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Corrections & superseded conclusions").font(.system(size: 12 * Theme.scale, weight: .semibold)).foregroundStyle(Theme.dim)
+                        ForEach(Array(sky.corrections.enumerated()), id: \.offset) { _, cor in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(cor["what_changed"] as? String ?? "").font(.system(size: 12 * Theme.scale, weight: .medium))
+                                    .fixedSize(horizontal: false, vertical: true)
+                                let prev = cor["previous_claim"] as? String ?? ""
+                                let next = cor["updated_claim"] as? String ?? ""
+                                if !prev.isEmpty || !next.isEmpty {
+                                    Text("\(prev.isEmpty ? "—" : prev) → \(next.isEmpty ? "—" : next)")
+                                        .font(.system(size: 11.5 * Theme.scale)).foregroundStyle(Theme.faint)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 14).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading)
+                }
                 if queries > 0 || !sky.corrections.isEmpty || !sky.excluded.isEmpty {
                     Hairline()
                     HStack(spacing: 14) {
@@ -320,12 +354,16 @@ struct SkyDataView: View {
     @State private var drafting = false
     @State private var followUp = false
 
-    /// What kind of file an observation is, from its id: a light curve, target pixels, or an image.
-    private static func kind(_ o: JSON) -> (name: String, icon: String, color: Color) {
+    /// What kind of file an observation is, from its id and instrument.
+    static func kind(_ o: JSON) -> (name: String, icon: String, color: Color) {
         let id = o["id"] as? String ?? ""
+        let inst = (o["instrument"] as? String ?? "").uppercased()
         if o["reduction"] as? String == "Calibrated FFI" { return ("Full frame", "photo", Theme.sky) }
         if id.hasSuffix("PIXELS") { return ("Target pixels", "square.grid.3x3.fill", Theme.amber) }
-        if (o["instrument"] as? String ?? "").uppercased().contains("WISE") { return ("Image", "photo", Theme.sky) }
+        if inst.contains("ROMAN") { return ("Roman WFI", "sparkles", Theme.sky) }
+        if inst.contains("DESI") { return ("DESI spectrum", "waveform", Theme.tan) }
+        if inst.contains("SPHEREX") { return ("SPHEREx spectrum", "waveform", Theme.tan) }
+        if inst.contains("WISE") { return ("Image", "photo", Theme.sky) }
         return ("Light curve", "waveform.path.ecg", Theme.green)
     }
 
@@ -357,13 +395,20 @@ struct SkyDataView: View {
                             .buttonStyle(SecondaryButton())
                     }
                     VStack(spacing: 0) {
-                        ForEach(Array(groups.enumerated()), id: \.offset) { i, group in
-                            if i > 0 { Hairline() }
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(group.title).font(.system(size: 13 * Theme.scale, weight: .semibold))
-                                ForEach(Array(group.files.enumerated()), id: \.offset) { _, f in fileRow(f) }
+                        if groups.isEmpty {
+                            Text("No archive files downloaded yet. Ask the agent to fetch observations, or start an example from Toolbox.")
+                                .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(.horizontal, 14).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
+                        } else {
+                            ForEach(Array(groups.enumerated()), id: \.offset) { i, group in
+                                if i > 0 { Hairline() }
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Text(group.title).font(.system(size: 13 * Theme.scale, weight: .semibold))
+                                    ForEach(Array(group.files.enumerated()), id: \.offset) { _, f in fileRow(f) }
+                                }
+                                .padding(.horizontal, 14).padding(.vertical, 10)
                             }
-                            .padding(.horizontal, 14).padding(.vertical, 10)
                         }
                     }
                     .panel()
