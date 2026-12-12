@@ -195,7 +195,8 @@ def record_results(p: Project, pid: str, results: list[dict], method: str) -> di
 def load(p: Project) -> dict:
     """The whole case, with every prediction checked against its seal."""
     return {"target": _read(_path(p, "target.json")), "observations": observations(p),
-            "predictions": predictions(p), "reveals": reveals(p), "decisions": decisions(p), "marks": marks(p)}
+            "predictions": predictions(p), "reveals": reveals(p), "decisions": decisions(p), "marks": marks(p),
+            "follow_up": _read(_path(p, "follow-up.json"), [])}
 
 
 WINDOW_STATES = {
@@ -509,3 +510,45 @@ def blink_mark(prediction_id: str, season_index: int, xy: list[float], note: str
              "xy": [round(float(v), 2) for v in xy], "track_xy": None if track_xy is None else [round(float(v), 2) for v in track_xy],
              "offset_pixels": None if offset_pixels is None else round(float(offset_pixels), 2),
              "note": note.strip(), "by": by.strip(), "marked": _now()}
+
+
+def follow_up(p: Project, action: str, file: str, sha256: str, by: str, note: str, revision: str) -> dict:
+    """Log what a person did elsewhere. A reply stays tied to the version they submitted."""
+    path = _path(p, "follow-up.json")
+    with p.locked("case-follow-up"):
+        history = _read(path, [])
+        reports = []
+        folder = p.path("reports")
+        if folder.is_dir() and folder.resolve() == folder:
+            for f in sorted(folder.iterdir()):
+                if f.suffix.lower() in {".md", ".psv", ".json", ".txt"} and not f.is_symlink() and f.is_file():
+                    with f.open("rb") as stream:
+                        reports.append({"file": f.name, "sha256": hashlib.file_digest(stream, "sha256").hexdigest()})
+        state = {"reports": reports, "history": history, "revision": _digest({"history": history})}
+        if action == "read":
+            return state
+        if revision != state["revision"]:
+            raise ValueError("Project history changed. Reopen the follow-up to see it.")
+        if action not in ("submitted", "reply", "observed", "undo"):
+            raise ValueError("Choose an event to record locally.")
+        if not by.strip() or not note.strip():
+            raise ValueError("A follow-up needs your name and a note.")
+        active = [e for e in history if e["file"] == file and e["sha256"] == sha256 and "undone_at" not in e]
+        submitted = any(e["action"] == "submitted" for e in active)
+        if action == "undo":
+            if not active or active[-1]["by"] != by.strip():
+                raise ValueError("Only the name on the last entry can undo it.")
+            active[-1].update(undone_at=_now(), undo_reason=note.strip())
+        elif action == "reply":
+            if not submitted:
+                raise ValueError("Record the submission first.")
+        elif {"file": file, "sha256": sha256} not in reports:
+            raise ValueError("The report changed or is missing. Reopen the follow-up before recording it.")
+        elif action == "submitted" and submitted:
+            raise ValueError("This report version already has a submission.")
+        if action != "undo":
+            history.append(dict(action=action, file=file, sha256=sha256, by=by.strip(), note=note.strip(), recorded=_now()))
+        state["revision"] = _digest({"history": history})
+        _write(path, history)
+    commit(p.root, f"Report follow-up: {action} by {by.strip()}")
+    return state

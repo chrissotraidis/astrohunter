@@ -145,6 +145,8 @@ AstroHunter cannot confirm a planet or a brown dwarf. That takes telescope time 
 
 **Test it blind** keeps separate runs even when they finish in the same minute. A case takes one signed answer. A partial run or a failed archive check cannot replace the baseline. Only the desktop connection offers scorecard review, baseline changes, practice, second opinions and target decisions.
 
+**Data → Report follow-up** keeps a local history of past submissions, replies and observations. Choose a report version and write a note. The app saves the report name and SHA-256 with your name and the time. If a report changes, choose the earlier version to log a reply to it. Enter a reason to undo your own latest entry on that version. These notes travel with a handover. Nothing is sent.
+
 ## Inside a project
 
 Each project is one folder in ~/AstroHunter, with its own git history. You can read it in Finder or any editor, send it to a colleague, or carry it on with another agent. The project's overview in the app lists the same files, and each row opens the place in the app that shows it.

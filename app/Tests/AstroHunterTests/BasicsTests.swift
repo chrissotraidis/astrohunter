@@ -4,6 +4,17 @@ import XCTest
 /// The day-one basics that can be checked without the window: telling versions apart, and keeping locations out of
 /// a problem report.
 final class BasicsTests: XCTestCase {
+    func testReportVersionsKeepEarlierRepliesSeparate() {
+        let current = ReportFollowUp.Version(file: "sample.md", sha256: "new")
+        let old = ReportFollowUp.Version(file: "sample.md", sha256: "old")
+        let entry = ReportFollowUp.Event(file: old.file, sha256: old.sha256, action: "submitted",
+                                         by: "Test", note: "Test", recorded: "Today", undo_reason: nil)
+        let log = ReportFollowUp.Log(reports: [current], history: [entry], revision: "1")
+        XCTAssertEqual(log.choices, [current, old])
+        XCTAssertTrue(log.submitted(old))
+        XCTAssertFalse(log.submitted(current))
+    }
+
     func testSkyZoomAndPanKeepCoordinatePickingAligned() throws {
         let size = CGSize(width: 650, height: 300)
         let base = SkyMap.frame(in: size)

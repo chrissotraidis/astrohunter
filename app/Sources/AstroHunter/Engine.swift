@@ -458,7 +458,7 @@ final class Engine: ObservableObject {
     func callTool(_ tool: String, _ arguments: JSON) async throws -> String {
         let desktopOnly = ["decide_target", "review_target", "ask_sky_opinion", "run_scorecard",
                            "review_scorecard_case", "record_scorecard_baseline", "new_practice",
-                           "answer_practice", "practice_history"]
+                           "answer_practice", "practice_history", "report_follow_up"]
         if toolsClient.ready || !ready || desktopOnly.contains(tool) {
             let reply = try await toolsClient.callTool(tool, arguments)
             directToolsReady = toolsClient.ready

@@ -98,3 +98,11 @@ A second run in the same minute could erase the first run and all its reviews. C
 The 500 ppm injection measured 0.253 ppt against local noise of 0.448 ppt. The quiet window measured 0.577 ppt against 0.510 ppt. As a sensitivity check, sample TIC 1504460 from the first whole BTJD in the pinned file every three event durations (nine hours), omitting centres within nine hours of any injection, quiet or artefact test centre. Of 61 additional windows with usable depths and noise, 2 cleared three times the local noise. At the injection's ratio of about 0.565, 18 cleared it. These windows share a light curve and have no ground-truth labels. This checks the cost of changing the cutoff, not a false alarm rate. Left the screen and the saved baseline unchanged.
 
 Mac QA passed with 142 offline and 39 Swift tests. Run 2026-12-11-2241 found 7/8, missed 0/8, falsely promoted 0/3 and abstained on 4/12. No check reported an archive failure. No human reviews on this run. The saved baseline remains at 8/8 found, 0/8 missed, 1/3 falsely promoted and 2/12 abstentions. The baseline SHA-256 was identical before and after the run. The current screen still falls short on recovery and abstentions.
+
+### 2026-12-11 · P13 follow-up after a report
+
+Compared Dighouse d299c1b's What happened next and [AstroHunter's report history](parity/follow-up.png) at 1440 × 900 and 1280 × 800 in isolated projects. The Dighouse fixture had a synthetic lead. AstroHunter links events to a file and its SHA-256 instead of changing a target decision. The Mac test operator logged a simulated submission, logged a response, withdrew it with a reason and reopened the sheet. Nothing was submitted. A zip made with the app's exclusion patterns preserved both the report and history byte for byte. The fixture had no archive files. No private state was included.
+
+The Python tests exercise observation logging, stale history, the signer check, a replaced and deleted report, and invalid event types. The Swift test distinguishes versions of the same file. The shared connection still has 77 tools. Direct desktop inspection showed 87.
+
+QA passed with 144 offline, 40 Swift and 17 live archive tests. The local release bundle built and passed strict signature verification.
