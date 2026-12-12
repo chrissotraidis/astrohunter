@@ -591,6 +591,11 @@ final class BasicsTests: XCTestCase {
         XCTAssertEqual(loaded.excluded.count, 1)
         XCTAssertEqual(loaded.egress["queries"] as? Int, 4)
         XCTAssertEqual(ToolGuide.describe("write_verification_report", [:]).0, "doc.text.magnifyingglass")
+        XCTAssertEqual(SkyDataView.kind(["instrument": "Roman WFI"]).name, "Roman WFI")
+        XCTAssertEqual(SkyDataView.kind(["instrument": "DESI"]).name, "DESI spectrum")
+        XCTAssertEqual(SkyDataView.kind(["instrument": "SPHEREx"]).name, "SPHEREx spectrum")
+        XCTAssertEqual(SkyDataView.kind(["reduction": "Calibrated FFI"]).name, "Full frame")
+        XCTAssertEqual(SkyDataView.kind(["id": "TESS-S0089-PIXELS"]).name, "Target pixels")
     }
 }
 
