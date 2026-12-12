@@ -318,6 +318,7 @@ struct SkyDataView: View {
     @State private var note = ""
     @State private var draftNote = ""
     @State private var drafting = false
+    @State private var followUp = false
 
     /// What kind of file an observation is, from its id: a light curve, target pixels, or an image.
     private static func kind(_ o: JSON) -> (name: String, icon: String, color: Color) {
@@ -372,6 +373,8 @@ struct SkyDataView: View {
                         Flow(spacing: 8) {
                             Button("Verification report") { Task { await runLocalDraft("write_verification_report", label: "Verification report") } }
                                 .buttonStyle(SecondaryButton()).disabled(drafting || !app.engine.toolsReady)
+                            Button("Report follow-up") { followUp = true }
+                                .buttonStyle(SecondaryButton()).disabled(drafting || !app.engine.toolsReady)
                             Button("Skydex draft") { Task { await runLocalDraft("write_skydex_finding", extra: ["kind": "candidate"], label: "Skydex draft") } }
                                 .buttonStyle(SecondaryButton()).disabled(drafting || !app.engine.toolsReady)
                             Button("Export findings CSV") { Task { await runLocalDraft("export_findings_table", label: "Findings table") } }
@@ -398,6 +401,7 @@ struct SkyDataView: View {
             }
             .padding(24).frame(maxWidth: 860, alignment: .leading).frame(maxWidth: .infinity)
         }
+        .sheet(isPresented: $followUp) { ReportFollowUp(root: root).id(root) }
     }
 
     private static func groups(_ files: [JSON]) -> [(title: String, files: [JSON])] {

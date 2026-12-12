@@ -17,9 +17,9 @@ for key in ("target", "observations", "predictions", "reveals"):
 print("decisions", "same" if a["decisions"] == b["decisions"] else f"original {len(a['decisions'])}, received {len(b['decisions'])}")
 bad = [o["id"] for o in b["observations"] if digest(received, f"data/archive/{o['product']}") != o["sha256"]]
 print("archive files checked against their SHA-256:", len(b["observations"]), "mismatched:", bad or "none")
-for rel in ["case/decisions.json", "case/checks.json", "case/opinions.json", "case/reasons.json", "RESEARCH.md", *sorted(str(p.relative_to(original)) for p in (original / "case" / "windows").rglob("*.json")),
-            *sorted(str(p.relative_to(original)) for p in (original / "notes").glob("*.md")), *sorted(str(p.relative_to(original)) for p in (original / "reports").glob("*.md"))]:
+for rel in ["case/follow-up.json", "case/decisions.json", "case/checks.json", "case/opinions.json", "case/reasons.json", "RESEARCH.md", *sorted(str(p.relative_to(original)) for p in (original / "case" / "windows").rglob("*.json")),
+            *sorted(str(p.relative_to(original)) for p in (original / "notes").glob("*.md")), *sorted(str(p.relative_to(original)) for p in (original / "reports").glob("*") if p.is_file())]:
     same = digest(original, rel) == digest(received, rel)
     if not same:
         print("differs:", rel)
-print("files compared: windows, notes, reports, decision history, checks, opinions, reasons, research record")
+print("files compared: windows, notes, reports, follow-up, decision history, checks, opinions, reasons, research record")

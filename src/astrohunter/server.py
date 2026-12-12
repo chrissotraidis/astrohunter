@@ -1441,9 +1441,15 @@ def review_target(project: str, action: str = "read", revision: str = "", by: st
     return case.review_target(Project(project).check(), action, revision, by, reason)
 
 
+def report_follow_up(project: str, action: str = "read", file: str = "", sha256: str = "",
+                     by: str = "", note: str = "", revision: str = "") -> dict:
+    """Read or log a past event for a local report version. Nothing is sent."""
+    return case.follow_up(Project(project).check(), action, file, sha256, by, note, revision)
+
+
 # The app calls these directly. Never register them on the model-facing connection.
 DESKTOP_TOOLS = (decide_target, review_target, ask_sky_opinion, run_scorecard, review_scorecard_case,
-                 record_scorecard_baseline, new_practice, answer_practice, practice_history)
+                 record_scorecard_baseline, new_practice, answer_practice, practice_history, report_follow_up)
 
 
 def main() -> None:

@@ -451,3 +451,7 @@ Added bounded partition samples for NEOWISE and ZTF DR24. Corrected Roman and SP
 ### 2026-12-11 · Keep blind runs and human reviews separate
 
 [P12](PARITY_LOOP.md) prevents a second run in a minute replacing the first. Reviews are saved under a lock. All nine desktop operations are now absent from the model-facing server. The measurement and screening code is unchanged.
+
+### 2026-12-11 · Report follow-up
+
+[P13](PARITY_LOOP.md) records events after a report in case/follow-up.json. The desktop now has 87 tools, including ten kept off the shared connection. Handover comparison includes the follow-up and non-Markdown report files.

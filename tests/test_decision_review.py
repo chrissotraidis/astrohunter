@@ -21,7 +21,7 @@ def example(tmp_path):
 def test_only_the_direct_app_connection_offers_decisions():
     names = {t.name for t in asyncio.run(server.mcp.list_tools())}
     expected = {"decide_target", "review_target", "ask_sky_opinion", "run_scorecard", "review_scorecard_case",
-                "record_scorecard_baseline", "new_practice", "answer_practice", "practice_history"}
+                "record_scorecard_baseline", "new_practice", "answer_practice", "practice_history", "report_follow_up"}
     assert agent.AGENT_HIDDEN_TOOLS == expected
     for name in expected:
         assert name not in names
