@@ -78,3 +78,9 @@ Compared the review with Dighouse d299c1b at 1440 × 900 and 1280 × 800 with th
 The Mac test operator selected two targets and checked that Agree stayed disabled without a reason. [Done](parity/review-done.png) showed both decisions with their reason. One Undo restored the first project to waiting and kept the withdrawn entry visible in Records. The third project had no decision file. Home showed three revealed and one decided. No real cases were changed. Aliases of the same project initially doubled the list. Resolve symlinks when comparing project identities and preserve the existing path for chats. Confirmed the fix in the same test copy. Live TOI returned three entries with the requested TIC 307210830 and no entry for TIC 1504460.
 
 Checks passed with 139 offline tests, 38 Swift tests including the render, and 17 live archive tests. Verified the release bundle signature locally and inspected both process tool lists. Handover comparison checks the entire decision file, including withdrawn decisions.
+
+### 2026-12-11 · P10 sky navigation
+
+Compared Toolbox → What it can read with Dighouse d299c1b in both window sizes. AstroHunter uses a menu for TESS shading, the ecliptic and Galactic plane, and project markers. Clicking a position once implied every archive reached it. Now the label reports only a grid estimate for TESS, and the full service list stays available.
+
+Checked zoom to 2×, 4× and 8×, pan, reset, hiding TESS and picking the marker again after a drag. The [smaller window](parity/sky-zoom.png) shows the same RA 29.16°, Dec +17.09° after zooming out. The service probe showed 14 of 15 online at capture time. That is a service status, independent of the archive query tests. The new coordinate test failed before implementing the viewport. Mac QA passed with 139 offline and 39 Swift tests including rendering.
