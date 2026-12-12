@@ -14,7 +14,6 @@ enum Awake {
         if working, activity == nil {
             activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled],
                                                              reason: "AstroHunter is working")
-            Notify.ask()
         } else if !working, let held = activity {
             ProcessInfo.processInfo.endActivity(held)
             activity = nil
@@ -418,24 +417,33 @@ enum ProblemReport {
     }
 
     @MainActor
-    static func open(app: AppState) {
+    static func draft(app: AppState) -> URL? {
         let os = ProcessInfo.processInfo.operatingSystemVersion
-        var details = [
-            "AstroHunter \(Updates.current) (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"))",
-            "macOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion)",
-            "Engine: Codex \(app.setup.codexVersion.isEmpty ? "not found" : app.setup.codexVersion)",
-            "Search model: \(app.modelName)",
-            "Second opinions: \(app.secondOpinionModels.first ?? "none")",
-        ]
-        if let problem = app.engine.problem { details.append("The engine says: \(problem)") }
-        // The last stalls, when the app was started with -measure YES.
-        if let log = try? String(contentsOf: Perf.file, encoding: .utf8) {
-            details.append("Last lines of perf.log:\n" + log.split(separator: "\n").suffix(12).joined(separator: "\n"))
+        // The issue URL leaves the Mac when it opens. Never interpolate logs, model names or errors.
+        func version(_ raw: String) -> String {
+            if raw.isEmpty { return "not found" }
+            guard let match = raw.wholeMatch(of: #/(?:codex-cli )?([0-9]{1,5}(?:\.[0-9]{1,5}){0,3})(?: \(Claude Code\))?/#) else {
+                return "unknown"
+            }
+            return String(match.1)
         }
-        let body = "**What happened**\n\nSay what you did, what you expected, and what you saw.\n\n**Details** (written by AstroHunter, with locations taken out)\n\n"
+        let details = [
+            "AstroHunter \(version(Updates.current)) (\(version(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?")))",
+            "macOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion)",
+            "Codex \(version(app.setup.codexVersion))",
+            "Claude Code \(version(app.setup.claudeVersion))",
+            "Local tools ready: \(app.engine.directToolsReady ? "yes" : "no")",
+            "Engine reported an error: \(app.engine.problem == nil ? "no" : "yes")",
+        ]
+        let body = "**What happened**\n\nSay what you did, what you expected, and what you saw. Leave out keys and personal details.\n\n**Details**\n\n"
             + "~~~\n" + clean(details.joined(separator: "\n")) + "\n~~~\n"
         var parts = URLComponents(string: "https://github.com/\(Updates.repository)/issues/new")
         parts?.queryItems = [URLQueryItem(name: "title", value: ""), URLQueryItem(name: "body", value: body)]
-        if let url = parts?.url { NSWorkspace.shared.open(url) }
+        return parts?.url
+    }
+
+    @MainActor
+    static func open(app: AppState) {
+        if let url = draft(app: app) { NSWorkspace.shared.open(url) }
     }
 }

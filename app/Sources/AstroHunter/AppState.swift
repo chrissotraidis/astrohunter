@@ -314,7 +314,7 @@ final class AppState: ObservableObject {
         return model.defaultEffort ?? model.efforts.first
     }
 
-    init() {
+    init(startEngine: Bool = true) {
         route = store.current == nil ? .home : .chat
         chat.engine = engine
         chat.claude = claude
@@ -413,7 +413,7 @@ final class AppState: ObservableObject {
             guard let self else { return }
             self.chat.handleRequest(id, method, params)
         }
-        Task { await boot() }
+        if startEngine { Task { await boot() } }
     }
 
     /// True when the app can open its main screens: either Codex is up or direct tools + Claude Code are ready.
@@ -999,7 +999,11 @@ final class AppState: ObservableObject {
         }
     }
 
+    @Published private var activeOpinions = 0
+
     func askSkyOpinion(_ root: String) async -> String? {
+        activeOpinions += 1
+        defer { activeOpinions -= 1 }
         let models = secondOpinionModels.map { "\($0)=\(secondOpinionLabel($0))" }.joined(separator: "|")
         do {
             let reply = try await engine.callTool("ask_sky_opinion", ["project": root, "models": models])
@@ -1146,7 +1150,7 @@ final class AppState: ObservableObject {
 
 
     /// Work a person may leave running: an agent's turn or goal, or a second opinion being asked.
-    var working: Bool { !chat.live.isEmpty || !chat.goals.isEmpty || reportAfterLooks != nil }
+    var working: Bool { !chat.live.isEmpty || !chat.goals.isEmpty || reportAfterLooks != nil || activeOpinions > 0 }
 
     /// Show the running timed session's chat.
     func showTimedSession() {

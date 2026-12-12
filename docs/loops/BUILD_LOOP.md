@@ -455,3 +455,7 @@ Added bounded partition samples for NEOWISE and ZTF DR24. Corrected Roman and SP
 ### 2026-12-11 · Report follow-up
 
 [P13](PARITY_LOOP.md) records events after a report in case/follow-up.json. The desktop now has 87 tools, including ten kept off the shared connection. Handover comparison includes the follow-up and non-Markdown report files.
+
+### 2026-12-11 · Diagnostics and second opinions
+
+[P14](PARITY_LOOP.md) limits prefilled issue details to versions and status. Active second opinions keep the Mac busy even when no chat is running.
