@@ -15,7 +15,11 @@ from astropy.io import fits
 from . import case, system
 from .project import Project
 
+ANALYSIS = {"photutils", "tls", "adam_core"}
 METHODS = {
+    "photutils": {"flux", "flux_error", "area_pixels"},
+    "tls": {"period_days", "epoch_btjd", "duration_days", "fractional_depth", "SDE", "transits"},
+    "adam_core": {"mjd_tdb", "states", "frame", "model"},
     "kbmod": {"tracks"},
     "heliolinc": {"tracklets", "links", "members", "geocentric"},
     "leo": {"transits", "MES", "depth", "false_alarm", "false_positive"},
@@ -23,9 +27,9 @@ METHODS = {
 }
 
 
-def interpreter() -> Path:
-    default = system.support_dir() / "science" / ("Scripts/python.exe" if system.WINDOWS else "bin/python")
-    return Path(os.environ.get("ASTROHUNTER_SCIENCE_PYTHON") or default)
+def interpreter(environment: str = "science") -> Path:
+    default = system.support_dir() / environment / ("Scripts/python.exe" if system.WINDOWS else "bin/python")
+    return Path(os.environ.get(f"ASTROHUNTER_{environment.upper()}_PYTHON") or default)
 
 
 def _aperture(p: Project, data: dict) -> dict:
@@ -55,8 +59,8 @@ def _aperture(p: Project, data: dict) -> dict:
 
 def run(p: Project, method: str, inputs: dict) -> dict:
     if method not in METHODS or not isinstance(inputs, dict):
-        raise ValueError("Choose kbmod, heliolinc, leo or triceratops and supply a JSON object.")
-    python = interpreter()
+        raise ValueError("Choose a supported method and supply a JSON object. See docs/SCIENCE.md.")
+    python = interpreter("analysis" if method in ANALYSIS else "science")
     if not python.is_absolute() or not python.is_file():
         return {"status": "could_not_check", "error": "Optional science environment missing. See docs/SCIENCE.md."}
     if method == "triceratops":

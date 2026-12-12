@@ -20,6 +20,12 @@ def check(p, name, inputs):
 def main():
     with tempfile.TemporaryDirectory() as d:
         p = Project.create(Path(d) / "science", "Synthetic", "Check optional science tools")
+        image = np.ones((15, 15))
+        aperture = check(p, "photutils", dict(image=image.tolist(), error=image.tolist(), x=7, y=7, radius=3))
+        assert np.isclose(aperture["flux"], np.pi * 9) and np.isclose(aperture["flux_error"], np.sqrt(np.pi * 9))
+        orbit = check(p, "adam_core", dict(state=[1., 0., 0., 0., .01720209895, 0.], epoch_mjd_tdb=60000.,
+                      mjd_tdb=[60000., 60182.628, 60365.256]))
+        assert np.allclose(np.array(orbit["states"])[:, :3], [[1, 0, 0], [-1, 0, 0], [1, 0, 0]], atol=.00002)
         a = np.zeros((5, 15, 15))
         for i in range(5):
             a[i, 6, i + 4] = 10
@@ -36,6 +42,9 @@ def main():
         t = np.arange(0, 20, .01)
         flux = np.random.default_rng(4).normal(1, .001, len(t))
         flux[abs((t % 2) - 1) < .05] -= .01
+        transit = check(p, "tls", dict(time_btjd=t.tolist(), flux=flux.tolist(), flux_err=[.001]*len(t),
+                        period_min=1.8, period_max=2.2))
+        assert abs(transit["period_days"] - 2) < .002 and .008 < transit["fractional_depth"] < .012
         star = dict(rad=1., mass=1., Teff=5770, e_rad=.05, e_mass=.05, e_Teff=100., rho=1.41, u1=.35, u2=.2)
         leo = check(p, "leo", dict(tic=1, time_btjd=t.tolist(), flux=flux.tolist(), raw=flux.tolist(),
                     flux_err=[.001]*len(t), period_days=2., epoch_btjd=1., duration_days=.1, star=star))

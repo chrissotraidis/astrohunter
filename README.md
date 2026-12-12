@@ -291,7 +291,7 @@ On the Mac, **Data → All projects CSV** saves one row per sidebar project to a
 
 For Lasair set ASTROHUNTER_LASAIR_TOKEN before launching the tools. ALeRCE searches ZTF. Python 3.12 or later uses the public NOIRLab SQL service for DESI and DECam. Python 3.11 retains the TAP path, which was unavailable in the latest check. DECam matches require both the linked NSC object position and its measurement in the cone. This can miss unlinked or fast-moving sources.
 
-[Optional science checks](docs/SCIENCE.md) use a separate installation of KBMOD, HelioLinC, LEO-Vetter and TRICERATOPS. Their results never pass a gate.
+[Optional science checks](docs/SCIENCE.md) use two isolated environments for KBMOD, HelioLinC, LEO-Vetter, TRICERATOPS, transit least squares, Photutils and adam_core. Their results never pass a gate.
 
 **Windows source preview.** [Setup and limits](windows/README.md) for project browsing, TESS downloads, verification records, light curves, CSV export and local questions. Windows launch still needs verification.
 

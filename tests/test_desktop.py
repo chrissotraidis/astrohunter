@@ -1,5 +1,8 @@
 import csv
 import os
+import subprocess
+import sys
+from pathlib import Path
 import time
 
 import pytest
@@ -44,7 +47,12 @@ def test_chat_stays_local_and_requires_configuration(tmp_path, monkeypatch):
 
 
 @pytest.mark.skipif(os.environ.get("ASTROHUNTER_UI_TEST") != "1", reason="Requires a desktop session")
-def test_desktop_workflow(tmp_path, monkeypatch):
+def test_desktop_workflow(tmp_path):
+    # A later worker thread must never collect the Tcl interpreter after this window closes.
+    subprocess.run([sys.executable, __file__, str(tmp_path)], check=True, timeout=45)
+
+
+def exercise_desktop(tmp_path, monkeypatch):
     monkeypatch.setenv("ASTROHUNTER_PROJECTS_HOME", str(tmp_path))
     p, other = [Project.create(tmp_path / name, name, "Test") for name in ("one", "two")]
     root = desktop.tk.Tk()
@@ -93,3 +101,8 @@ def test_desktop_workflow(tmp_path, monkeypatch):
         assert ui.curve is None and not ui.chat.get("1.0", "end").strip()
     finally:
         root.destroy()
+
+
+if __name__ == "__main__":
+    with pytest.MonkeyPatch.context() as patches:
+        exercise_desktop(Path(sys.argv[1]), patches)
