@@ -54,3 +54,10 @@ The goal is to make **verification itself the product** (G1–G8 stage gates, pa
 - Added `src/astrohunter/controls.py` (Apache-2.0 clean, pure NumPy/SciPy) with `inverted_light_curve_null` (inverted null + odd/even + phase-0.5 secondary eclipse), `collapse_episodes_and_test_period` (independent episode collapsing + season-preserving permutation null + out-of-sample split test), `decoy_path_noise_check` (empirical decoy-path noise ratio calibration), `shuffled_tracklet_null` (time-scrambled moving-object false-track rate), `injection_recovery_transit` (G4 completeness and depth bias), and `estimate_blend_fpp` (deterministic screening FPP combining centroid shift, odd/even, secondary eclipse, and bright Gaia neighbours).
 - Added offline tests in `tests/test_controls.py`.
 - **Checked:** `uv run pytest -q` (97 passed, 5 deselected), Python 3.11 `compileall`, `scripts/check_human_authors.sh`.
+
+### 2026-12-11 · W4, Roman WFI anonymous S3 module and PID 1083 benchmark
+
+- Added `src/astrohunter/roman.py` with anonymous public HTTPS/S3 listing (`roman_list`), full and HTTP `Range` byte-range fetching (`roman_get`, logging egress to `case/egress.json` and registering full files with `time_system="MJD_TAI"`), STScI recommended commissioning dataset metadata & caveats (`roman_visits` for Datasets J `1054`, K `1083`, L `1055`, M `1018`, `1084`, `1020`, `1061`), short-arc parallax degeneracy check (`roman_parallax_check`), and the PID 1083 replication benchmark (`roman_benchmark_1083` writing G2/G3/G6 into `case/verification.json`).
+- Added offline tests in `tests/test_roman.py`.
+- **Checked:** `uv run pytest -q` (101 passed, 5 deselected), Python 3.11 `compileall`, `scripts/check_human_authors.sh`.
+- **Not checked live:** Live HTTPS requests to `stpubdata.s3.amazonaws.com` were mocked in offline tests.
