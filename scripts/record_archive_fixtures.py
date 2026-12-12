@@ -18,6 +18,8 @@ prods["data"] = [p for p in prods["data"] if p.get("productFilename","").endswit
 (out/"sesame_wise0855.xml").write_text(c.get("https://cds.unistra.fr/cgi-bin/nph-sesame/-ox/SNV?"+urllib.parse.quote("WISE J085510.83-071442.5")).text)
 ibe = c.get("https://irsa.ipac.caltech.edu/ibe/search/wise/neowiser/p1bm_frm", params={"POS":"133.81890825,-7.247048"}).text
 lines = ibe.splitlines(); head = [l for l in lines if l.startswith("\\") or l.startswith("|")]; data = [l for l in lines if not (l.startswith("\\") or l.startswith("|"))]
+# The recorded sample keeps only the first 80 rows.
+head = [f"\\RowsRetrieved = {len(data[:80])}" if l.startswith("\\RowsRetrieved") else l for l in head]
 (out/"ibe_wise0855.tbl").write_text("\n".join(head + data[:80]) + "\n")
 print({f.name: f.stat().st_size for f in out.iterdir()})
 

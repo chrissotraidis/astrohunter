@@ -475,3 +475,7 @@ Added bounded partition samples for NEOWISE and ZTF DR24. Corrected Roman and SP
 ### 2026-12-11 · TESS images
 
 [P18](PARITY_LOOP.md) adds two tools missing from the research brief's inventory of existing capabilities. There are 79 shared tools and ten more on the desktop connection. The Data tab identifies full frames and displays FITS checksum warnings.
+
+### 2026-12-11 · Motion predictions in the source preview
+
+[P19](PARITY_LOOP.md) adds NEOWISE season selection, sealing and separate reveal. A malformed IRSA reply can no longer look like missing coverage.

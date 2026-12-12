@@ -144,3 +144,11 @@ Rechecked section 12.2 of the research brief against the registry. Existing TESS
 TIC 1504460 sector 8, camera 2 CCD 4 returned eight calibrated images on day 33 of 2019. The last frame measured 2,078 by 2,136 pixels, 35,547,840 bytes. Its MD5 matched the S3 object. The embedded CHECKSUM failed in extensions 1 and 2 without DATASUM. Kept the warning in the observation and verified it in [Data](parity/tess-data.png) at 1280 × 800 and 1440 × 900. No scientific conclusion used the frame. A separate five-pixel-square cutout held 968 cadences and returned a five-row grid at BTJD 1528.39739 with Gaia available. The test project recorded seven TESS requests and 36,150,360 response bytes. Tool lists contained 79 shared and 89 desktop tools.
 
 QA passed with 163 offline tests, 42 Swift tests including rendering and 18 live controls. The Mac bundle passed strict signature verification.
+
+### 2026-12-11 · P19 NEOWISE motion editor
+
+Tested the [source preview](parity/desktop-motion.png) on macOS with a temporary WISE 0855 project and cached archive files. Selected a historical centre of 133.7795°, −7.244°, trained on seasons 0, 6 and 12 and sealed a single track. Season 20 stayed closed until a separate test-operator reveal, which reproduced the 0.45 pixel offset. Real widget tests cover cancellation of both steps. Native Windows remains untested.
+
+IRSA search now rejects HTML, query errors, missing columns, malformed frames and incorrect row counts. The fixture recorder updates the declared count to match its 80-row sample. A valid zero-row table still means no coverage.
+
+QA passed with 164 offline tests, 42 Swift tests including rendering and 18 live controls. The local Mac bundle passed strict signature verification.

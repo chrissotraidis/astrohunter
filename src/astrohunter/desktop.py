@@ -74,6 +74,7 @@ class Desktop:
         self.projects.pack(fill="both", expand=True)
         self.projects.bind("<<ListboxSelect>>", self.select)
         button(sidebar, "Transit predictions", self.predictions).pack(fill="x")
+        button(sidebar, "Motion predictions", self.motion).pack(fill="x", pady=(6, 0))
         button(sidebar, "Blink seasons", self.blink).pack(fill="x", pady=(6, 0))
         button(sidebar, "Review decision", self.show_review).pack(fill="x", pady=6)
         button(sidebar, "Open folder…", self.folder).pack(fill="x")
@@ -222,6 +223,119 @@ class Desktop:
             self.require()
             self.show(records(self.project))
 
+    def prediction_controls(self, path, pending, refresh):
+        label(self.body, "Your name", 10, MUTED).pack(fill="x")
+        signer = ttk.Entry(self.body)
+        signer.pack(fill="x", pady=(3, 8))
+
+        if pending:
+            def reveal():
+                if self.busy:
+                    return
+                name, pid = signer.get().strip(), choice.get()
+                if not name:
+                    raise ValueError("Enter your name first.")
+                if messagebox.askyesno("Reveal observations", f"Open and measure {pid} in {self.project.root.name} as {name}? "
+                                      "This cannot be undone. Save any other predictions for these files first.",
+                                      parent=self.root, default="no"):
+                    self.run(lambda: server.reveal_prediction(path, pid, name), lambda _: refresh())
+            choice = ttk.Combobox(self.body, values=pending, state="readonly")
+            choice.current(0)
+            choice.pack(fill="x")
+            button(self.body, "Reveal selected prediction…", reveal).pack(anchor="w", pady=6)
+
+        return signer
+
+    def motion(self, center=None, listing=None):
+        if self.busy:
+            return
+        path = self.require()
+        target = case.target(self.project)
+        if not target:
+            raise ValueError("Set a target before listing NEOWISE seasons.")
+        ra, dec = center or (target["ra_deg"], target["dec_deg"])
+        done = {r["prediction"]: r for r in case.reveals(self.project)}
+        lines = ["NEOWISE   ·   W2", "List seasons at the target or enter its earlier position in degrees.",
+                 "Choose three training seasons in order and hold back a fourth.", ""]
+        pending = []
+        for item in case.predictions(self.project):
+            if item["kind"] != "motion_track":
+                continue
+            pid, basis = item["id"], item["basis"]
+            state = "Revealed" if pid in done else "Sealed"
+            lines.append(f"{pid}   ·   {state}   ·   {basis['training_seasons']} → {basis['held_back_season']}"
+                         f"   ·   Tracks {len(item['windows'])}   ·   {item['saved_by']}")
+            if pid not in done:
+                pending.append(pid)
+                continue
+            for i, result in enumerate(done[pid]["results"], 1):
+                offset = result.get("offset_pixels")
+                distance = "No peak" if offset is None else f"{offset:.3f} pixels"
+                lines.append(f"    Track {i}   ·   {distance}   ·   "
+                             f"{'Matched' if result.get('lands') else 'No match'}")
+            if not done[pid]["results"]:
+                lines.append("No measurements recorded. Check the archive files.")
+        if listing:
+            lines.extend(["", listing["detail"]])
+        self.show("\n".join(lines))
+        signer = self.prediction_controls(path, pending, lambda: self.motion((ra, dec)))
+        bar = tk.Frame(self.body, bg=INK)
+        bar.pack(fill="x", pady=6)
+        coords = []
+        for title, value in (("RA", ra), ("Dec", dec)):
+            label(bar, title, 10, MUTED).pack(side="left")
+            entry = ttk.Entry(bar, width=13)
+            entry.insert(0, str(value))
+            entry.pack(side="left", padx=5)
+            coords.append(entry)
+
+        def query():
+            if self.busy:
+                return
+            a, b = (float(e.get()) for e in coords)
+            if not (0 <= a < 360 and -90 <= b <= 90):
+                raise ValueError("Use RA from 0 to below 360 and Dec from −90 to 90 degrees.")
+            self.motion((a, b))
+            self.run(lambda: server.list_observations(path, "wise", a, b), lambda r: self.motion((a, b), r))
+
+        button(bar, "List seasons", query).pack(side="left")
+        if not listing or listing["status"] != "found":
+            return
+        rows = listing["observations"]
+        seasons = sorted({o["season"] for o in rows})
+        if len(seasons) < 4:
+            label(self.body, "Fewer than four seasons available.", 10, MUTED).pack(fill="x")
+            return
+        picks = []
+        row = tk.Frame(self.body, bg=INK)
+        row.pack(fill="x")
+        for i in range(4):
+            label(row, "Hold back" if i == 3 else f"Train {i+1}", 10, MUTED).pack(side="left")
+            choice = ttk.Combobox(row, values=seasons, width=4, state="readonly")
+            choice.pack(side="left", padx=4)
+            picks.append(choice)
+
+        def seal():
+            if self.busy:
+                return
+            name = signer.get().strip()
+            if not name:
+                raise ValueError("Enter your name first.")
+            if [e.get() for e in coords] != [str(ra), str(dec)]:
+                raise ValueError("List seasons again for the changed position.")
+            selected = [int(c.get()) for c in picks if c.get()]
+            if len(selected) != 4 or selected != sorted(set(selected)):
+                raise ValueError("Choose four distinct seasons, oldest first.")
+            count = sum(o["season"] in selected for o in rows)
+            if messagebox.askyesno("Seal motion prediction",
+                                   f"Fetch {count} exposures for {self.project.root.name} and save tracks as {name}? "
+                                   f"Season {selected[-1]} will stay closed. Saved predictions are final.",
+                                   parent=self.root, default="no"):
+                self.run(lambda: server.save_motion_prediction(path, selected[:3], selected[3], ra, dec, name),
+                         lambda r: self.motion((ra, dec), listing if "id" in r else {**listing, "detail": r["detail"]}))
+
+        button(self.body, "Seal motion prediction…", seal).pack(anchor="w", pady=6)
+
     def predictions(self):
         if self.busy:
             return
@@ -261,9 +375,7 @@ class Desktop:
                          and not case.openable(self.project, o["id"])]
             lines.extend(available or ["None yet. Use List TESS to fetch a later sector with Hold back selected."])
         self.show("\n".join(lines))
-        label(self.body, "Your name", 10, MUTED).pack(fill="x")
-        signer = ttk.Entry(self.body)
-        signer.pack(fill="x", pady=(3, 8))
+        signer = self.prediction_controls(path, pending, self.predictions)
 
         def save():
             if self.busy:
@@ -282,22 +394,6 @@ class Desktop:
                                   f"Period {period:.6f} days, duration {args[3]:g} hours. No flux is opened.",
                                   parent=self.root, default="no"):
                 self.run(lambda: server.save_transit_prediction(path, *args, by=name), lambda _: self.predictions())
-
-        if pending:
-            def reveal():
-                if self.busy:
-                    return
-                name, pid = signer.get().strip(), choice.get()
-                if not name:
-                    raise ValueError("Enter your name first.")
-                if messagebox.askyesno("Reveal observations", f"Open and measure {pid} in {self.project.root.name} as {name}? "
-                                      "This cannot be undone. Save any other predictions for these files first.",
-                                      parent=self.root, default="no"):
-                    self.run(lambda: server.reveal_prediction(path, pid, name), lambda _: self.predictions())
-            choice = ttk.Combobox(self.body, values=pending, state="readonly")
-            choice.current(0)
-            choice.pack(fill="x")
-            button(self.body, "Reveal selected prediction…", reveal).pack(anchor="w", pady=6)
 
         label(self.body, "New transit prediction", 12, BLUE).pack(fill="x", pady=(4, 2))
         entries = []

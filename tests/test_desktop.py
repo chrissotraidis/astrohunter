@@ -171,7 +171,40 @@ def exercise_desktop(tmp_path, monkeypatch):
                                   if isinstance(w, desktop.tk.Text)).get("1.0", "end")
         case.add_observation(other, dict(id="motion", instrument="NEOWISE", product="test", url="test",
                                          time_system="MJD", held_back=True, sha256="a"*64))
-        case.save_prediction(other, "motion_track", {}, [{"observation_ids":["motion"],"time_system":"MJD"}], WHO)
+        case.set_target(other, "WISE test", 10., -2., {})
+        ui.motion()
+        def motion_fields():
+            return [w for f in ui.body.winfo_children() for w in f.winfo_children()]
+        monkeypatch.setattr(desktop.server, "list_observations", lambda *args: {
+            "status": "found", "detail": "Four seasons", "observations": [{"season": i} for i in range(4)]})
+        next(w for w in motion_fields() if isinstance(w, desktop.ttk.Button)).invoke()
+        wait()
+        fields()[0].insert(0, WHO)
+        choices = [w for w in motion_fields() if isinstance(w, desktop.ttk.Combobox)]
+        assert len(choices) == 4
+        for i, w in enumerate(choices):
+            w.current(i)
+        calls = []
+        def predict(*args):
+            calls.append(args)
+            return case.save_prediction(other, "motion_track", {"training_seasons": args[1], "held_back_season": args[2]},
+                                        [{"observation_ids": ["motion"], "time_system": "MJD"}], args[-1])
+        monkeypatch.setattr(desktop.server, "save_motion_prediction", predict)
+        monkeypatch.setattr(desktop.messagebox, "askyesno", lambda *a, **kw: False)
+        press()
+        assert not calls
+        monkeypatch.setattr(desktop.messagebox, "askyesno", lambda *a, **kw: True)
+        press()
+        assert calls == [(str(other.root), [0, 1, 2], 3, 10., -2., WHO)]
+        assert not case.openable(other, "motion")
+        fields()[0].insert(0, WHO)
+        monkeypatch.setattr(desktop.messagebox, "askyesno", lambda *a, **kw: False)
+        press()
+        assert not case.openable(other, "motion")
+        monkeypatch.setattr(desktop.messagebox, "askyesno", lambda *a, **kw: True)
+        monkeypatch.setattr(desktop.server, "reveal_prediction", lambda path, pid, name: case.reveal(other, pid, name))
+        press()
+        assert case.openable(other, "motion") and case.reveals(other)[-1]["revealed_by"] == WHO
         monkeypatch.setattr(desktop.server, "blink_stacks", lambda *a: {
             "prediction_id": "P-002", "shape": [2, 2], "seasons": [0, 6, 12],
             "stacks": [[None, 2, 3, n] for n in [4, 5, 6]]})

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 import urllib.parse
 import xml.etree.ElementTree as ET
@@ -251,17 +252,31 @@ def tess_light_curves(tic: str, ra: float, dec: float) -> dict:
 
 def _ipac_table(text: str) -> list[dict]:
     """Rows of an IPAC table: comment lines start with a backslash, then header lines between | marks, then data."""
-    lines = [l for l in text.splitlines() if l and not l.startswith("\\")]
-    headers = [l for l in lines if l.startswith("|")]
-    if not headers:
-        return []
-    bars = [i for i, ch in enumerate(headers[0]) if ch == "|"]
-    names = [headers[0][a + 1:b].strip() for a, b in zip(bars, bars[1:])]
+    metadata = {}
+    lines = []
+    for line in text.splitlines():
+        if line.startswith("\\"):
+            key, _, value = line[1:].partition("=")
+            metadata[key.strip()] = value.strip(" '\"")
+        elif line.strip():
+            lines.append(line)
+    if metadata.get("QUERY_STATUS", "OK") != "OK" or not lines or not lines[0].startswith("|"):
+        raise ValueError("Missing or failed IRSA table")
+    bars = [i for i, ch in enumerate(lines[0]) if ch == "|"]
+    names = [lines[0][a + 1:b].strip() for a, b in zip(bars, bars[1:])]
+    if not {"band", "qual_frame", "mjd_obs", "scan_id", "frame_num"} <= set(names):
+        raise ValueError("Incomplete NEOWISE columns")
     rows = []
     for line in lines:
         if line.startswith("|"):
             continue
         rows.append({n: line[a + 1:b].strip() for n, a, b in zip(names, bars, bars[1:])})
+    if "RowsRetrieved" in metadata and int(metadata["RowsRetrieved"]) != len(rows):
+        raise ValueError("Incomplete IRSA response")
+    for row in rows:
+        if not (row["band"].isdigit() and row["qual_frame"].isdigit() and row["scan_id"].isalnum()
+                and row["frame_num"].isdigit() and math.isfinite(float(row["mjd_obs"]))):
+            raise ValueError("Invalid NEOWISE frame")
     return rows
 
 
@@ -272,7 +287,7 @@ def wise_frames(ra: float, dec: float, band: int = 2) -> dict:
             r = client.get(IBE_NEOWISE, params={"POS": f"{ra},{dec}"})
             r.raise_for_status()
             rows = _ipac_table(r.text)
-    except httpx.HTTPError as exc:
+    except (httpx.HTTPError, ValueError) as exc:
         return _failed("IRSA", exc) | {"observations": []}
     frames = [row for row in rows if row.get("band") == str(band) and row.get("qual_frame", "0") not in ("0", "")]
     if not rows:

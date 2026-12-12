@@ -129,3 +129,14 @@ def test_a_fetched_file_keeps_its_checksum(tmp_path, archive):
     with pytest.raises(ValueError, match="does not match"):
         archives.fetch("https://example.org/a.fits", tmp_path, "a.fits", expected_sha256="0" * 64)
     assert (tmp_path / "a.fits.mismatch").exists()
+
+
+def test_irsa_invalid_replies_are_not_missing_coverage(archive):
+    sample = (RECORDED / "ibe_wise0855.tbl").read_text()
+    header = "\n".join(line for line in sample.splitlines() if line.startswith(("\\", "|")))
+    empty = header.replace("RowsRetrieved = 80", "RowsRetrieved = 0")
+    for body in ("<html>Unavailable</html>", header, empty.replace("'OK'", "'ERROR'"), sample + "\nbad row"):
+        archive(lambda r: httpx.Response(200, text=body))
+        assert archives.wise_frames(10, 10)["status"] == "failed"
+    archive(lambda r: httpx.Response(200, text=empty))
+    assert archives.wise_frames(10, 10)["status"] == "off_coverage"
