@@ -54,3 +54,7 @@ A goal that touches a row updates it in the same pull request. Before a goal is 
 | Projects kept out of temporary and synced folders | The same | Same | Works in the tools (new_folder refuses iCloud and OneDrive folders, as in Dighouse) | 2026-12-05 |
 | A project's history in git | The same, with each target, prediction, reveal and result as its own commit | Same | Works: every target, prediction, reveal, check, opinion and decision is its own commit, listed under History on the overview, and the history travels in an export | 2026-12-05 |
 | Locations kept under `private/` | Keys and sign-ins stay private. Positions are part of every record | Adapted | Adapted as planned: keys, spend logs and app state stay in `private/`, `check_before_publishing` scans tracked and untracked non-ignored files for `private/`, `data/`, secret files and API keys while keeping star positions public; `read_source`, `search_literature` and `view_source_page` mark results `untrusted: true`; `astrohunter-agent` runs standalone over official APIs with untrusted-data framing and spend caps | 2026-12-11 |
+
+## Windows preview
+
+The [Windows source preview](../windows/README.md) follows the three-pane workflow of Dighouse d299c1b. It uses Python and Tk. On macOS the same shell opened a copied project, showed the gates and plotted 11,484 samples from TIC 1504460. Windows startup and native controls are unverified. The Mac table above does not apply to Windows.

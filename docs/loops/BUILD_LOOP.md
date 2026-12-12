@@ -419,3 +419,7 @@ G0 to G13 are done and logged. What is left, from PARITY.md and the logs above:
 ### 2026-12-11 · Optional science checks
 
 Added run_science_check as tool 85. The separate environment and four package checks are documented in [Science](../SCIENCE.md) and [P4](PARITY_LOOP.md). 126 offline tests and 35 Swift tests passed with one optional render skipped.
+
+### 2026-12-11 · Desktop source preview
+
+Added a Windows launcher and desktop checks over the shared Python tools. [P5](PARITY_LOOP.md) records Mac testing and the Windows checks still needed.

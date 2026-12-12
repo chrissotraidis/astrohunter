@@ -1,0 +1,11 @@
+# AstroHunter for Windows · source preview
+
+Extract the complete source outside OneDrive. Install uv and Git for Windows. Open AstroHunter.cmd in this folder. The launcher uses uv to set up Python 3.12 and the locked packages on first launch. Allow network access for setup. If Tk is missing, install Python 3.12 with Tcl/Tk and run `uv run --python 3.12 python -m astrohunter.desktop` from the repository root.
+
+The layout follows Dighouse's project list, workspace and chat. The interface uses Tk over the same Python functions as the Mac app. It has no separate astronomy engine. Use Quick look for public coverage, then Start project or Ctrl+O to open a project. Projects default to the AstroHunter folder in your home. ASTROHUNTER_PROJECTS_HOME selects another location.
+
+Records shows all eight verification gates. List TESS fetches a selected observation. Leave later observations held back. Clear the checkbox only for training observations. Sky plots opened TESS light curves. Export CSV writes all good samples in time order to a new filename.
+
+Local chat sends the question and current gate summaries to a loopback model only. Set ASTROHUNTER_LOCAL_URL to its OpenAI-compatible base URL and ASTROHUNTER_LOCAL_MODEL to its model name before starting. Each question stands alone. Chat has no tools and cannot reveal observations, decide cases or submit results.
+
+For the desktop test in PowerShell, set `$env:ASTROHUNTER_UI_TEST="1"` and run `uv run pytest -q tests/test_desktop.py`. It uses temporary projects, simulated archive and chat replies and real widgets. Before a Windows release, verify first launch, native file dialogs, 125% scaling, an actual local model, opening a Mac handover and CSV export on a Windows machine. This preview lacks the Mac harnesses, automatic updates, signed packaging, prediction editor, blink viewer and review workflows.
