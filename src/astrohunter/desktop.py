@@ -58,7 +58,7 @@ class Desktop:
         root.configure(bg=INK)
         root.report_callback_exception = lambda _, error, tb: messagebox.showerror("AstroHunter", str(error))
         self.busy = False
-        self.project = self.curve = None
+        self.project = self.curve = self.blink_timer = None
         sidebar = tk.Frame(root, bg=PANEL, padx=16, pady=22)
         sidebar.pack(side="left", fill="y")
         label(sidebar, "AstroHunter", 18).pack(fill="x")
@@ -74,6 +74,7 @@ class Desktop:
         self.projects.pack(fill="both", expand=True)
         self.projects.bind("<<ListboxSelect>>", self.select)
         button(sidebar, "Transit predictions", self.predictions).pack(fill="x")
+        button(sidebar, "Blink seasons", self.blink).pack(fill="x", pady=(6, 0))
         button(sidebar, "Review decision", self.show_review).pack(fill="x", pady=6)
         button(sidebar, "Open folder…", self.folder).pack(fill="x")
         button(sidebar, "Refresh projects", self.refresh).pack(fill="x", pady=6)
@@ -121,6 +122,7 @@ class Desktop:
         field.configure(state="disabled")
 
     def clear(self):
+        self.stop_blink()
         self.curve = None
         for child in self.body.winfo_children():
             child.destroy()
@@ -307,6 +309,74 @@ class Desktop:
             field.pack(side="right")
             entries.append(field)
         button(self.body, "Seal prediction…", save).pack(anchor="w", pady=8)
+
+    def blink(self):
+        if self.busy:
+            return
+        path = self.require()
+        choices = [s["id"] for s in case.predictions(self.project) if s["kind"] == "motion_track"]
+        if not choices:
+            self.show("No motion predictions. Open a project with a saved NEOWISE track.")
+            return
+
+        def load(pid):
+            self.run(lambda: server.blink_stacks(path, pid), self.show_blink)
+        if len(choices) == 1:
+            load(choices[0])
+        else:
+            self.chooser(choices, "View seasons", load)
+
+    def show_blink(self, data):
+        import numpy as np
+        from PIL import ImageTk
+        from . import images
+
+        self.clear()
+        frames = [images.stretched(np.asarray(row, dtype=float).reshape(data["shape"])) for row in data["stacks"]]
+        title = label(self.body, "", 12, BLUE)
+        title.pack(fill="x")
+        label(self.body, "NEOWISE W2   ·   North up, east left", 10, MUTED).pack(fill="x", pady=4)
+        bar = tk.Frame(self.body, bg=INK)
+        bar.pack(side="bottom", fill="x", pady=8)
+        view = tk.Label(self.body, bg=INK, width=1, height=1)
+        view.pack(fill="both", expand=True)
+        index = 0
+
+        def render(event=None):
+            frame = frames[index]
+            scale = min(view.winfo_width()/frame.width, view.winfo_height()/frame.height)
+            size = (max(1, int(frame.width*scale)), max(1, int(frame.height*scale)))
+            view.image = ImageTk.PhotoImage(frame.resize(size))
+            view.config(image=view.image)
+            title.config(text=f"{data['prediction_id']}   ·   Season {data['seasons'][index]}   ·   {index+1}/{len(frames)}")
+
+        def advance(step):
+            nonlocal index
+            index = (index + step) % len(frames)
+            render()
+
+        def tick():
+            advance(1)
+            self.blink_timer = self.root.after(650, tick)
+
+        def toggle():
+            if self.blink_timer is None:
+                play.config(text="Pause")
+                tick()
+            else:
+                self.stop_blink()
+                play.config(text="Play")
+
+        view.bind("<Configure>", render)
+        button(bar, "Previous", lambda: advance(-1)).pack(side="left")
+        play = button(bar, "Play", toggle)
+        play.pack(side="left", padx=6)
+        button(bar, "Next", lambda: advance(1)).pack(side="left")
+
+    def stop_blink(self):
+        if self.blink_timer is not None:
+            self.root.after_cancel(self.blink_timer)
+            self.blink_timer = None
 
     def show_review(self):
         if self.busy:

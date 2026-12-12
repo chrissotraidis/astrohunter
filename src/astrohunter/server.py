@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import functools
+import hashlib
 import io
 import math
 import json
@@ -215,9 +216,11 @@ def reveal_prediction(project: str, prediction_id: str, by: str) -> dict:
     Two reductions of the same sector are one observation of the sky: say so when they agree or disagree."""
     p = Project(project).check()
     saved = case.prediction(p, prediction_id)
+    # A handover omits caches. Restore the training frames before committing a reveal.
+    training = _blink_cache(p, saved) if saved["kind"] == "motion_track" else None
     done = case.reveal(p, prediction_id, by=by)
-    if saved["kind"] == "motion_track":
-        rows = _reveal_motion(p, saved)
+    if training is not None:
+        rows = _reveal_motion(p, saved, training)
         case.record_results(p, prediction_id, rows, method="images.check_held_back (the research replay's track finder)")
         states = case.save_window_states(p, prediction_id)
         case.save_reasons(p)
@@ -271,21 +274,33 @@ def save_motion_prediction(project: str, training_seasons: list[int], held_back_
     one prediction window; none found is a result too.
     """
     p = Project(project).check()
-    if len(training_seasons) != 3:
-        raise ValueError("Give three training seasons, oldest first.")
-    w, sky = images.grid(center_ra, center_dec)
-    stacks, mjd, used = [], [], []
-    for season in training_seasons:
-        frames = _season_frames(p, season)
+    seasons = [*training_seasons, held_back_season]
+    if len(training_seasons) != 3 or seasons != sorted(set(seasons)):
+        raise ValueError("Give three distinct training seasons, oldest first, followed by a later held-back season.")
+    if not by.strip():
+        raise ValueError("A prediction needs a name.")
+    groups = [_season_frames(p, season) for season in seasons]
+    for season, frames in zip(seasons, groups):
         if not frames:
             raise ValueError(f"No listed exposure in season {season}. Call list_observations with survey wise first.")
-        paths = [fetch_observation(project, f["id"])["product"] for f in frames]
-        stacks.append(images.stack([p.path("data", "archive", name) for name in paths], sky))
+    known = {o["id"]: o for o in case.observations(p)}
+    opened = {oid for r in case.reveals(p) for oid in r["opened"]}
+    protected = {oid for oid, o in known.items() if o["held_back"]} - opened
+    held = groups[-1]
+    for frames in groups[:3]:
+        if any(f["id"] in protected for f in frames):
+            raise ValueError("A training exposure is still held back. Choose another season.")
+    if any(f["id"] in known and f["id"] not in protected for f in held):
+        raise ValueError("The later season already has an open exposure.")
+    _, sky = images.grid(center_ra, center_dec)
+    stacks, mjd, used = [], [], []
+    for frames in groups[:3]:
+        exposures = [fetch_observation(project, f["id"]) for f in frames]
+        if any(o["held_back"] and o["id"] not in opened for o in exposures):
+            raise ValueError("A training exposure is still held back. Choose another season.")
+        stacks.append(images.stack([_archive_file(p, o) for o in exposures], sky))
         mjd.append(float(np.mean([f["mjd"] for f in frames])))
         used.append([f["id"] for f in frames])
-    held = _season_frames(p, held_back_season)
-    if not held:
-        raise ValueError(f"No listed exposure in season {held_back_season}.")
     for f in held:
         fetch_observation(project, f["id"], held_back=True)
     held_mjd = float(np.mean([f["mjd"] for f in held]))
@@ -304,21 +319,57 @@ def save_motion_prediction(project: str, training_seasons: list[int], held_back_
     folder.mkdir(parents=True, exist_ok=True)
     for season, image in zip(training_seasons, stacks):
         images.save_png(image, folder / f"season-{season:02d}.png")
-    np.save(p.path("data", f"stacks-{saved['id']}.npy"), np.asarray(stacks))
+    _blink_cache(p, saved, initial=np.asarray(stacks))
     commit(p.root, f"Pictures of the training seasons for {saved['id']}")
     return saved
 
 
-def _reveal_motion(p: Project, saved: dict) -> list[dict]:
-    """Stack the held-back season and see where its nearest peak lies from each predicted position."""
-    g = saved["basis"]["grid"]
-    _, sky = images.grid(g["center_ra"], g["center_dec"])
+def _restack(p: Project, saved: dict, groups: list[list[str]]) -> np.ndarray:
+    grid = saved["basis"]["grid"]
+    _, sky = images.grid(grid["center_ra"], grid["center_dec"])
     known = {o["id"]: o for o in case.observations(p)}
+    opened = {oid for r in case.reveals(p) for oid in r["opened"]}
+    stacks = []
+    for ids in groups:
+        paths = []
+        for oid in ids:
+            obs = known.get(oid)
+            if not obs or (obs["held_back"] and oid not in opened):
+                raise ValueError(f"Exposure {oid} is missing or held back.")
+            path = _archive_file(p, obs)
+            with path.open("rb") as stream:
+                if hashlib.file_digest(stream, "sha256").hexdigest() != obs["sha256"]:
+                    raise ValueError(f"Exposure {oid} does not match its recorded SHA-256.")
+            paths.append(path)
+        stacks.append(images.stack(paths, sky))
+    return np.asarray(stacks)
+
+
+def _blink_cache(p: Project, saved: dict, held: bool = False, initial: np.ndarray | None = None) -> np.ndarray:
+    """A handover carries exposures and the sealed grouping, but omits derived arrays."""
+    suffix = "-held" if held else ""
+    path = p.path("data", f"stacks-{saved['id']}{suffix}.npy")
+    with p.locked("blink-stacks"):
+        if initial is not None:
+            stacks = initial
+        elif path.exists():
+            return np.load(path)
+        elif held:
+            stacks = _restack(p, saved, [saved["windows"][0]["observation_ids"]])[0]
+        else:
+            stacks = _restack(p, saved, saved["basis"]["training_observations"])
+        with path.with_suffix(".tmp").open("wb") as stream:
+            np.save(stream, stacks)
+        system.swap(path.with_suffix(".tmp"), path)
+        return stacks
+
+
+def _reveal_motion(p: Project, saved: dict, training: np.ndarray) -> list[dict]:
+    """Stack the held-back season and see where its nearest peak lies from each predicted position."""
     held_ids = saved["windows"][0]["observation_ids"]
-    held = images.stack([_archive_file(p, known[i]) for i in held_ids], sky)
-    training = np.load(p.path("data", f"stacks-{saved['id']}.npy"))
+    held = _restack(p, saved, [held_ids])[0]
     checked = images.check_held_back([w["track"] for w in saved["windows"]], training, held)
-    np.save(p.path("data", f"stacks-{saved['id']}-held.npy"), held)
+    _blink_cache(p, saved, held=True, initial=held)
     images.save_png(held, p.path("case", "blink", saved["id"], f"season-{saved['basis']['held_back_season']:02d}.png"))
     return [{"observation_id": held_ids[0], "predicted_xy": c["predicted_xy"], "found_xy": c["found_xy"],
              "offset_pixels": None if c["offset_pixels"] is None else round(c["offset_pixels"], 3), "lands": c["lands"]}
@@ -703,17 +754,11 @@ def blink_stacks(project: str, prediction_id: str) -> dict:
     saved = next((s for s in case.predictions(p) if s["id"] == prediction_id), None)
     if saved is None or saved["kind"] != "motion_track":
         raise ValueError(f"{prediction_id} is not a saved motion prediction.")
-    stacks = list(np.load(p.path("data", f"stacks-{prediction_id}.npy")))
+    stacks = list(_blink_cache(p, saved))
     seasons = list(saved["basis"]["training_seasons"])
     revealed = any(r["prediction"] == prediction_id for r in case.reveals(p))
     if revealed:
-        held = p.path("data", f"stacks-{prediction_id}-held.npy")
-        if not held.exists():
-            g = saved["basis"]["grid"]
-            _, sky = images.grid(g["center_ra"], g["center_dec"])
-            known = {o["id"]: o for o in case.observations(p)}
-            np.save(held, images.stack([_archive_file(p, known[i]) for i in saved["windows"][0]["observation_ids"]], sky))
-        stacks.append(np.load(held))
+        stacks.append(_blink_cache(p, saved, held=True))
         seasons.append(saved["basis"]["held_back_season"])
     return {"prediction_id": prediction_id, "seasons": seasons, "shape": list(stacks[0].shape),
             "stacks": [[None if not np.isfinite(v) else round(float(v), 2) for v in s.ravel()] for s in stacks]}

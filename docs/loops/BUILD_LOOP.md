@@ -467,3 +467,7 @@ Added bounded partition samples for NEOWISE and ZTF DR24. Corrected Roman and SP
 ### 2026-12-11 · Transit predictions in the source preview
 
 [P16](PARITY_LOOP.md) adds separate seal and reveal actions. The shared transit tool validates time order, cycle count and duration before reading a header. Only unopened held-back light curves qualify.
+
+### 2026-12-11 · Blink playback and handover
+
+[P17](PARITY_LOOP.md) restores omitted blink caches, rejects held-back exposures in training and adds playback to the source preview. A sealed WISE 0855 project revealed in its received copy reproduced the original 0.45 pixel offset.

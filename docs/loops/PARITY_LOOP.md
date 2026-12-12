@@ -126,3 +126,13 @@ Ran the Tk interface on macOS at 1440 × 900, 1280 × 800 and 990 × 640. The wi
 The shared tool now validates the dip times, cycle count and duration. Opening a later sector after an earlier reveal no longer tries to include the already-opened observations in a new prediction. Pixel files stay out of the light-curve list. No measurement or screening algorithm changed. Native Windows testing is still open. The local Windows 11 VM is registered as invalid and its configured folder is absent. Both available T3 environments report macOS.
 
 QA passed with 157 offline tests including the final widget replay, 42 Swift tests and 17 live controls. Verified the local bundle signature.
+
+### 2026-12-11 · P17 blink handover
+
+A zip omits derived stacks, but the tools assumed the three training stacks were present. Reproduced missing-file errors and the attempt to fetch training data before checking for a protected exposure. Validate all seasons first. Rebuild the missing stacks from the sealed training groups and the archived files after checking their SHA-256 values. Reject damaged training input before committing a reveal. No changes to registration, stacking, track finding, scoring or measurement.
+
+Rebuilt all four seasons in a previously revealed copy of WISE 0855 from 72 exposures. For a second test, the test operator sealed a prediction on seasons 0, 6 and 12, zipped the case with the app's exclusions and revealed season 20 in the unpacked copy only. One track landed 0.45 pixel away. Both copies reproduced the old three training arrays and final held image exactly, including missing pixels. The source of the second handover stayed sealed. No model or external submission.
+
+[Playback in the source preview](parity/desktop-blink.png) used the same north-up stretch as the PNGs. Checked 1440 × 900, 1280 × 800 and 990 × 640 on Mac. Tested wrapping to the last season, playing, pausing and leaving a project during playback. Windows still needs a native run.
+
+QA passed with 159 offline tests, 42 Swift tests including rendering and 17 live controls. The local bundle passed strict signature verification.
