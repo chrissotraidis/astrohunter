@@ -69,3 +69,10 @@ The goal is to make **verification itself the product** (G1–G8 stage gates, pa
 - Added offline tests in `tests/test_precovery_surveys.py`.
 - **Checked:** `uv run pytest -q` (105 passed, 5 deselected), Python 3.11 `compileall`, `scripts/check_human_authors.sh`.
 - **Not checked live:** Live network requests to PS1, NOIRLab Data Lab, ESA Gaia DR4 TAP, ALeRCE/Lasair, and IRSA ZTF were mocked in offline tests.
+
+### 2026-12-11 · W6, SPHEREx DR1, NEOWISE TAP, DESI, and LoTSS/RACS radio
+
+- Added `src/astrohunter/spectra_radio.py` with `spherex_spectral_image` (IRSA TAP + HTTPS byte-range reads, code `288`, Horizons `500@-288`, IRSA DOIs `10.26131/IRSA678` / `10.26131/IRSA679`, egress logging), `spherex_ice_absorption_screen` (3.0 um H2O and 4.27 um CO2 optical-depth indices), `neowise_parquet_query` (IRSA `neowiser_p1bs_psd`), `desi_spectrum` (NOIRLab Data Lab DESI TAP with clean `could_not_check` fallback), and `lotss_cone` (LoTSS and RACS-low radio cone cross-match via VizieR).
+- Added offline tests in `tests/test_spectra_radio.py`.
+- **Checked:** `uv run pytest -q` (108 passed, 5 deselected), Python 3.11 `compileall`, `scripts/check_human_authors.sh`.
+- **Not checked live:** Live network calls to IRSA SPHEREx/NEOWISE, NOIRLab DESI, and VizieR LoTSS/RACS were mocked in offline tests.
