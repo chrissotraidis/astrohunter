@@ -1,6 +1,6 @@
 # Wave loop (`WAVE_LOOP`)
 
-Plan and log for expanding AstroHunter from `0.4.0` to `0.5.0` based on Chris's December 2026 research pack (*Research: AI-agent astro discovery wave*, Notion `432ceacc88a581a9b17ff5345efcc446`).
+Plan and log for expanding AstroHunter from `0.4.0` to `0.5.0` based on the December 2026 research brief (*Research: AI-agent astro discovery wave*).
 
 The goal is to make **verification itself the product** (G1–G8 stage gates, paired control queries, three-state `passed`/`failed`/`untested` outcomes, statistical null & decoy controls, prior-art/overlap sweeps, and one sealed source of truth feeding every output), then extend AstroHunter's astronomy reach into the open high-value niches from the research pack: **Roman WFI** (anonymous S3, PID 1083 replication benchmark, commissioning time series Datasets J/L/M), **second-epoch archival precovery & Gaia DR4**, **SPHEREx DR1 / DESI / LoTSS-DR3 & RACS**, **human-gated Skydex / ADES / SARC / TNS writers & local validators**, and **Mac SwiftUI Verification & Export UI**.
 
