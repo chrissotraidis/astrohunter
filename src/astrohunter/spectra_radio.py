@@ -5,14 +5,16 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import json
 import math
 from pathlib import Path
 from typing import Sequence
+from uuid import UUID
 
 import httpx
 import numpy as np
 
-from . import skychecks, verify
+from . import case, skychecks, verify
 from .project import Project
 from . import downloads
 from . import tap
@@ -177,17 +179,92 @@ def neowise_parquet_query(
     return {"status": "matched" if rows else "no_match", "count": len(rows), "epochs": rows, "source": "IRSA NEOWISE-R"}
 
 
+SPARCL = "https://astrosparcl.datalab.noirlab.edu/api"
+DESI_DR1 = "DESI-DR1"
+
+
+def _sparcl(client, project, endpoint, params, payload):
+    with client.stream("POST", f"{SPARCL}/{endpoint}/", params=params, json=payload) as response:
+        response.raise_for_status()
+        body = bytearray()
+        for chunk in response.iter_bytes():
+            body.extend(chunk)
+            if len(body) > 2_000_000:
+                raise ValueError("SPARCL response exceeded 2 MB.")
+    verify.record_egress(project, "sparcl", len(body))
+    rows = json.loads(body)
+    if not isinstance(rows, list) or not rows or not all(isinstance(row, dict) for row in rows):
+        raise ValueError("Invalid SPARCL response.")
+    return rows
+
+
+def _desi_coadd(project, targetid, selected):
+    """Fetch a single public DESI DR1 spectrum. Only JSON is accepted."""
+    with _client(timeout=60.0) as client:
+        head, *rows = _sparcl(client, project, "find", {"limit": 10, "units": False},
+                              {"outfields": ["sparcl_id", "targetid", "data_release"],
+                               "search": [["targetid", int(targetid)], ["data_release", DESI_DR1]]})
+        if head.get("META", {}).get("endpoint") != "sparc/find":
+            raise ValueError("Missing SPARCL search metadata.")
+        if not rows:
+            return {"status": "no_match", "targetid": targetid}
+        ids = []
+        for row in rows:
+            if str(row.get("targetid")) != targetid or row.get("data_release") != DESI_DR1:
+                raise ValueError("Unexpected DESI target or release.")
+            ids.append(str(UUID(row["sparcl_id"])))
+        if not selected and len(ids) > 1:
+            return {"status": "choose", "targetid": targetid, "sparcl_ids": ids}
+        uid = selected or ids[0]
+        if uid not in ids:
+            raise ValueError("Choose a SPARCL ID returned for this DESI target.")
+        header, data = _sparcl(client, project, "spectras",
+                              {"format": "json", "dataset_list": DESI_DR1,
+                               "include": "sparcl_id,specid,targetid,wavelength,flux,ivar,mask,data_release"}, [uid])
+    if (header["status"]["success"] is not True or data.get("sparcl_id") != uid
+            or str(data.get("targetid")) != targetid or data.get("data_release") != DESI_DR1):
+        raise ValueError("SPARCL returned a different spectrum.")
+    units = header["UNITS"][DESI_DR1]
+    if units.get("wavelength") != "AA" or not units.get("flux") or not units.get("ivar"):
+        raise ValueError("Missing or unexpected spectrum units.")
+    columns = {key: data[key] for key in ("wavelength", "flux", "ivar", "mask")}
+    wave, flux, ivar, mask = (np.asarray(v) for v in columns.values())
+    if (wave.ndim != 1 or len(wave) < 2 or any(a.shape != wave.shape or a.dtype.kind not in "iuf"
+            or not np.isfinite(a).all() for a in (wave, flux, ivar, mask))
+            or not np.all(wave[1:] > wave[:-1]) or wave[0] <= 0 or mask.dtype.kind not in "iu" or np.any(ivar < 0)):
+        raise ValueError("Invalid wavelength, flux, inverse variance or mask arrays.")
+    meta = {"source": "DESI DR1 via NOIRLab SPARCL", "targetid": targetid, "sparcl_id": uid,
+            "acknowledgments": "https://data.desi.lbl.gov/doc/acknowledgments/", "units": units,
+            "samples": len(wave), "unmasked_positive_weight": int(np.count_nonzero((mask == 0) & (ivar > 0))),
+            "wavelength_range": [float(wave[0]), float(wave[-1])]}
+    contents = {**meta, **columns}
+    digest = hashlib.sha256(json.dumps(contents, sort_keys=True).encode()).hexdigest()
+    path = project.path("data", "archive", f"desi-dr1-{uid}-{digest[:16]}.json")
+    relative = project.rel(path)
+    case._write(path, contents)
+    return {**meta, "status": "ok", "path": relative, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+
+
 def desi_spectrum(
     ra: float,
     dec: float,
     *,
     radius_arcsec: float = 5.0,
     table: str = "desi_dr1.zpix",
+    targetid: str = "",
+    sparcl_id: str = "",
     project: Project | Path | str | None = None,
 ) -> dict:
     """Query NOIRLab Data Lab DESI spectroscopic redshift catalogue around `(ra, dec)`."""
     if not table.replace("_", "").replace(".", "").isalnum():
         raise ValueError("Invalid DESI table name.")
+    if sparcl_id and not targetid:
+        raise ValueError("Supply the DESI target ID for the selected spectrum.")
+    p = project if isinstance(project, Project) else Project(project) if project else None
+    if targetid:
+        if table != "desi_dr1.zpix" or not project or not targetid.isascii() or not targetid.isdecimal():
+            raise ValueError("For a spectrum provide a project and a DESI DR1 target ID as text.")
+        p.check()
     rad_deg = float(radius_arcsec) / 3600.0
     columns = "targetid, mean_fiber_ra, mean_fiber_dec, z, zerr, spectype, zwarn"
     query = f"FROM {table} WHERE q3c_radial_query(mean_fiber_ra, mean_fiber_dec, {ra:.6f}, {dec:.6f}, {rad_deg:.6f})"
@@ -197,15 +274,13 @@ def desi_spectrum(
     except (httpx.HTTPError, ValueError) as exc:
         return {"status": "could_not_check", "table": table, "error": f"DESI query failed: {exc}"}
 
-    if project is not None:
-        p = project if isinstance(project, Project) else Project(project)
-        if p.path("PROJECT.md").exists():
-            verify.record_egress(p, "noirlab-desi", len(raw), queries=1)
+    if p and p.path("PROJECT.md").exists():
+        verify.record_egress(p, "noirlab-desi", len(raw), queries=1)
 
     for rec in rows:
         if rec.get("targetid") is not None:
             rec["targetid"] = str(rec["targetid"])
-    return {
+    result = {
         "status": "matched" if rows else "no_match",
         "table": table,
         "count": len(rows),
@@ -213,6 +288,14 @@ def desi_spectrum(
         "source": f"DESI via NOIRLab Data Lab ({table})",
         "untrusted": True,
     }
+    if targetid:
+        if not any(row.get("targetid") == targetid for row in rows):
+            raise ValueError("Choose a DESI target ID from the returned catalogue rows.")
+        try:
+            result["coadd"] = _desi_coadd(p, targetid, sparcl_id)
+        except (httpx.HTTPError, ValueError, TypeError, KeyError, AttributeError, OverflowError) as exc:
+            result["coadd"] = {"status": "could_not_check", "error": f"SPARCL retrieval failed. {exc}"}
+    return result
 
 
 def lotss_cone(

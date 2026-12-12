@@ -153,6 +153,8 @@ Saving and revealing a prediction take turns under the same project lock. A gap 
 
 The blink viewer rebuilds missing image stacks from the archived exposures in a handover. It checks their SHA-256 values when rebuilding. The held-back season stays hidden until reveal. The three training seasons must be distinct, in order and earlier than the one being predicted.
 
+**DESI spectra.** Select a DR1 redshift match by its full target ID to [save the combined spectrum](docs/SCIENCE.md#desi-spectra) with its mask, inverse variance, units and checksum.
+
 **TESS images.** The shared tools can [list calibrated full frames or fetch a pixel time series](docs/SCIENCE.md#tess-images) for the project target. Data shows the files and any checksum warnings. Use an open sector for this work. Opening its full-frame pixels rules out using the same sector for a future blind test in this project.
 
 ## Inside a project

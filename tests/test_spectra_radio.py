@@ -102,3 +102,51 @@ def test_neowise_desi_and_lotss_racs_queries(tmp_path, monkeypatch):
     rad = spectra_radio.lotss_cone(180.0, 35.0, survey="lotss", project=p)
     assert rad["status"] == "matched"
     assert rad["sources"][0]["Source"] == "ILTJ1200"
+
+
+def test_desi_selected_coadd_and_failed_products(tmp_path, monkeypatch):
+    import json
+    import pytest
+
+    p = Project.create(tmp_path / "desi", "DESI", "Check the spectrum")
+    target = "39628379988689587"
+    uid = "d0120983-89f3-11ef-90fd-525400f334e1"
+    row = {"sparcl_id": uid, "data_release": "DESI-DR1", "targetid": int(target)}
+    head = {"status": {"success": True}, "UNITS": {"DESI-DR1": {"wavelength": "AA", "flux": "f", "ivar": "i"}}}
+    data = {**row, "wavelength": [3600., 3600.8], "flux": [0., -2.], "ivar": [1., 1.], "mask": [1, 0]}
+    found = [{"META": {"endpoint": "sparc/find"}}, row]
+    product = [head, data]
+
+    def reply(request):
+        assert request.method == "POST"
+        if request.url.path.endswith("/find/"):
+            assert json.loads(request.content)["search"][0] == ["targetid", int(target)]
+            return httpx.Response(200, json=found)
+        assert request.url.params["format"] == "json" and json.loads(request.content) == [uid]
+        return httpx.Response(200, json=product)
+
+    monkeypatch.setattr(spectra_radio.tap, "datalab", lambda *args: (b"test", [{"targetid": int(target)}]))
+    monkeypatch.setattr(spectra_radio, "_client", lambda **kw: httpx.Client(transport=httpx.MockTransport(reply)))
+
+    def query(**kw):
+        return spectra_radio.desi_spectrum(251., 25., project=p, **kw)
+
+    assert "coadd" not in query()
+    with pytest.raises(ValueError, match="catalogue"):
+        query(targetid="42")
+    found.append({**row, "sparcl_id": uid[:-1]+"2"})
+    assert query(targetid=target)["coadd"]["status"] == "choose"
+    saved = query(targetid=target, sparcl_id=uid)["coadd"]
+    assert saved["status"] == "ok" and saved["unmasked_positive_weight"] == 1
+    assert json.loads(p.path(saved["path"]).read_text())["flux"] == [0., -2.]
+    found.pop()
+    for change in ({"targetid": 4}, {"sparcl_id": "wrong"}, {"data_release": "DESI-EDR"}, {"ivar": [-1., 2.]},
+                   {"mask": [0]}, {"wavelength": [1, 1]}, {"flux": [1, None]}):
+        product[1] = {**data, **change}
+        result = query(targetid=target)
+        assert result["status"] == "matched" and result["coadd"]["status"] == "could_not_check"
+    found.pop()
+    assert query(targetid=target)["coadd"]["status"] == "no_match"
+    found.clear()
+    assert query(targetid=target)["coadd"]["status"] == "could_not_check"
+    assert len(list(p.path("data", "archive").glob("desi-*.json"))) == 1

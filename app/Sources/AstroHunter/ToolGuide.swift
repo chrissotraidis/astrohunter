@@ -83,7 +83,7 @@ enum ToolGuide {
                      Tool(name: "rubin_broker_search", title: "Search alert brokers", does: "Looks for ALeRCE ZTF or Lasair LSST alerts near a position. Lasair needs a token."),
                      Tool(name: "ztf_hats_query", title: "ZTF photometry", does: "Queries IRSA for ZTF light curves near a position."),
                      Tool(name: "neowise_parquet_query", title: "NEOWISE photometry", does: "Looks up individual W1 and W2 measurements in IRSA."),
-                     Tool(name: "desi_spectrum", title: "DESI redshifts", does: "Finds spectroscopic redshifts near a position through NOIRLab Data Lab."),
+                     Tool(name: "desi_spectrum", title: "DESI redshifts", does: "Finds redshifts near a position and saves a selected DR1 spectrum from NOIRLab SPARCL."),
                      Tool(name: "roman_list", title: "List Roman WFI files", does: "Lists public Nancy Grace Roman Space Telescope files in STScI's anonymous S3 bucket with commissioning caveats."),
                      Tool(name: "roman_get", title: "Fetch Roman WFI data", does: "Downloads a Roman public S3 file or byte-range slice with SHA-256, TAI-vs-UTC note, and egress logging."),
                      Tool(name: "spherex_spectral_image", title: "SPHEREx DR1 spectra", does: "Queries IRSA SPHEREx DR1 spectral images or fetches a byte-range slice with IRSA DOI attribution."),

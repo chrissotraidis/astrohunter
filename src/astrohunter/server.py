@@ -1389,10 +1389,13 @@ def neowise_parquet_query(ra: float, dec: float, radius_arcsec: float = 10.0, pr
 
 
 @tool
-def desi_spectrum(ra: float, dec: float, radius_arcsec: float = 5.0, table: str = "desi_dr1.zpix", project: str = "") -> dict:
-    """Query NOIRLab Data Lab DESI spectroscopic redshifts near (ra, dec)."""
+def desi_spectrum(ra: float, dec: float, radius_arcsec: float = 5.0, table: str = "desi_dr1.zpix",
+                  project: str = "", targetid: str = "", sparcl_id: str = "") -> dict:
+    """Query NOIRLab DESI redshifts near (ra, dec). Pass a returned DR1 targetid as text and a project
+    to save its coadded spectrum. If coadd.status is choose, repeat with one listed sparcl_id."""
     from . import spectra_radio
-    return spectra_radio.desi_spectrum(ra, dec, radius_arcsec=radius_arcsec, table=table, project=project or None)
+    return spectra_radio.desi_spectrum(ra, dec, radius_arcsec=radius_arcsec, table=table, project=project or None,
+                                       targetid=targetid, sparcl_id=sparcl_id)
 
 
 @tool
