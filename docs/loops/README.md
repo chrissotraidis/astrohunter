@@ -4,6 +4,7 @@ Each loop is a plan agreed with Chris, then a log of what was built and what was
 
 | Started | Log | What it is for |
 |---|---|---|
+| 2026-12-11 | [PARITY_LOOP.md](PARITY_LOOP.md) | In progress. Verification, live archives, Mac workflows, optional science tools and Windows |
 | 2026-12-11 | [WAVE_LOOP.md](WAVE_LOOP.md) | **Done.** Verification gates G1–G8, G5 control queries, prior-art sweeps, statistical controls, Roman WFI, second-epoch precovery, Gaia DR4, SPHEREx/DESI/LoTSS, human-gated Skydex/ADES/SARC/TNS writers, and Mac UI integration (W1 to W10) |
 | 2026-12-11 | [SAFE_LOOP.md](SAFE_LOOP.md) | **Done.** Parity with Dighouse 0.3.0: account isolation, direct official APIs, spend caps, zero-Codex tools, native Claude Code chat, verified updates, security hygiene, and `astrohunter-agent` (S1 to S11) |
 | 2026-12-05 | [VISUAL_LOOP.md](VISUAL_LOOP.md) | **Done.** Interactive light curves, pixels, blink, zoomable sky, batch screening, more tools, practice, share cards, and visual polish (V1 to V8) |

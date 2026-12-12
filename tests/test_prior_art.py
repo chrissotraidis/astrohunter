@@ -142,3 +142,15 @@ def test_run_prior_art_sweep_updates_g5_and_g7_gates(tmp_path, monkeypatch):
     assert out["gates"]["G5"]["status"] == "passed"
     assert out["gates"]["G7"]["status"] == "passed"
     assert verify.evaluate_case(p)["counts"]["passed"] == 2
+
+
+def test_skydex_matches_whole_identifiers(tmp_path):
+    folder = tmp_path / "findings"
+    folder.mkdir()
+    assert prior_art.skydex_search("TIC 1504460", local_repo=tmp_path)["status"] == "could_not_check"
+    (folder / "other.md").write_text("TIC 9999999, TIC 15044601, DTN00011")
+    for name in ("TIC 1504460", "DTN0001"):
+        assert prior_art.skydex_search(name, local_repo=tmp_path)["status"] == "no_match"
+    (folder / "correct.md").write_text("Target tic   1504460.")
+    result = prior_art.skydex_search("TIC 1504460", local_repo=tmp_path)
+    assert [h["slug"] for h in result["hits"]] == ["correct"]

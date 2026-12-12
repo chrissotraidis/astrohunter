@@ -108,9 +108,10 @@ def test_roman_benchmark_1083_records_g2_g3_g6(tmp_path):
     assert partial["g6_status"] == "failed"
     assert partial["all_passed"] is False
 
-    # Full 100% pixel checking passes all three
+    # Counts alone cannot establish two independent exposures and a difference image.
+    assert roman.roman_benchmark_1083(45, 45, 18, 18, 0, 20)["g6_status"] == "untested"
     full = roman.roman_benchmark_1083(
-        known_recovered=45, known_total=45, pixel_checked=18, claimed_total=18,
+        known_recovered=45, known_total=45, pixel_checked=18, claimed_total=18, verified_images=18,
         shuffled_false_tracks=0, shuffled_trials=20, project=p,
     )
     assert full["all_passed"] is True

@@ -308,6 +308,7 @@ def roman_benchmark_1083(
     shuffled_trials: int,
     *,
     min_recall: float = 0.85,
+    verified_images: int = 0,
     project: Project | Path | str | None = None,
 ) -> dict:
     """Evaluate a Roman PID 1083 replication run against Pinho's controls (45 known objects,
@@ -315,7 +316,9 @@ def roman_benchmark_1083(
     recall = known_recovered / known_total if known_total > 0 else 0.0
     g2_ok = known_total > 0 and recall >= min_recall
     g3_ok = shuffled_trials > 0 and shuffled_false_tracks == 0
-    g6_ok = claimed_total > 0 and pixel_checked >= claimed_total
+    if not 0 <= verified_images <= pixel_checked <= claimed_total:
+        raise ValueError("Verified image sets must be a subset of checked and claimed objects.")
+    g6_ok = claimed_total > 0 and verified_images == claimed_total
     pixel_fraction = pixel_checked / claimed_total if claimed_total > 0 else 0.0
 
     result = {
@@ -326,7 +329,7 @@ def roman_benchmark_1083(
         "g3_shuffled_trials": int(shuffled_trials),
         "g3_status": "passed" if g3_ok else "failed",
         "g6_pixel_fraction": round(pixel_fraction, 4),
-        "g6_status": "passed" if g6_ok else "failed",
+        "g6_status": "passed" if g6_ok else "failed" if pixel_checked < claimed_total else "untested",
         "all_passed": g2_ok and g3_ok and g6_ok,
     }
     if project is not None:
@@ -354,8 +357,8 @@ def roman_benchmark_1083(
                 p,
                 "G6",
                 result["g6_status"],
-                f"Roman 1083 L2 pixel stamps checked for {pixel_checked}/{claimed_total} ({pixel_fraction:.0%}) claimed objects (requires 100%).",
-                measured={"pixel_checked": pixel_checked, "claimed_total": claimed_total, "pixel_fraction": result["g6_pixel_fraction"]},
+                f"Roman 1083 L2 pixel stamps checked for {pixel_checked}/{claimed_total} claimed objects. {verified_images} have two independent exposures and a difference image.",
+                measured={"verified_images": verified_images, "pixel_checked": pixel_checked, "claimed_total": claimed_total, "pixel_fraction": result["g6_pixel_fraction"]},
                 method="roman.roman_benchmark_1083",
                 commit_change=True,
             )
