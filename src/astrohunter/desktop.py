@@ -73,6 +73,7 @@ class Desktop:
                                    relief="flat", exportselection=False, width=22, highlightthickness=0)
         self.projects.pack(fill="both", expand=True)
         self.projects.bind("<<ListboxSelect>>", self.select)
+        button(sidebar, "Transit predictions", self.predictions).pack(fill="x")
         button(sidebar, "Review decision", self.show_review).pack(fill="x", pady=6)
         button(sidebar, "Open folder…", self.folder).pack(fill="x")
         button(sidebar, "Refresh projects", self.refresh).pack(fill="x", pady=6)
@@ -218,6 +219,94 @@ class Desktop:
         if not self.busy:
             self.require()
             self.show(records(self.project))
+
+    def predictions(self):
+        if self.busy:
+            return
+        path = self.require()
+        saved = case.predictions(self.project)
+        done = {r["prediction"]: r for r in case.reveals(self.project)}
+        lines = []
+        pending = []
+        for item in saved:
+            pid = item["id"]
+            if item["kind"] != "transit_windows":
+                continue
+            basis = item["basis"]
+            status = "Revealed" if pid in done else "Sealed"
+            lines.append(f"{pid}   ·   {status}   ·   {basis['period_days']:.6f} days   ·   {item['saved_by']}")
+            if pid not in done:
+                pending.append(pid)
+                lines.extend(f"{w['center']:.5f} BTJD   ·   {', '.join(w['observation_ids'])}" for w in item["windows"])
+            else:
+                measured = done[pid].get("windows", [])
+                for w in measured:
+                    lines.append(f"Sector {w['sector']}   ·   {w['center']:.5f} BTJD   ·   {w['words']}")
+                    for reduction, depth in w["reductions"].items():
+                        value = "Too little data" if depth is None else f"{depth:+.3f} ppt"
+                        lines.append(f"    {reduction}   {value}")
+                if not measured:
+                    lines.append("No measurements recorded. Check the archive files.")
+            lines.append("")
+        if not lines:
+            lines = ["Predict before opening later observations", "",
+                     "Enter two earlier dip times in BTJD. The cycle count is the number of orbits between them. "
+                     "Use hours for the full duration of one dip.", "",
+                     "Sealing reads file headers only. Save every orbit you want to test before revealing any data.", "",
+                     "Held-back TESS light curves"]
+            available = [o["id"] for o in case.observations(self.project) if o["instrument"] == "TESS"
+                         and o.get("flux_field") and o.get("reduction") != "SPOC target pixels"
+                         and not case.openable(self.project, o["id"])]
+            lines.extend(available or ["None yet. Use List TESS to fetch a later sector with Hold back selected."])
+        self.show("\n".join(lines))
+        label(self.body, "Your name", 10, MUTED).pack(fill="x")
+        signer = ttk.Entry(self.body)
+        signer.pack(fill="x", pady=(3, 8))
+
+        def save():
+            if self.busy:
+                return
+            name = signer.get().strip()
+            if not name:
+                raise ValueError("Enter your name first.")
+            try:
+                first, second, count, hours = [field.get().strip() for field in entries]
+                args = float(first), float(second), int(count), float(hours)
+            except ValueError:
+                raise ValueError("Enter two dip times, a whole cycle count and a duration in hours.") from None
+            server.validate_transit(*args)
+            period = (args[1] - args[0]) / args[2]
+            if messagebox.askyesno("Seal prediction", f"Save a final prediction for {self.project.root.name} as {name}?\n"
+                                  f"Period {period:.6f} days, duration {args[3]:g} hours. No flux is opened.",
+                                  parent=self.root, default="no"):
+                self.run(lambda: server.save_transit_prediction(path, *args, by=name), lambda _: self.predictions())
+
+        if pending:
+            def reveal():
+                if self.busy:
+                    return
+                name, pid = signer.get().strip(), choice.get()
+                if not name:
+                    raise ValueError("Enter your name first.")
+                if messagebox.askyesno("Reveal observations", f"Open and measure {pid} in {self.project.root.name} as {name}? "
+                                      "This cannot be undone. Save any other predictions for these files first.",
+                                      parent=self.root, default="no"):
+                    self.run(lambda: server.reveal_prediction(path, pid, name), lambda _: self.predictions())
+            choice = ttk.Combobox(self.body, values=pending, state="readonly")
+            choice.current(0)
+            choice.pack(fill="x")
+            button(self.body, "Reveal selected prediction…", reveal).pack(anchor="w", pady=6)
+
+        label(self.body, "New transit prediction", 12, BLUE).pack(fill="x", pady=(4, 2))
+        entries = []
+        for caption in ("First dip (BTJD)", "Second dip (BTJD)", "Cycles between dips", "Duration (hours)"):
+            row = tk.Frame(self.body, bg=INK)
+            row.pack(fill="x", pady=2)
+            label(row, caption, 10, MUTED).pack(side="left")
+            field = ttk.Entry(row, width=15)
+            field.pack(side="right")
+            entries.append(field)
+        button(self.body, "Seal prediction…", save).pack(anchor="w", pady=8)
 
     def show_review(self):
         if self.busy:

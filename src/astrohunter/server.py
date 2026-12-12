@@ -166,6 +166,17 @@ def _archive_file(p: Project, observation: dict):
     return p.path("data", "archive", observation["product"])
 
 
+def validate_transit(first: float, second: float, cycles: int, hours: float) -> None:
+    if not all(math.isfinite(x) for x in (first, second, hours, second - first)):
+        raise ValueError("Dip times and duration must be finite.")
+    if second <= first:
+        raise ValueError("The second dip must follow the first.")
+    if type(cycles) is not int or cycles <= 0:
+        raise ValueError("Enter a positive whole number of cycles.")
+    if hours <= 0 or hours / 24 >= (second - first) / cycles:
+        raise ValueError("The duration must be positive and shorter than one orbit.")
+
+
 @tool
 def save_transit_prediction(project: str, first_dip_btjd: float, second_dip_btjd: float, cycles: int, duration_hours: float,
                             by: str, note: str = "") -> dict:
@@ -175,9 +186,14 @@ def save_transit_prediction(project: str, first_dip_btjd: float, second_dip_btjd
     Only each held-back file's start and stop times are read, from its header. The prediction is sealed and final.
     A window in a file with too little data will be reported as such after the reveal."""
     p = Project(project).check()
+    validate_transit(first_dip_btjd, second_dip_btjd, cycles, duration_hours)
+    if not by.strip():
+        raise ValueError("Enter a name to sign the prediction.")
     windows = []
+    opened = {oid for reveal in case.reveals(p) for oid in reveal["opened"]}
     for o in case.observations(p):
-        if not o["held_back"] or o["instrument"] != "TESS":
+        if (not o["held_back"] or o["instrument"] != "TESS" or o["id"] in opened
+                or not o.get("flux_field") or o.get("reduction") == "SPOC target pixels"):
             continue
         start, stop = lightcurves.time_span(_archive_file(p, o))
         for center in lightcurves.windows_in(first_dip_btjd, second_dip_btjd, cycles, start, stop):
