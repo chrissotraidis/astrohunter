@@ -88,7 +88,7 @@ def _default_gates() -> dict[str, dict]:
 def load_gates(p: Project) -> dict[str, dict]:
     """Read case/verification.json merged with all eight gates so every gate always has an explicit state."""
     saved = case._read(case._path(p, "verification.json"), {}) or {}
-    stored_gates = saved.get("gates") if isinstance(saved, dict) else {}
+    stored_gates = saved.get("recorded_gates", saved.get("gates")) if isinstance(saved, dict) else {}
     gates = _default_gates()
     if isinstance(stored_gates, dict):
         for gid in GATES:
@@ -132,9 +132,7 @@ def record_gate(
             "method": method.strip(),
             "recorded": _now(),
         }
-        payload = {"gates": gates, "updated": _now()}
-        payload["digest"] = _digest(payload)
-        case._write(case._path(p, "verification.json"), payload)
+        _save_snapshot(p, gates)
     if commit_change:
         commit(p.root, f"Verification {gid}: {st}")
     return gates[gid]
@@ -329,40 +327,39 @@ def check_candidate_cap(p: Project, proposed_count: int) -> dict:
     return data
 
 
-def evaluate_case(p: Project) -> dict:
-    """Evaluate all eight verification gates (G1–G8), combining explicit gate records with existing case evidence.
+def _save_snapshot(p: Project, recorded: dict) -> dict:
+    # Records reads gates offline. Keep its calculated values separate from the inputs.
+    gates = _evaluate_gates(p, recorded)
+    payload = {"gates": gates, "recorded_gates": recorded, "updated": _now()}
+    payload["digest"] = _digest(payload)
+    case._write(case._path(p, "verification.json"), payload)
+    return gates
 
-    Explicitly recorded gate states in `case/verification.json` take precedence; for gates still
-    `untested`, safe automatic hints are surfaced from `case/checks.json`, `case/predictions/`,
-    and `case/opinions.json` without ever silently promoting an incomplete check to `passed`."""
-    gates = load_gates(p)
+
+def refresh_gates(p: Project) -> dict:
+    with p.locked("case-verification"):
+        return _save_snapshot(p, load_gates(p))
+
+
+def _evaluate_gates(p: Project, recorded: dict) -> dict:
+    gates = recorded.copy()
     checks = case.checks(p)
     preds = case.predictions(p)
     opinions = case.opinions(p)
     obs = case.observations(p)
 
-    # Derive G5 from recorded catalogue checks if still untested
-    if gates["G5"]["status"] == "untested":
-        cat_checks = [c for c in checks if c.get("check") in set(case.CATALOGUES) | {"tess_eb_ijspeert", "mpc", "ned", "skybot"}]
-        answered = [c for c in cat_checks if c.get("status") != "could_not_check"]
-        control_verified = [c for c in answered if c.get("control_passed") is True or c.get("status") == "matched"]
-        if len(answered) >= 2 and len(control_verified) >= 2:
-            matched = [c["check"] for c in answered if c["status"] == "matched"]
-            gates["G5"] = {
-                **gates["G5"],
-                "status": "failed" if matched else "passed",
-                "summary": (
-                    f"Matched known catalogue(s): {', '.join(matched)}."
-                    if matched
-                    else f"{len(answered)} independent catalogues cleared with paired controls."
-                ),
-                "measured": {"catalogues_answered": len(answered), "control_verified": len(control_verified), "matched": matched},
-            }
-        elif cat_checks:
-            gates["G5"]["summary"] = (
-                f"{len(answered)} catalogue(s) answered ({len(control_verified)} with paired control); "
-                "G5 requires at least 2 independent catalogues with control queries."
-            )
+    # A sweep is evidence, not a permanent override of later catalogue checks.
+    if gates["G5"]["status"] == "untested" or gates["G5"]["method"] == "prior_art.run_prior_art_sweep":
+        names = set(case.CATALOGUES) | {"tess_eb_ijspeert", "mpc", "ned", "skybot"}
+        target = {c["check"]: c for c in checks if c.get("about") == "target" and c["check"] in names}
+        if target:
+            matched = sorted(k for k, c in target.items() if c["status"] == "matched")
+            cleared = sorted(k for k, c in target.items() if c["status"] == "no_match" and c.get("control_passed") is True)
+            status = "failed" if matched else "passed" if len(cleared) >= 2 else "untested"
+            summary = (f"Matched known catalogue(s): {', '.join(matched)}." if matched else
+                       f"{len(cleared)} independent target catalogues cleared with paired controls. Two required.")
+            gates["G5"] = {**_default_gates()["G5"], "status": status, "summary": summary,
+                           "measured": {"cleared": cleared, "matched": matched}}
 
     # Derive G6 from pixel checks if still untested
     if gates["G6"]["status"] == "untested":
@@ -373,7 +370,12 @@ def evaluate_case(p: Project) -> dict:
             if bad:
                 gates["G6"] = {**gates["G6"], "status": "failed", "summary": bad[0].get("words", "Off-target pixel shift detected.")}
             elif good:
-                gates["G6"] = {**gates["G6"], "status": "passed", "summary": f"Pixel check confirmed target in {len(good)} window(s)."}
+                products = {c["exposure_id"] for c in good if c.get("exposure_id") and c.get("difference_image") is True}
+                complete = len(products) >= 2 and all(c["status"] == "matched" and c.get("exposure_id")
+                                                      and c.get("difference_image") is True for c in pix)
+                gates["G6"] = {**gates["G6"], "status": "passed" if complete else "untested",
+                               "summary": f"{len(products)} independent pixel products with difference images. "
+                                          "Two required, with all windows checked."}
 
     # Derive G8 from sealed predictions + SHA-256 observations + independent second opinion if still untested
     if gates["G8"]["status"] == "untested" and preds and obs and opinions:
@@ -394,6 +396,12 @@ def evaluate_case(p: Project) -> dict:
                 "measured": {"predictions_sealed": len(preds), "observations_hashed": len(obs), "opinions": len(opinions)},
             }
 
+    return gates
+
+
+def evaluate_case(p: Project, *, persist: bool = False) -> dict:
+    """Use the same evidence for offline Records and the generated report."""
+    gates = refresh_gates(p) if persist else _evaluate_gates(p, load_gates(p))
     counts = {st: sum(1 for g in gates.values() if g["status"] == st) for st in ("passed", "failed", "untested")}
     return {
         "gates": gates,
@@ -410,7 +418,7 @@ def verification_report(p: Project, write_file: bool = True) -> dict:
     """Render one single-source-of-truth verification report (G1–G8, measured vs. inferred, left out,
     corrections, egress/spend, and cryptographic receipts) under `reports/verification-report.md`."""
     t = case.target(p) or {}
-    ev = evaluate_case(p)
+    ev = evaluate_case(p, persist=write_file)
     gates = ev["gates"]
     counts = ev["counts"]
     preds = case.predictions(p)

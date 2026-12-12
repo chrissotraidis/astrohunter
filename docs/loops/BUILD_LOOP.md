@@ -403,3 +403,7 @@ G0 to G13 are done and logged. What is left, from PARITY.md and the logs above:
 - **Needs Chris.** Signing Claude Code in, only for searches run from Claude Code; a working GitHub Actions billing setting if CI should run on this private repository; his own review in Test it blind, to replace the test operator's 0.3 review minutes; and a look at the earlier test records that carry his name for steps taken during testing: the decision and prediction on TIC 1504460 in the test copy (`~/astrohunter-ui-test`) and the prediction, reveal and decision in `~/AstroHunter/tic-1504460` were made while building G5 to G9, signed "Chris Sotraidis".
 - **Gaps in the app.** Find something across several stars for a full timed session; leads across stars on Home; the agent's own blind search of a hidden star; a picture of the pixels; a sky map that zooms; close views, bulk agreement and Undo in Decide; larger light curves with a stretch; your own times from a CSV; a lead's progress after a report.
 - **The screen's baseline.** It reads only the sign of a window's change, so a quiet window and a 500 ppm dip inside the noise were both promoted. A significance threshold, checked against the scorecard, is the next change to the method.
+
+### 2026-12-11 · Verification and parity
+
+[PARITY_LOOP P1](PARITY_LOOP.md) fixes catalogue and pixel checks, Skydex identifier matching and the saved results shown in Records. See that log for the running-app comparison and blind counts.

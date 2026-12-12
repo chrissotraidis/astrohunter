@@ -190,21 +190,26 @@ def skydex_search(
 
     Prefers a local git clone (`local_repo` or `ASTROHUNTER_SKYDEX_REPO`) for fast, offline-capable
     grepping of `findings/`; falls back to GitHub's code search API when online."""
-    terms = [t.strip() for t in re.split(r"[\s,|]+", query) if len(t.strip()) >= 3]
+    terms = [t.strip() for t in re.split(r"[,|]", query) if t.strip()]
+    patterns = [(t, re.compile(r"(?<!\w)" + r"\s+".join(map(re.escape, t.split())) + r"(?!\w)", re.I))
+                for t in terms]
     repo_env = os.environ.get("ASTROHUNTER_SKYDEX_REPO", "").strip()
     repo_path = Path(local_repo or repo_env).expanduser() if (local_repo or repo_env) else None
 
     if repo_path and (repo_path / "findings").is_dir():
         hits = []
+        scanned = 0
+        incomplete = False
         for md in sorted((repo_path / "findings").rglob("*.md")):
             if md.name.startswith("_"):
                 continue
             try:
                 text = md.read_text(encoding="utf-8", errors="ignore")
             except OSError:
+                incomplete = True
                 continue
-            low = text.lower()
-            matched_terms = [t for t in terms if t.lower() in low]
+            scanned += 1
+            matched_terms = [t for t, pattern in patterns if pattern.search(text)]
             if matched_terms or (ra is not None and f"{ra:.2f}" in text and dec is not None and f"{dec:.2f}" in text):
                 slug = md.stem
                 title_m = re.search(r"^title:\s*(.+)$", text, re.M)
@@ -217,6 +222,8 @@ def skydex_search(
                     "url": f"https://skydex.org/{slug}",
                     "matched_terms": matched_terms,
                 })
+        if not hits and (incomplete or not scanned):
+            return _result("skydex", "could_not_check", "Local Skydex findings are empty or unreadable.", "Skydex (local clone)")
         if not hits:
             return _result("skydex", "no_match", f"No matching finding in local Skydex repo for '{query}'", "Skydex (local clone)", control_passed=True)
         return _result(
@@ -436,26 +443,6 @@ def run_prior_art_sweep(
     all_checks = [{**r, "about": "target"} for r in results + prior_results]
     case.add_checks(p, all_checks)
     case.save_reasons(p)
-
-    # Record explicit G5 and G7 gates
-    g5_answered = [r for r in results if r["status"] != "could_not_check"]
-    g5_ctrl_ok = [r for r in g5_answered if r.get("control_passed") is True or r["status"] == "matched"]
-    g5_matches = [r["check"] for r in g5_answered if r["status"] == "matched"]
-    if g5_matches:
-        g5_status, g5_words = "failed", f"Matched known catalogue(s): {', '.join(g5_matches)}."
-    elif len(g5_ctrl_ok) >= 2:
-        g5_status, g5_words = "passed", f"{len(g5_ctrl_ok)} independent catalogues cleared with paired control queries."
-    else:
-        g5_status, g5_words = "untested", f"Only {len(g5_ctrl_ok)} control-verified catalogue(s) answered; need at least 2."
-    verify.record_gate(
-        p,
-        "G5",
-        g5_status,
-        g5_words,
-        measured={"catalogues_answered": len(g5_answered), "control_verified": len(g5_ctrl_ok), "matched": g5_matches},
-        method="prior_art.run_prior_art_sweep",
-        commit_change=False,
-    )
 
     g7_answered = [r for r in prior_results if r["status"] != "could_not_check"]
     g7_matches = [r["check"] for r in g7_answered if r["status"] == "matched"]

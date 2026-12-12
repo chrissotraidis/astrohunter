@@ -120,6 +120,8 @@ While the agent works, the mark beside the name and the indicator in the chat sh
 
 ## How a search stays honest
 
+Records and the verification report show the same checks. Catalogue clearance needs two different catalogues with positive controls for the same target. Pixel checks need independent images and a difference image. For older projects, rerun the checks to collect image identifiers.
+
 These rules live in the tools, so they hold whichever model is running.
 
 - **Code makes every measurement.** Periods, depths, positions and checksums are computed. A model proposes, explains and points at the evidence.

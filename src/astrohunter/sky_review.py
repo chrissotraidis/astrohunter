@@ -163,6 +163,8 @@ def second_opinion(project: str, models: list[tuple[str, str]]) -> dict:
             listed = case.opinions(p)
             listed.append(opinion)
             case._write(p.path("case", "opinions.json"), listed)
+        from . import verify
+        verify.refresh_gates(p)
         case.save_reasons(p)
         commit(p.root, f"Second opinion from {name}: {'agrees' if opinion['agrees'] else 'does not agree'}")
         return {"opinion": opinion, "tried": tried, "spend": spend.summary(p)}

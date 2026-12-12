@@ -363,13 +363,15 @@ def _check_windows(p: Project, saved: dict, known: dict) -> list[dict]:
                 continue
             tp = {**o, "id": oid + "-PIXELS", "product": o["product"].replace("_lc.fits", "_tp.fits"),
                   "url": o["url"].replace("_lc.fits", "_tp.fits"), "reduction": "SPOC target pixels", "held_back": False}
+            pixel_about = f"sector {o.get('sector')}, BTJD {w['center']:.2f}"
             try:
                 got = archives.fetch(tp["url"], p.path("data", "archive"), tp["product"])
             except httpx.HTTPError:
-                out.append({**skychecks._result("pixels", "could_not_check", "The target pixel file could not be fetched", "SPOC target pixels"), "about": about})
+                out.append({**skychecks._result("pixels", "could_not_check", "The target pixel file could not be fetched", "SPOC target pixels"), "about": pixel_about})
                 continue
             case.add_observation(p, {**{k: v for k, v in tp.items() if k not in ("sha256", "bytes")}, "sha256": got["sha256"], "bytes": got["bytes"]})
-            out.append({**skychecks.pixels(_archive_file(p, tp), w["center"], duration), "about": f"sector {o.get('sector')}, BTJD {w['center']:.2f}"})
+            out.append({**skychecks.pixels(_archive_file(p, tp), w["center"], duration),
+                        "about": pixel_about, "exposure_id": got["sha256"], "difference_image": True})
     return out
 
 
@@ -1145,12 +1147,13 @@ def roman_benchmark_1083(
     shuffled_false_tracks: int,
     shuffled_trials: int,
     project: str = "",
+    verified_images: int = 0,
 ) -> dict:
-    """Score a Roman PID 1083 replication run against Pinho's G2/G3/G6 controls (requiring 100% G6 pixel coverage)."""
+    """Score Roman 1083. Count only objects with two independent exposures and a difference image in verified_images."""
     from . import roman
     return roman.roman_benchmark_1083(
         known_recovered, known_total, pixel_checked, claimed_total, shuffled_false_tracks, shuffled_trials,
-        project=project or None,
+        verified_images=verified_images, project=project or None,
     )
 
 

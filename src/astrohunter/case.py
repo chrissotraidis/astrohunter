@@ -297,6 +297,8 @@ def add_checks(p: Project, results: list[dict]) -> list[dict]:
             kept[key] = r
         listed = sorted(kept.values(), key=lambda c: (c.get("about", ""), c["check"]))
         _write(_path(p, "checks.json"), listed)
+    from . import verify
+    verify.refresh_gates(p)
     return listed
 
 

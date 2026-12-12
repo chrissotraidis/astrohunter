@@ -106,3 +106,47 @@ def test_corrections_exclusions_egress_cap_and_verification_report(tmp_path):
     assert "Downgraded earlier aperiodic claim" in md
     assert "1.50 MB logged" in md
     assert "12 / 25" in md
+
+
+def test_catalogues_must_check_same_target_and_be_distinct(tmp_path):
+    p = _make_project(tmp_path)
+    check = dict(check="simbad", status="no_match", control_passed=True, source="SIMBAD", words="none")
+    case.add_checks(p, [{**check, "about": a} for a in ("target", "neighbour")])
+    assert verify.evaluate_case(p)["gates"]["G5"]["status"] == "untested"
+    case.add_checks(p, [{**check, "check": "vsx", "about": "neighbour"}])
+    assert verify.evaluate_case(p)["gates"]["G5"]["status"] == "untested"
+
+
+def test_pixels_require_distinct_products_and_difference_images(tmp_path):
+    p = _make_project(tmp_path)
+    hit = dict(check="pixels", status="matched", source="SPOC", words="on target",
+               exposure_id="sector-1", difference_image=True, about="first")
+    def status():
+        return verify.evaluate_case(p)["gates"]["G6"]["status"]
+    case.add_checks(p, [hit])
+    assert status() == "untested"
+    case.add_checks(p, [{**hit, "about": "second"}])
+    assert status() == "untested"
+    second = {**hit, "about": "second", "exposure_id": "sector-2"}
+    case.add_checks(p, [{**second, "difference_image": False}])
+    assert status() == "untested"
+    case.add_checks(p, [second])
+    assert status() == "passed"
+    case.add_checks(p, [{**second, "status": "no_match"}])
+    assert status() == "failed"
+
+
+def test_records_reflect_report_and_later_evidence(tmp_path):
+    p = _make_project(tmp_path)
+    checks = [dict(check=c, about="target", status="no_match", source=c, words="none", control_passed=True)
+              for c in ("simbad", "vsx")]
+    case.add_checks(p, checks)
+    verify.verification_report(p)
+    def stored():
+        return case._read(p.root / "case/verification.json", {})["gates"]
+    assert stored() == verify.evaluate_case(p)["gates"]
+    assert stored()["G5"]["status"] == "passed"
+    verify.record_gate(p, "G2", "failed", "missed")
+    case.add_checks(p, [{**checks[0], "status": "matched"}])
+    assert stored()["G5"]["status"] == "failed"
+    assert stored()["G2"]["status"] == "failed"

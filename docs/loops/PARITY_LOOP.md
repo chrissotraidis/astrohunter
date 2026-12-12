@@ -1,0 +1,24 @@
+# AstroHunter verification and parity loop
+
+Compare Mac workflows with Dighouse d299c1b and its account changes through 2b4acdb. The [research brief](https://app.notion.com/p/432ceacc88a581a9b17ff5345efcc446) lists the astronomy integrations.
+
+For each goal, reproduce the gap, add a failing check, implement the smallest change, rerun the check and record the result. Use a codex branch and one squash PR per goal. Run app/scripts/qa.sh. For a changed screen, compare both apps in isolated settings at 1440 × 900 and 1280 × 800. For screening or prompt changes compare a fresh blind run with the saved baseline. Log external blockers and continue independent checks. No publication, submission, sign-in on someone's behalf or human decisions.
+
+| Goal | Acceptance check |
+|---|---|
+| P1 Verification | One catalogue cannot count twice. One pixel match cannot pass G6. Match whole Skydex identifiers. Records and reports agree after a restart and changed evidence. |
+| P2 Live archives | Small public queries exercise Roman, SPHEREx, Gaia, Rubin, ZTF, DECam, PS1, DESI, LoTSS and prior-art services. Validate responses and separate missing coverage, errors and empty results. |
+| P3 Mac workflows | Import dated CSV marks with units, reject malformed files atomically, ask about a selected mark, inspect a star without chat, enlarge plots and adjust contrast. Reopen and check exports. |
+| P4 Science integrations | Exercise KBMOD, HelioLinC, LEO-Vetter and TRICERATOPS on known inputs. Isolate optional dependencies. Check missing installs, malformed results and provenance. |
+| P5 Windows | Adapt Dighouse's Windows shell around the shared tools. Build, launch and check setup, projects, evidence, chat and exports on Windows. |
+| P6 Acceptance | Recheck update verification without installing an unsigned build. Review stale parity rows, run live, offline, Swift and blind checks, document remaining owner-only checks. |
+
+## Log
+
+### 2026-12-11 · P1 verification
+
+Four regressions reproduced before the fix. Two checks of SIMBAD for different objects no longer count as two catalogues. A lone on-target window leaves G6 untested. TESS difference checks identify the input by SHA-256. Roman requires a count of objects with independent image pairs and a difference image. Local Skydex checks whole identifiers and reports an unreadable or empty collection as unavailable.
+
+The report and Records use the same calculated gates. Their inputs stay separate, so a later match can reverse a clearance. In the isolated Mac app at 1440 × 900 the report and Records agreed on 1/8 passed and 7/8 untested. Replacing one clearance with a match changed the visible result at 1280 × 800 to 0/8 passed, 1/8 failed and 7/8 untested. Dighouse d299c1b uses the same project layout and shows an empty state before finds. AstroHunter keeps the evidence visible before a decision.
+
+QA passed with 117 offline Python tests, 34 Swift passes and one optional render skip. A fresh blind run found 7/8, missed 0/8, falsely promoted 0/3 and abstained on 4/12. The saved baseline found 8/8, missed 0/8, falsely promoted 1/3 and abstained on 2/12. The difference matches V6 in VISUAL_LOOP. The 500 ppm injection and quiet control stay within the noise. This change leaves window measurement, screening, prompts and the baseline untouched.
