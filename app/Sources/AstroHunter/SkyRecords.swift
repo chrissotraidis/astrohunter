@@ -8,6 +8,7 @@ import SwiftUI
 struct SkyRecordsView: View {
     @EnvironmentObject var store: ProjectStore
     @State private var record: JSON = [:]
+    @State private var sky: SkyCase?
     @State private var copied = ""
     private let tick = Timer.publish(every: 3, on: .main, in: .common).autoconnect()
 
@@ -32,6 +33,7 @@ struct SkyRecordsView: View {
                         .font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
                 }
                 chain { key in withAnimation(Motion.ease(0.3)) { reader.scrollTo(key, anchor: .top) } }
+                if let sky { verificationSection(sky) }
                 ForEach(Self.steps.filter { !list($0.key).isEmpty }, id: \.key) { step in
                     section(step).id(step.key)
                 }
@@ -240,7 +242,8 @@ struct SkyRecordsView: View {
     }
 
     private func load() {
-        guard let root = store.current?.path else { return }
+        guard let root = store.current?.path else { sky = nil; return }
+        sky = SkyCase.read(root)
         func json(_ path: String) -> Any? { FileManager.default.contents(atPath: path).flatMap { try? JSONSerialization.jsonObject(with: $0) } }
         func folder(_ name: String) -> [JSON] {
             ((try? FileManager.default.contentsOfDirectory(atPath: root + "/case/" + name)) ?? []).filter { $0.hasSuffix(".json") }.sorted()
@@ -249,6 +252,58 @@ struct SkyRecordsView: View {
         record = ["observations": json(root + "/case/observations.json") ?? [], "predictions": folder("predictions"), "reveals": folder("reveals"),
                   "checks": json(root + "/case/checks.json") ?? [], "opinions": json(root + "/case/opinions.json") ?? [],
                   "decisions": json(root + "/case/decisions.json") ?? [], "marks": json(root + "/case/marks.json") ?? []]
+    }
+
+    private func verificationSection(_ sky: SkyCase) -> some View {
+        let counts = sky.gateCounts
+        let bytes = sky.egress["total_bytes"] as? Int ?? 0
+        let queries = sky.egress["queries"] as? Int ?? 0
+        let cap = sky.egress["candidate_cap"] as? Int ?? 25
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Glyph(name: "checkmark.shield", size: 13 * Theme.scale).foregroundStyle(Theme.tan)
+                Text("Verification gates (G1–G8)").font(.system(size: 14 * Theme.scale, weight: .semibold))
+                Spacer(minLength: 8)
+                Text("\(counts.passed) passed · \(counts.failed) failed · \(counts.untested) untested")
+                    .font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.dim)
+            }
+            VStack(spacing: 0) {
+                ForEach(Array(sky.gates.enumerated()), id: \.element.id) { idx, g in
+                    if idx > 0 { Hairline() }
+                    HStack(alignment: .top, spacing: 10) {
+                        Text(g.id).font(.system(size: 11.5 * Theme.scale, weight: .bold, design: .monospaced))
+                            .foregroundStyle(Theme.tan).frame(width: 28, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(g.title).font(.system(size: 13 * Theme.scale, weight: .medium))
+                            Text(g.summary).font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.dim)
+                                .fixedSize(horizontal: false, vertical: true)
+                            if !g.coverageLimit.isEmpty {
+                                Text("Coverage / caveats: \(g.coverageLimit)").font(.system(size: 11.5 * Theme.scale)).foregroundStyle(Theme.faint)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        Spacer(minLength: 8)
+                        let color: Color = g.status == "passed" ? Theme.green : g.status == "failed" ? Theme.amber : Theme.faint
+                        Badge(text: g.status.capitalized, color: color)
+                    }
+                    .padding(.horizontal, 14).padding(.vertical, 9)
+                }
+                if queries > 0 || !sky.corrections.isEmpty || !sky.excluded.isEmpty {
+                    Hairline()
+                    HStack(spacing: 14) {
+                        if queries > 0 {
+                            Text("Egress: \(queries) quer\(queries == 1 ? "y" : "ies") (\(ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file))) · cap \(cap)")
+                        }
+                        if !sky.excluded.isEmpty { Text("\(sky.excluded.count) excluded") }
+                        if !sky.corrections.isEmpty { Text("\(sky.corrections.count) correction\(sky.corrections.count == 1 ? "" : "s")") }
+                        Spacer(minLength: 0)
+                    }
+                    .font(.system(size: 11.5 * Theme.scale)).foregroundStyle(Theme.faint)
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                }
+            }
+            .panel()
+        }
     }
 }
 
@@ -259,6 +314,8 @@ struct SkyDataView: View {
     @EnvironmentObject var app: AppState
     @EnvironmentObject var store: ProjectStore
     @State private var note = ""
+    @State private var draftNote = ""
+    @State private var drafting = false
 
     /// What kind of file an observation is, from its id: a light curve, target pixels, or an image.
     private static func kind(_ o: JSON) -> (name: String, icon: String, color: Color) {
@@ -308,15 +365,27 @@ struct SkyDataView: View {
                     .panel()
                 }
                 HStack(alignment: .top, spacing: 12) {
-                    action(icon: "doc.text", title: "Report what you decided",
-                           text: "Drafts only, for ExoFOP, the Transient Name Server or the Minor Planet Center. You read each one and send it yourself.") {
-                        if let flow = ToolGuide.workflows.first(where: { $0.id == "report" }) {
-                            Button("Draft a report") { app.run(flow) }.buttonStyle(SecondaryButton())
+                    action(icon: "checkmark.shield", title: "Verification & local drafts",
+                           text: "Generated strictly from the sealed case record under reports/. Nothing is ever sent without you.") {
+                        Flow(spacing: 8) {
+                            Button("Verification report") { Task { await runLocalDraft("write_verification_report", label: "Verification report") } }
+                                .buttonStyle(SecondaryButton()).disabled(drafting || !app.engine.toolsReady)
+                            Button("Skydex draft") { Task { await runLocalDraft("write_skydex_finding", extra: ["kind": "candidate"], label: "Skydex draft") } }
+                                .buttonStyle(SecondaryButton()).disabled(drafting || !app.engine.toolsReady)
+                            Button("Export findings CSV") { Task { await runLocalDraft("export_findings_table", label: "Findings table") } }
+                                .buttonStyle(SecondaryButton()).disabled(drafting || !app.engine.toolsReady)
+                        }
+                        if !draftNote.isEmpty {
+                            Text(draftNote).font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.dim)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     action(icon: "shippingbox", title: "Hand the case over",
                            text: "A zip of the case record, notes, reports and history, with the archive files, so a colleague can check every measurement offline. Nothing from private/ goes.") {
                         Button("Export project…") { Task { note = await app.exportProject() ?? "" } }.buttonStyle(PrimaryButton())
+                        if let flow = ToolGuide.workflows.first(where: { $0.id == "report" }) {
+                            Button("Draft clearing-house report") { app.run(flow) }.buttonStyle(SecondaryButton())
+                        }
                         if !note.isEmpty { Text(note).font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true) }
                     }
                 }
@@ -407,5 +476,27 @@ struct SkyDataView: View {
             buttons()
         }
         .padding(14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).panel()
+    }
+
+    private func runLocalDraft(_ tool: String, extra: JSON = [:], label: String) async {
+        guard let root = store.current?.path else { return }
+        drafting = true
+        draftNote = ""
+        defer { drafting = false }
+        var args = extra
+        args["project"] = root
+        do {
+            let reply = try await app.engine.callTool(tool, args)
+            let parsed = (try? JSONSerialization.jsonObject(with: Data(reply.utf8))) as? JSON ?? [:]
+            let rel = (parsed["written"] as? String) ?? (parsed["csv"] as? String) ?? ""
+            if !rel.isEmpty {
+                draftNote = "\(label) saved to \(rel) (local draft only)."
+                NSWorkspace.shared.selectFile(root + "/" + rel, inFileViewerRootedAtPath: root)
+            } else {
+                draftNote = "\(label) generated."
+            }
+        } catch {
+            draftNote = "\(label) failed: \(error.localizedDescription)"
+        }
     }
 }

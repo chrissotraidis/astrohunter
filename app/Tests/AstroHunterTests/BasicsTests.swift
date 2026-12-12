@@ -440,4 +440,36 @@ final class BasicsTests: XCTestCase {
         XCTAssertTrue(withOpenAIKey.contains { $0.id == "openai/gpt-6-luna" })
         XCTAssertTrue(withOpenAIKey.contains { $0.id == "gpt-6-luna" })
     }
+
+    func testSkyCaseReadsVerificationGatesCorrectionsAndEgress() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("skycase-verify-\(UUID().uuidString)")
+        let caseDir = dir.appendingPathComponent("case")
+        try FileManager.default.createDirectory(at: caseDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        try Data("{\"name\":\"TIC 1504460\",\"ra_deg\":131.96,\"dec_deg\":-23.98}".utf8)
+            .write(to: caseDir.appendingPathComponent("target.json"))
+        let verification = """
+        {
+          "gates": {
+            "G1": {"gate": "G1", "title": "Calibration lock", "status": "passed", "summary": "BTJD locked", "coverage_limit": ""},
+            "G5": {"gate": "G5", "title": "Known-catalogue clearance", "status": "failed", "summary": "Matched IJspeert EB", "coverage_limit": "VizieR"}
+          }
+        }
+        """
+        try Data(verification.utf8).write(to: caseDir.appendingPathComponent("verification.json"))
+        try Data("[{\"what_changed\":\"Downgraded aperiodic claim\"}]".utf8).write(to: caseDir.appendingPathComponent("corrections.json"))
+        try Data("[{\"item\":\"Track-01\",\"reason\":\"Detector seam\"}]".utf8).write(to: caseDir.appendingPathComponent("excluded.json"))
+        try Data("{\"queries\":4,\"total_bytes\":2048,\"candidate_cap\":25}".utf8).write(to: caseDir.appendingPathComponent("egress.json"))
+
+        let loaded = try XCTUnwrap(SkyCase.read(dir.path))
+        XCTAssertEqual(loaded.gates.count, 8)
+        XCTAssertEqual(loaded.gateCounts.passed, 1)
+        XCTAssertEqual(loaded.gateCounts.failed, 1)
+        XCTAssertEqual(loaded.gateCounts.untested, 6)
+        XCTAssertEqual(loaded.corrections.count, 1)
+        XCTAssertEqual(loaded.excluded.count, 1)
+        XCTAssertEqual(loaded.egress["queries"] as? Int, 4)
+        XCTAssertEqual(ToolGuide.describe("write_verification_report", [:]).0, "doc.text.magnifyingglass")
+    }
 }
