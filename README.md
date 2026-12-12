@@ -287,6 +287,8 @@ app/scripts/test-copy.sh         # a copy with its own settings and projects, to
 app/scripts/qa.sh                # every check in one command
 ~~~
 
+In **Toolbox → What it can read**, click the sky to estimate TESS coverage. Zoom up to 8×, drag to pan and click the scale to reset. Use Layers to toggle TESS shading, the ecliptic and Milky Way, or project stars. The two-degree grid cannot establish whether a particular star has observations. Check the archive for that.
+
 On the Mac, **Review decisions** opens from Home or Sky. Select individual targets with exact TIC matches from the eclipsing binary or TOI catalogue, check the evidence, give a reason and press **Agree** to record them as known objects. Only measured, revealed cases qualify. A catalogue entry alone cannot explain a signal. Use **Open** to inspect a target separately. **Undo** withdraws your latest decision and keeps the history in Records. Regenerate any earlier reports after a change. The app’s direct connection has two additional tools for decisions. The standard MCP server omits both.
 
 On the Mac, **Data → All projects CSV** saves one row per sidebar project to a file you choose. The combined file stays out of individual reports. Updates check the signing team, app identifier and release version before automatic or manual installation.

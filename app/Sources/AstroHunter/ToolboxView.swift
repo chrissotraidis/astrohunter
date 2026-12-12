@@ -254,12 +254,6 @@ private struct DataTab: View {
     @State private var picked: (ra: Double, dec: Double)?
     @EnvironmentObject private var store: ProjectStore
 
-    /// The sources that reach the picked position: MAST only where TESS has looked, every other source everywhere.
-    private var shown: [ToolGuide.DataSource] {
-        guard let picked, TESSCoverage.sectors(ra: picked.ra, dec: picked.dec) == 0 else { return ToolGuide.allSources }
-        return ToolGuide.allSources.filter { $0.name != "MAST" }
-    }
-
     var body: some View {
         Group {
             if let source = ToolGuide.allSources.first(where: { $0.name == open }) {
@@ -280,7 +274,7 @@ private struct DataTab: View {
 
     @ViewBuilder private var overview: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text("All of it is public and needs no account. Click the sky to see what reaches a position, or press a source to see what AstroHunter takes from it.")
+            Text("Click the sky to estimate TESS coverage. Choose a source to see which data it provides.")
                 .font(.system(size: 13.5 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
             if let checked {
@@ -298,22 +292,22 @@ private struct DataTab: View {
                 withAnimation(Motion.ease(0.15)) { picked = (ra, dec) }
             }
             .frame(maxWidth: .infinity)
-            caption("Shaded: where TESS has taken images, through sector \(TESSCoverage.lastSector), brighter where it looked more often. NEOWISE, the catalogues and the papers reach the whole sky. Dots: your projects' stars. Click the sky to see what reaches a position.")
+            caption("Shaded: where TESS has taken images, through sector \(TESSCoverage.lastSector), brighter where it looked more often. Dots show your projects. Zoom in and drag to move. Other archives have their own coverage.")
         }
         if let picked {
             HStack(spacing: 10) {
                 Image(systemName: "star.circle").foregroundStyle(Theme.tan)
                 Text(String(format: "RA %.2f°, Dec %+.2f°: ", picked.ra, picked.dec).replacingOccurrences(of: "-", with: "−")
-                     + (TESSCoverage.sectors(ra: picked.ra, dec: picked.dec) > 0 ? "\(shown.count) sources reach it." : "TESS has not looked here. \(shown.count) sources reach it."))
+                     + (TESSCoverage.sectors(ra: picked.ra, dec: picked.dec) > 0 ? "TESS coverage likely in this cell." : "No TESS coverage marked in this cell."))
                     .font(.system(size: 13.5 * Theme.scale, weight: .medium)).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
                 Button("Start a project here") { app.startProject(at: String(format: "%.4f %+.4f", picked.ra, picked.dec)) }.buttonStyle(PrimaryButton())
-                Button("Show all") { withAnimation(Motion.ease(0.15)) { self.picked = nil } }.buttonStyle(SecondaryButton())
+                Button("Clear position") { withAnimation(Motion.ease(0.15)) { self.picked = nil } }.buttonStyle(SecondaryButton())
             }
             .padding(12).panel(radius: 12)
         }
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 10, alignment: .top)], alignment: .leading, spacing: 10) {
-            ForEach(shown) { source in tile(source) }
+            ForEach(ToolGuide.allSources) { source in tile(source) }
         }
         Disclosure(title: "Not read yet, and why (\(ToolGuide.notYet.count))") {
             VStack(alignment: .leading, spacing: 8) {

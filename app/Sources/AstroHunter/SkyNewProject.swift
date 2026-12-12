@@ -379,19 +379,74 @@ struct SkyMap: View {
     let chosen: Dot?
     let pick: (Double, Double) -> Void
 
+    @State private var zoom: CGFloat = 1
+    @State private var focus = UnitPoint.center
+    @GestureState private var drag = CGSize.zero
+    @State private var coverage = true
+    @State private var guides = true
+    @State private var projects = true
+
     var body: some View {
         GeometryReader { geo in
-            let frame = Self.frame(in: geo.size)
+            let base = Self.frame(in: geo.size)
+            let center = CGPoint(x: base.minX + focus.x * base.width - drag.width / zoom,
+                                 y: base.minY + focus.y * base.height - drag.height / zoom)
+            let frame = Self.viewport(base, zoom: zoom, center: center)
             Canvas { context, _ in draw(context, frame) }
+                .clipped()
                 .contentShape(Rectangle())
                 .onTapGesture(coordinateSpace: .local) { point in
                     if let (ra, dec) = Self.sky(at: point, in: frame) { pick(ra, dec) }
                 }
+                .gesture(DragGesture().updating($drag) { value, state, _ in
+                    state = value.translation
+                }.onEnded { value in
+                    guard zoom > 1 else { return }
+                    focus = UnitPoint(x: bounded(focus.x - value.translation.width / (base.width * zoom)),
+                                      y: bounded(focus.y - value.translation.height / (base.height * zoom)))
+                }, including: zoom > 1 ? .all : .subviews)
                 .accessibilityElement()
-                .accessibilityLabel("Map of the whole sky")
+                .accessibilityLabel("Sky map, \(Int(zoom))×")
                 .accessibilityValue(chosen.map { String(format: "%@ at RA %.2f, Dec %.2f", $0.name, $0.ra, $0.dec) } ?? "No target chosen")
+                .overlay(alignment: .bottomTrailing) { controls.padding(8) }
         }
         .aspectRatio(2, contentMode: .fit)
+    }
+
+    private func bounded(_ value: CGFloat) -> CGFloat {
+        min(1 - 0.5 / zoom, max(0.5 / zoom, value))
+    }
+
+    private var controls: some View {
+        HStack(spacing: 8) {
+            Menu {
+                Toggle("TESS coverage", isOn: $coverage)
+                Toggle("Ecliptic and Milky Way", isOn: $guides)
+                Toggle("Project stars", isOn: $projects)
+            } label: { Image(systemName: "square.3.layers.3d") }
+            .menuStyle(.borderlessButton).fixedSize().accessibilityLabel("Sky layers")
+            Button { zoom /= 2; focus = UnitPoint(x: bounded(focus.x), y: bounded(focus.y)) }
+                label: { Image(systemName: "minus") }
+                .disabled(zoom == 1).accessibilityLabel("Zoom out")
+            Button("\(Int(zoom))×") { zoom = 1; focus = .center }
+                .monospacedDigit().help("Show the whole sky").accessibilityLabel("Reset zoom")
+            Button {
+                zoom *= 2
+                if zoom == 2, let chosen {
+                    let p = Self.point(ra: chosen.ra, dec: chosen.dec, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+                    focus = UnitPoint(x: bounded(p.x), y: bounded(p.y))
+                }
+            } label: { Image(systemName: "plus") }
+            .disabled(zoom == 8).accessibilityLabel("Zoom in").help("Zoom in, then drag to move")
+        }
+        .buttonStyle(.plain).padding(8).panel(radius: 10)
+    }
+
+    static func viewport(_ base: CGRect, zoom: CGFloat, center: CGPoint) -> CGRect {
+        let w = base.width * zoom, h = base.height * zoom
+        return CGRect(x: min(base.minX, max(base.maxX - w, base.midX - (center.x - base.minX) * zoom)),
+                      y: min(base.minY, max(base.maxY - h, base.midY - (center.y - base.minY) * zoom)),
+                      width: w, height: h)
     }
 
     /// The ellipse of the projection, twice as wide as tall, centred in the view.
@@ -444,7 +499,7 @@ struct SkyMap: View {
 
     private func draw(_ context: GraphicsContext, _ frame: CGRect) {
         context.fill(Path(ellipseIn: frame), with: .color(Theme.side))
-        drawTESS(context, frame)
+        if coverage { drawTESS(context, frame) }
         context.stroke(Path(ellipseIn: frame), with: .color(Theme.line), lineWidth: 1)
         for hour in stride(from: 0.0, to: 360, by: 30) {
             context.stroke(line(stride(from: -90.0, through: 90, by: 2).map { (hour == 180 ? 179.999 : hour, $0) }, frame), with: .color(Theme.ink.opacity(0.08)), lineWidth: 1)
@@ -453,6 +508,19 @@ struct SkyMap: View {
             context.stroke(line(stride(from: 180.001, through: 539.999, by: 2).map { ($0.truncatingRemainder(dividingBy: 360), dec) }, frame),
                            with: .color(Theme.ink.opacity(dec == 0 ? 0.18 : 0.08)), lineWidth: 1)
         }
+        if guides { drawGuides(context, frame) }
+        for dot in projects ? dots : [] {
+            let p = Self.point(ra: dot.ra, dec: dot.dec, in: frame)
+            context.fill(Path(ellipseIn: CGRect(x: p.x - 3, y: p.y - 3, width: 6, height: 6)), with: .color(Theme.primary.opacity(0.8)))
+        }
+        if let chosen {
+            let p = Self.point(ra: chosen.ra, dec: chosen.dec, in: frame)
+            context.fill(Path(ellipseIn: CGRect(x: p.x - 3.5, y: p.y - 3.5, width: 7, height: 7)), with: .color(Theme.amber))
+            context.stroke(Path(ellipseIn: CGRect(x: p.x - 9, y: p.y - 9, width: 18, height: 18)), with: .color(Theme.amber), lineWidth: 2)
+        }
+    }
+
+    private func drawGuides(_ context: GraphicsContext, _ frame: CGRect) {
         let tilt = 23.4393 * .pi / 180
         let ecliptic = stride(from: 0.0, through: 360, by: 2).map { l -> (Double, Double) in
             let lam = l * .pi / 180
@@ -470,15 +538,6 @@ struct SkyMap: View {
             return (ra, dec * 180 / .pi)
         }
         context.stroke(line(plane, frame), with: .color(Theme.accent.opacity(0.5)), style: StrokeStyle(lineWidth: 1.5, dash: [2, 3]))
-        for dot in dots {
-            let p = Self.point(ra: dot.ra, dec: dot.dec, in: frame)
-            context.fill(Path(ellipseIn: CGRect(x: p.x - 3, y: p.y - 3, width: 6, height: 6)), with: .color(Theme.primary.opacity(0.8)))
-        }
-        if let chosen {
-            let p = Self.point(ra: chosen.ra, dec: chosen.dec, in: frame)
-            context.fill(Path(ellipseIn: CGRect(x: p.x - 3.5, y: p.y - 3.5, width: 7, height: 7)), with: .color(Theme.amber))
-            context.stroke(Path(ellipseIn: CGRect(x: p.x - 9, y: p.y - 9, width: 18, height: 18)), with: .color(Theme.amber), lineWidth: 2)
-        }
     }
 
     /// TESS's sky: each cell it has looked at is shaded, more strongly the more sectors looked, up to twelve.

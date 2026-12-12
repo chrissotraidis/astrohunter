@@ -4,6 +4,21 @@ import XCTest
 /// The day-one basics that can be checked without the window: telling versions apart, and keeping locations out of
 /// a problem report.
 final class BasicsTests: XCTestCase {
+    func testSkyZoomAndPanKeepCoordinatePickingAligned() throws {
+        let size = CGSize(width: 650, height: 300)
+        let base = SkyMap.frame(in: size)
+        let target = SkyMap.point(ra: 42, dec: -19, in: base)
+        let frame = SkyMap.viewport(base, zoom: 4, center: target)
+        let (ra, dec) = try XCTUnwrap(SkyMap.sky(at: CGPoint(x: base.midX, y: base.midY), in: frame))
+        XCTAssertEqual(ra, 42, accuracy: 0.00001)
+        XCTAssertEqual(dec, -19, accuracy: 0.00001)
+        XCTAssertEqual(SkyMap.viewport(base, zoom: 1, center: target), base)
+        let edge = SkyMap.viewport(base, zoom: 8, center: CGPoint(x: -500, y: 900))
+        XCTAssertEqual(edge.minX, base.minX)
+        XCTAssertEqual(edge.maxY, base.maxY)
+        XCTAssertNil(SkyMap.sky(at: CGPoint(x: base.minX, y: base.maxY), in: edge))
+    }
+
     func testReviewRecognizesProjectAliasesAndIgnoresUndoneDecisions() throws {
         let fm = FileManager.default
         let folder = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
