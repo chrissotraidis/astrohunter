@@ -151,6 +151,13 @@ final class Updates {
         return clean.isEmpty || clean.contains("..") ? "update" : clean
     }
 
+    nonisolated static func matchesRelease(team: String, currentTeam: String, identifier: String?,
+                                           version: String?, release: String) -> Bool {
+        guard !team.isEmpty, team == currentTeam, identifier == "com.chrissotraidis.astrohunter",
+              let version, !version.isEmpty else { return false }
+        return version == release.trimmingCharacters(in: CharacterSet(charactersIn: "vV "))
+    }
+
     /// Download the latest signed `.dmg`, verify its code signature, and replace & relaunch when running from a
     /// writable matching-team app bundle; otherwise open the verified `.dmg` in Finder.
     func install() async {
@@ -207,8 +214,13 @@ final class Updates {
             let newTeam = await Self.teamID(of: mountedApp.path)
             let currentApp = Bundle.main.bundleURL
             let currentTeam = await Self.teamID(of: currentApp.path)
+            let candidate = Bundle(url: mountedApp)
+            guard Self.matchesRelease(team: newTeam, currentTeam: currentTeam, identifier: candidate?.bundleIdentifier,
+                                      version: candidate?.infoDictionary?["CFBundleShortVersionString"] as? String,
+                                      release: release.version) else {
+                throw EngineError(message: "The update did not match AstroHunter’s signing team, app identifier or release version.")
+            }
             let canReplace = currentApp.pathExtension == "app"
-                && !newTeam.isEmpty && newTeam == currentTeam
                 && fm.isWritableFile(atPath: currentApp.deletingLastPathComponent().path)
 
             if canReplace {
@@ -244,7 +256,6 @@ final class Updates {
                 mountPath = nil
                 let downloads = fm.urls(for: .downloadsDirectory, in: .userDomainMask).first ?? work
                 let dest = downloads.appendingPathComponent("AstroHunter-\(cleanVer).dmg")
-                try? fm.removeItem(at: dest)
                 try fm.copyItem(at: dmgFile, to: dest)
                 NSWorkspace.shared.open(dest)
                 status = "Opened AstroHunter-\(cleanVer).dmg. Drag AstroHunter into Applications."

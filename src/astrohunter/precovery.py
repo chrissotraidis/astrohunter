@@ -14,7 +14,6 @@ from . import tap
 
 PS1_FILENAMES_URL = "https://ps1images.stsci.edu/cgi-bin/ps1filenames.py"
 PS1_FITSCUT_URL = "https://ps1images.stsci.edu/cgi-bin/fitscut.cgi"
-NOIRLAB_TAP = "https://datalab.noirlab.edu/tap/sync"
 
 
 def _client(timeout: float = 30.0) -> httpx.Client:
@@ -153,24 +152,20 @@ def decam_precovery(
     limit: int = 100,
     project: Project | Path | str | None = None,
 ) -> dict:
-    """Query NOIRLab Data Lab NSC DR2 single-epoch measurements (`nsc_dr2.meas`) for archival DECam precovery."""
+    """Query linked NSC DR2 measurements. Both object and measurement must fall in the cone. Unlinked and moving sources can be missed."""
     rad_deg = float(radius_arcsec) / 3600.0
     where = [f"q3c_radial_query(ra, dec, {ra:.6f}, {dec:.6f}, {rad_deg:.6f})"]
     if mjd_min is not None:
         where.append(f"mjd >= {float(mjd_min):.5f}")
     if mjd_max is not None:
         where.append(f"mjd <= {float(mjd_max):.5f}")
-    adql = (
-        f"SELECT TOP {int(limit)} objectid, ra, dec, mjd, filter, mag_auto, magerr_auto, exposure "
-        f"FROM nsc_dr2.meas WHERE {' AND '.join(where)} ORDER BY mjd"
-    )
+    columns = "objectid, ra, dec, mjd, filter, mag_auto, magerr_auto, exposure"
+    # Search indexed object positions first, then require each measurement to lie in the requested cone.
+    objects = f"SELECT id FROM nsc_dr2.object WHERE q3c_radial_query(ra, dec, {ra:.6f}, {dec:.6f}, {rad_deg:.6f})"
+    query = f"FROM nsc_dr2.meas WHERE objectid IN ({objects}) AND {' AND '.join(where)} ORDER BY mjd"
     try:
-        with _client(timeout=45.0) as client:
-            r = client.get(NOIRLAB_TAP, params={"REQUEST": "doQuery", "LANG": "ADQL", "FORMAT": "json", "QUERY": adql})
-            if r.status_code != 200:
-                return {"status": "could_not_check", "error": f"NOIRLab Data Lab TAP answered HTTP {r.status_code}"}
-            raw = r.content
-            rows = tap.rows(r, "objectid")
+        with _client(timeout=100.0) as client:
+            raw, rows = tap.datalab(client, query, columns, int(limit))
     except (httpx.HTTPError, ValueError) as exc:
         return {"status": "could_not_check", "error": f"NOIRLab Data Lab request failed: {exc}"}
 
@@ -183,6 +178,7 @@ def decam_precovery(
         "status": "matched" if rows else "no_match",
         "count": len(rows),
         "detections": rows,
+        "coverage_limit": "Both the NSC object and its measurement must lie in the cone. Unlinked detections and moving sources with a mean position outside it may be missed.",
         "source": "DECam / NSC DR2 via NOIRLab Data Lab",
         "untrusted": True,
     }

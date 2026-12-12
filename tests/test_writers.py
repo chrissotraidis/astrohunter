@@ -86,3 +86,18 @@ def test_skydex_finding_followup_and_unified_findings_table(tmp_path):
     assert "measured_ra_deg" in csv_text
     assert "inferred_summary" in csv_text
     assert "candidate, not confirmed" in csv_text
+
+
+def test_all_projects_csv_is_separate_and_deduplicated(tmp_path):
+    import csv
+    import io
+    from astrohunter import server
+    first = _project_with_target(tmp_path)
+    other = Project.create(tmp_path / "two", "Second", "Test")
+    case.set_target(other, "=example", 31, 12, {}, source="Test")
+    reply = server.export_findings_table(str(first.root), [str(other.root), str(first.root)])
+    rows = list(csv.DictReader(io.StringIO(reply["contents"])))
+    assert reply["row_count"] == 2 and not reply["transmitted"]
+    assert [row["target"] for row in rows] == ["Roman-KBO-01", "'=example"]
+    assert rows[1]["measured_gates_untested"] == "8"
+    assert not list(tmp_path.glob("*/reports/findings-table.*"))

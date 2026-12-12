@@ -36,3 +36,15 @@ def test_ijspeert_binary():
 def test_radio_source(survey, ra, dec):
     answer = spectra_radio.lotss_cone(ra, dec, survey=survey)
     assert answer["status"] == "matched" and answer["sources"], answer
+
+
+def test_desi_target_id_preserves_all_digits():
+    answer = spectra_radio.desi_spectrum(251.535903, 25.290052, radius_arcsec=1.8)
+    assert answer["status"] == "matched", answer
+    assert "39628379988689587" in {row["targetid"] for row in answer["spectra"]}
+
+
+def test_decam_measurements():
+    answer = precovery.decam_precovery(270.623441, -37.294578, radius_arcsec=1.8, limit=3)
+    assert answer["status"] == "matched" and answer["detections"], answer
+    assert all(row["mjd"] > 0 for row in answer["detections"])

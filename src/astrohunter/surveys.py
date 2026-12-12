@@ -9,13 +9,13 @@ from typing import Sequence
 import httpx
 import numpy as np
 
-from . import verify
+from . import system, verify
 from .project import Project
 from . import tap
 
 GAIA_TAP = "https://gea.esac.esa.int/tap-server/tap/sync"
 ALERCE_API = "https://api.alerce.online/ztf/v1/objects/"
-LASAIR_LSST_API = "https://lasair-lsst.lsst.ac.uk/api/cone/"
+LASAIR_LSST_API = "https://api.lasair.lsst.ac.uk/api/cone/"
 ZTF_LC_API = "https://irsa.ipac.caltech.edu/cgi-bin/ZTF/nph_light_curves"
 
 MPC_GAIA_DR4_WARNING = (
@@ -102,7 +102,11 @@ def rubin_broker_search(
             if name == "alerce":
                 r = client.get(ALERCE_API, params={"ra": ra, "dec": dec, "radius": radius_arcsec, "page_size": 20})
             else:
-                r = client.get(LASAIR_LSST_API, params={"ra": ra, "dec": dec, "radius": radius_arcsec, "requestType": "all"})
+                token = system.access_key("lasair")
+                if not token:
+                    return {"status": "could_not_check", "broker": name, "error": "Set ASTROHUNTER_LASAIR_TOKEN for Lasair."}
+                r = client.get(LASAIR_LSST_API, headers={"Authorization": f"Token {token}"}, follow_redirects=False,
+                               params={"ra": ra, "dec": dec, "radius": radius_arcsec, "requestType": "all"})
             if r.status_code != 200:
                 return {"status": "could_not_check", "broker": name, "error": f"{name} answered HTTP {r.status_code}"}
             raw = r.content

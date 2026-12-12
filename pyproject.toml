@@ -23,6 +23,7 @@ dependencies = [
     "pypdf>=7.0.1",
     "pypdfium2>=4.30,<6",
     "astropy>=7",
+    "astro-datalab==2.24.0 ; python_full_version >= '3.12'",
 ]
 
 [project.urls]

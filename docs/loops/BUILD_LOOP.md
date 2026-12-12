@@ -423,3 +423,7 @@ Added run_science_check as tool 85. The separate environment and four package ch
 ### 2026-12-11 · Desktop source preview
 
 Added a Windows launcher and desktop checks over the shared Python tools. [P5](PARITY_LOOP.md) records Mac testing and the Windows checks still needed.
+
+### 2026-12-11 · Acceptance pass
+
+[Parity loop P6](PARITY_LOOP.md) covers the combined findings table, Mac update checks, the Data Lab SQL service and Lasair authentication. The combined file is kept separate from the project reports. The fresh setup and desktop checks used isolated homes. See the [parity table](../PARITY.md) for remaining checks and gaps.

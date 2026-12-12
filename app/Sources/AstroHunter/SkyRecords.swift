@@ -1,4 +1,5 @@
 import Combine
+import UniformTypeIdentifiers
 import SwiftUI
 
 /// A star's Records tab: the case record itself, step by step, as a colleague checks it. A chain of the steps on top,
@@ -374,6 +375,10 @@ struct SkyDataView: View {
                                 .buttonStyle(SecondaryButton()).disabled(drafting || !app.engine.toolsReady)
                             Button("Export findings CSV") { Task { await runLocalDraft("export_findings_table", label: "Findings table") } }
                                 .buttonStyle(SecondaryButton()).disabled(drafting || !app.engine.toolsReady)
+                            if store.projects.count > 1 {
+                                Button("All projects CSV…") { Task { await exportAll() } }
+                                    .buttonStyle(SecondaryButton()).disabled(drafting || !app.engine.toolsReady)
+                            }
                         }
                         if !draftNote.isEmpty {
                             Text(draftNote).font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.dim)
@@ -476,6 +481,30 @@ struct SkyDataView: View {
             buttons()
         }
         .padding(14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).panel()
+    }
+
+    private func exportAll() async {
+        guard let root = store.current?.path else { return }
+        let others = store.projects.map(\.path).filter { $0 != root }
+        guard !others.isEmpty else { return }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.commaSeparatedText]
+        panel.nameFieldStringValue = "astrohunter-projects.csv"
+        panel.message = "One row per project in the sidebar, with target positions and gate counts."
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        drafting = true
+        defer { drafting = false }
+        do {
+            let reply = try await app.engine.callTool("export_findings_table", ["project": root, "additional_projects": others])
+            guard let parsed = try JSONSerialization.jsonObject(with: Data(reply.utf8)) as? JSON,
+                  let csv = parsed["contents"] as? String, let count = parsed["row_count"] as? Int else {
+                throw EngineError(message: "The tools did not return a combined table.")
+            }
+            try csv.write(to: url, atomically: true, encoding: .utf8)
+            draftNote = "Saved \(count) projects to \(url.lastPathComponent)."
+        } catch {
+            draftNote = "Export failed. \(error.localizedDescription)"
+        }
     }
 
     private func runLocalDraft(_ tool: String, extra: JSON = [:], label: String) async {

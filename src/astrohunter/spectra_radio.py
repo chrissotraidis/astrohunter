@@ -18,7 +18,6 @@ from . import tap
 
 IRSA_TAP = "https://irsa.ipac.caltech.edu/TAP/sync"
 IRSA_SIA_SPHEREX = "https://irsa.ipac.caltech.edu/SIA"
-NOIRLAB_TAP = "https://datalab.noirlab.edu/tap/sync"
 
 SPHEREX_OBSERVATORY_CODE = "288"
 SPHEREX_HORIZONS_CENTER = "500@-288"
@@ -196,20 +195,13 @@ def desi_spectrum(
     if not table.replace("_", "").replace(".", "").isalnum():
         raise ValueError("Invalid DESI table name.")
     rad_deg = float(radius_arcsec) / 3600.0
-    adql = (
-        f"SELECT TOP 10 targetid, mean_fiber_ra, mean_fiber_dec, z, zerr, spectype, zwarn "
-        f"FROM {table} "
-        f"WHERE q3c_radial_query(mean_fiber_ra, mean_fiber_dec, {ra:.6f}, {dec:.6f}, {rad_deg:.6f})"
-    )
+    columns = "targetid, mean_fiber_ra, mean_fiber_dec, z, zerr, spectype, zwarn"
+    query = f"FROM {table} WHERE q3c_radial_query(mean_fiber_ra, mean_fiber_dec, {ra:.6f}, {dec:.6f}, {rad_deg:.6f})"
     try:
-        with _client() as client:
-            r = client.get(NOIRLAB_TAP, params={"REQUEST": "doQuery", "LANG": "ADQL", "FORMAT": "json", "QUERY": adql})
-            if r.status_code != 200:
-                return {"status": "could_not_check", "table": table, "error": f"DESI TAP answered HTTP {r.status_code}"}
-            raw = r.content
-            rows = tap.rows(r, "targetid")
+        with _client(timeout=100.0) as client:
+            raw, rows = tap.datalab(client, query, columns, 10)
     except (httpx.HTTPError, ValueError) as exc:
-        return {"status": "could_not_check", "table": table, "error": f"DESI TAP request failed: {exc}"}
+        return {"status": "could_not_check", "table": table, "error": f"DESI query failed: {exc}"}
 
     if project is not None:
         p = project if isinstance(project, Project) else Project(project)

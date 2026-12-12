@@ -13,6 +13,8 @@ What is checked on every change, what someone runs before a release, and what on
 
 `app/scripts/qa.sh` runs the package check, the offline tests, the app's build and its tests in one command.
 
+For a full desktop pass on a Mac with a display, run `ASTROHUNTER_UI_TEST=1 RENDER_OUT=/tmp/astrohunter-render.png app/scripts/qa.sh`. For live controls run `uv run pytest -m live -q` with Python 3.12. Run `uv run python scripts/check_surveys.py` separately. It exits nonzero for unavailable services, including Lasair without a token. See the [Windows checks](../windows/README.md) and [optional science controls](SCIENCE.md).
+
 ## Before a release
 
 1. **Checks.** `app/scripts/qa.sh` passes on a clean checkout.
