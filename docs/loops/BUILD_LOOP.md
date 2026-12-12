@@ -483,3 +483,7 @@ Added bounded partition samples for NEOWISE and ZTF DR24. Corrected Roman and SP
 ### 2026-12-11 · Multi-target review in the source preview
 
 [P20](PARITY_LOOP.md) adds explicit selection across projects with a signed reason and confirmation. A changed project is skipped and identified. Undo stays in the individual project.
+
+### 2026-12-11 · Mac tool directory
+
+[P21](PARITY_LOOP.md) reconciles the six stages with the 79 shared tools. Settings search now finds every shared integration. A regression compares the guide with the registered names and keeps desktop-only actions out of the list.

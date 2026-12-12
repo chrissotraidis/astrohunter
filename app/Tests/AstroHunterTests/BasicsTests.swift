@@ -605,3 +605,14 @@ extension BasicsTests {
         XCTAssertNil(AskAboutMark.question([:]))
     }
 }
+
+extension BasicsTests {
+    func testToolboxDescribesTheRequestedSurvey() {
+        for (survey, title) in [("wise", "NEOWISE"), ("kepler", "Kepler"), ("k2", "K2"), ("ztf", "ZTF"), ("tess", "TESS")] {
+            XCTAssertTrue(ToolGuide.describe("list_observations", ["survey": survey]).1.contains(title))
+        }
+        XCTAssertTrue(ToolGuide.describe("tess_ffi", [:]).1.contains("list"))
+        XCTAssertTrue(ToolGuide.describe("tess_ffi", ["filename": "image.fits"]).1.contains("calibrated"))
+        XCTAssertEqual(ToolGuide.describe("desi_spectrum", [:]).1, "DESI redshifts")
+    }
+}

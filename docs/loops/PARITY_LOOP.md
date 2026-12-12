@@ -160,3 +160,11 @@ Used the Mac review rules in the desktop preview. A folder outside the projects 
 At 990 × 640 the projects list crowded the last two sidebar controls out of view. Reduced its requested height and verified the [minimum window](parity/desktop-review-min.png) and 1220 × 780 on macOS. Native Windows remains open.
 
 QA passed with 164 offline tests and 42 Swift tests including rendering. The Mac bundle passed strict signature verification. No archive code changed after the 18 live checks in P19.
+
+### 2026-12-11 · P21 Mac tool directory
+
+The 45 entries omitted 36 shared tools and included two desktop-only actions. Listed all 79 shared tools, keeping the ten desktop actions private to the app. The chat history had called most observation listings TESS. Added separate descriptions for NEOWISE, Kepler, K2 and ZTF and tested the TESS image descriptions. No tool permissions or prompts changed.
+
+In the running 1440 × 900 test copy, [Settings search](parity/tool-search.png) showed two observation tools and two checks for `tess_`. Searching for `desi_spectrum` showed the redshift catalogue entry. Searching for `decide_target` showed no match.
+
+QA passed with 165 offline tests and 43 Swift tests including rendering. The Mac bundle passed strict signature verification. The 18 P19 live controls cover the unchanged archive code.
