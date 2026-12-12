@@ -443,3 +443,7 @@ Added bounded partition samples for NEOWISE and ZTF DR24. Corrected Roman and SP
 ### 2026-12-11 · TESS map
 
 [P10](PARITY_LOOP.md) adds zoom and layers. Toolbox no longer infers coverage for unrelated archives from a sky position.
+
+### 2026-12-11 · Single-target review in the source preview
+
+[P11](PARITY_LOOP.md) connects the Tk review screen to the same eligibility, stale evidence and Undo checks as the Mac review. Tested on macOS.

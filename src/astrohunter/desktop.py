@@ -73,6 +73,7 @@ class Desktop:
                                    relief="flat", exportselection=False, width=22, highlightthickness=0)
         self.projects.pack(fill="both", expand=True)
         self.projects.bind("<<ListboxSelect>>", self.select)
+        button(sidebar, "Review decision", self.show_review).pack(fill="x", pady=6)
         button(sidebar, "Open folder…", self.folder).pack(fill="x")
         button(sidebar, "Refresh projects", self.refresh).pack(fill="x", pady=6)
         self.status = label(root, "Ready", 10, MUTED)
@@ -217,6 +218,56 @@ class Desktop:
         if not self.busy:
             self.require()
             self.show(records(self.project))
+
+    def show_review(self):
+        if self.busy:
+            return
+        path = self.require()
+        state = server.review_target(path)
+        latest = state["latest"]
+        lines = [state["name"], f"Revealed {state['revealed']} of {state['predictions']} predictions"]
+        if latest:
+            lines.append(f"Current decision   ·   {latest['words']}\n{latest['by']}   ·   {latest['reason']}")
+        elif state["suggestion"]:
+            lines.append("Exact catalogue match   ·   Check the evidence before agreeing.")
+        else:
+            lines.append("No eligible decision. Inspect the observations and checks in Records.")
+        lines.extend(state["evidence"])
+        for item in reversed(case.decision_history(self.project)):
+            if item == latest:
+                continue
+            status = "Undone" if "undone_at" in item else "Recorded"
+            lines.append(f"{status}   ·   {item['words']}   ·   {item['decided']}\n{item['by']}   ·   {item['reason']}")
+        self.show("\n\n".join(lines))
+        if not latest and not state["suggestion"]:
+            return
+
+        def entry(title):
+            label(self.body, title, 11, MUTED).pack(fill="x", pady=(8, 3))
+            field = ttk.Entry(self.body)
+            field.pack(fill="x")
+            return field
+
+        signer = entry("Your name")
+        reason = None if latest else entry("Reason for this decision")
+        title = "Undo latest decision" if latest else "Agree with known object"
+
+        def confirm():
+            if self.busy:
+                return
+            name = signer.get().strip()
+            why = reason.get().strip() if reason is not None else ""
+            if not name or (not latest and not why):
+                self.status.config(text="Enter your name and a reason." if not latest else "Enter your name.")
+                return
+            if not messagebox.askyesno(title, f"{title} for {state['name']} as {name}?\n\n{why}",
+                                      parent=self.root, default="no"):
+                return
+            action = "undo" if latest else "agree"
+            self.run(lambda: server.review_target(path, action, state["revision"], name, why),
+                     lambda _: self.show_review())
+
+        button(self.body, title, confirm).pack(anchor="w", pady=10)
 
     def chooser(self, choices, title, action):
         self.clear()
