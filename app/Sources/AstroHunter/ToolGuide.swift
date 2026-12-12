@@ -64,6 +64,12 @@ enum ToolGuide {
                      Tool(name: "target_coverage", title: "Which surveys cover it", does: "Lists the TESS sectors whose images hold a position, and NEOWISE's exposures and seasons there."),
                      Tool(name: "start_target", title: "Start a project on a star", does: "Makes a project for a star, with the target in its case record."),
                      Tool(name: "start_example", title: "Set up a star to start with", does: "Sets up TIC 1504460 or WISE 0855−0714 with the later data held back and the prediction saved."),
+                     Tool(name: "name_project", title: "Rename a project", does: "Changes the title and question while keeping the folder name."),
+                     Tool(name: "planet_hosts", title: "Map confirmed planet hosts", does: "Lists stars with confirmed planets from the NASA Exoplanet Archive."),
+                     Tool(name: "nearest_star", title: "Nearest TIC star", does: "Finds the nearest TESS Input Catalog star within a chosen radius."),
+                     Tool(name: "start_batch", title: "Start a batch", does: "Selects up to 24 two-dip targets for screening."),
+                     Tool(name: "screen_batch_star", title: "Screen a batch target", does: "Makes a project for one star and holds later TESS sectors back."),
+                     Tool(name: "latest_batch", title: "Batch rankings", does: "Lists the latest batch and the rank of each target."),
                      Tool(name: "set_target", title: "Name the target", does: "Makes a star or position the open project's target.")]),
         Pack(title: "Get the observations", short: "Observations", icon: "tray.and.arrow.down",
              summary: "The agent lists what TESS and NEOWISE hold for the target and fetches it, with the later observations held back.",
@@ -71,6 +77,13 @@ enum ToolGuide {
              image: nil, flow: "terrain",
              tools: [Tool(name: "list_observations", title: "List the observations", does: "Lists the SPOC and QLP light curves of each TESS sector, the NEOWISE exposures of each season, the Kepler quarters and K2 campaigns, or ZTF's light curves in each filter."),
                      Tool(name: "fetch_observation", title: "Fetch an observation", does: "Downloads one file into the project with its SHA-256, held back unless it is asked for open."),
+                     Tool(name: "tess_cut", title: "TESScut target pixels", does: "Opens a square series 3 to 15 pixels across in a TESS sector with no held-back data."),
+                     Tool(name: "tess_ffi", title: "TESS full frames", does: "Lists calibrated images for a detector and day. Opens a selected file and reports checksum warnings."),
+                     Tool(name: "roman_visits", title: "Roman visits", does: "Lists observer codes and caveats for Roman commissioning observations."),
+                     Tool(name: "rubin_broker_search", title: "Search alert brokers", does: "Looks for ALeRCE ZTF or Lasair LSST alerts near a position. Lasair needs a token."),
+                     Tool(name: "ztf_hats_query", title: "ZTF photometry", does: "Queries IRSA for ZTF light curves near a position."),
+                     Tool(name: "neowise_parquet_query", title: "NEOWISE photometry", does: "Looks up individual W1 and W2 measurements in IRSA."),
+                     Tool(name: "desi_spectrum", title: "DESI redshifts", does: "Finds spectroscopic redshifts near a position through NOIRLab Data Lab."),
                      Tool(name: "roman_list", title: "List Roman WFI files", does: "Lists public Nancy Grace Roman Space Telescope files in STScI's anonymous S3 bucket with commissioning caveats."),
                      Tool(name: "roman_get", title: "Fetch Roman WFI data", does: "Downloads a Roman public S3 file or byte-range slice with SHA-256, TAI-vs-UTC note, and egress logging."),
                      Tool(name: "spherex_spectral_image", title: "SPHEREx DR1 spectra", does: "Queries IRSA SPHEREx DR1 spectral images or fetches a byte-range slice with IRSA DOI attribution."),
@@ -87,7 +100,13 @@ enum ToolGuide {
              summary: "The held-back observations are opened, and code measures every window the prediction named. Nothing is chosen after the fact.",
              why: "Two reductions of one sector are one observation of the sky, so they are compared, never counted twice.",
              image: nil, flow: "reveal",
-             tools: [Tool(name: "reveal_prediction", title: "Reveal a prediction", does: "Opens the observations a prediction names and measures each window: dims, no dip, reductions disagree or too little data.")]),
+             tools: [Tool(name: "light_curve", title: "Draw a light curve", does: "Returns opened samples at their original cadence or in time bins."),
+                     Tool(name: "pixel_grid", title: "Inspect the pixels", does: "Measures the light lost in each target pixel during a window."),
+                     Tool(name: "blink_stacks", title: "Compare seasons", does: "Returns the available stacked images for a motion prediction."),
+                     Tool(name: "mark_light_curve", title: "Mark a dip", does: "Keeps a time and note on the light curve."),
+                     Tool(name: "mark_blink", title: "Mark a position", does: "Keeps a pixel position and note on a blink season."),
+                     Tool(name: "import_marks_csv", title: "Import marks", does: "Reads time or position marks from a CSV file as one change."),
+                     Tool(name: "reveal_prediction", title: "Reveal a prediction", does: "Opens the observations a prediction names and measures each window: dims, no dip, reductions disagree or too little data.")]),
         Pack(title: "Check every find", short: "Check", icon: "checklist",
              summary: "Each find is checked against what is known and what can fake it: catalogues, papers, the pixels, the quality flags, known asteroids, and a second model.",
              why: "This is where false finds are caught, and it is the step a lone chatbot skips.",
@@ -104,8 +123,18 @@ enum ToolGuide {
                      Tool(name: "estimate_blend_fpp", title: "Blend false-positive risk", does: "Scores blend and eclipsing-binary risk from centroid shift, odd/even mismatch, secondary eclipse, and Gaia neighbours."),
                      Tool(name: "propagate_short_arc", title: "Propagate short arc", does: "Propagates a short moving-object arc to a precovery epoch with inner Centaur and outer TNO reflex branches."),
                      Tool(name: "lotss_cone", title: "LoTSS / RACS radio", does: "Cross-matches LoTSS and RACS-low radio catalogues around a target position."),
+                     Tool(name: "scorecard_runs", title: "Blind test history", does: "Lists past runs on this Mac and the saved baseline."),
+                     Tool(name: "check_tess_eb_ijspeert", title: "Check eclipsing binaries", does: "Queries the IJspeert TESS binary catalogue and a control."),
+                     Tool(name: "search_skydex", title: "Search Skydex", does: "Looks for existing reports, audits and overlapping claims."),
+                     Tool(name: "check_mpc_known", title: "Check known moving objects", does: "Queries the Minor Planet Center for a position and time."),
+                     Tool(name: "search_tns", title: "Search transient reports", does: "Looks for earlier Transient Name Server reports near a position."),
+                     Tool(name: "search_ned", title: "Search nearby galaxies", does: "Checks NED around a position and uses M31 as a control."),
+                     Tool(name: "horizons_ephemeris", title: "Predict sky positions", does: "Queries JPL Horizons from the chosen observatory or spacecraft."),
+                     Tool(name: "check_control_star_photometry", title: "Compare control stars", does: "Checks dimming against nearby stars on the same nights."),
+                     Tool(name: "roman_parallax_check", title: "Roman parallax", does: "Checks whether a short arc distinguishes two possible distance ranges."),
+                     Tool(name: "roman_benchmark_1083", title: "Roman 1083 benchmark", does: "Scores candidates against the exposure and difference image requirements."),
+                     Tool(name: "run_science_check", title: "Optional science checks", does: "Runs a selected analysis on opened evidence without changing decisions or gates."),
                      Tool(name: "reasons_for_target", title: "For and against", does: "Lists the reasons for and against the find, what is still open, and what stands before Worth a closer look."),
-                     Tool(name: "ask_sky_opinion", title: "Second opinion", does: "Asks a different model about the revealed find, with the same pictures and measurements. Only the app calls it."),
                      Tool(name: "search_literature", title: "Search the literature", does: "Searches an open index of scholarly works and returns abstracts."),
                      Tool(name: "read_source", title: "Open a source", does: "Opens a web page or a PDF and returns its text."),
                      Tool(name: "view_source_page", title: "Look at a PDF page", does: "Opens a page of a paper so the agent can read its tables and figures."),
@@ -114,7 +143,12 @@ enum ToolGuide {
              summary: "Everything the search did is kept in the project's case record. The agent can say what the evidence points to; you decide.",
              why: "A project is a plain folder with its own history, so a colleague can open it offline and check every step.",
              image: nil, flow: "decide",
-             tools: [Tool(name: "decide_target", title: "Decide", does: "Records your decision on the target with your reason: Artefact, Known object, Other star or Worth a closer look. Only the app calls it."),
+             tools: [Tool(name: "record_verification_gate", title: "Record a gate result", does: "Keeps a passed, failed or untested result with its evidence."),
+                     Tool(name: "record_calibration_lock", title: "Record calibration", does: "Records G1 with the timing check for TAI and UTC."),
+                     Tool(name: "record_correction", title: "Add a correction", does: "Keeps a dated correction alongside the original conclusion."),
+                     Tool(name: "record_exclusion", title: "Explain an exclusion", does: "Records why an object, exposure or window was left out."),
+                     Tool(name: "write_sarc_packet", title: "Draft a SARC packet", does: "Builds and validates local files without submitting them."),
+                     Tool(name: "write_tns_report", title: "Draft a transient report", does: "Writes a local TNS report and checks for an earlier search. Nothing is sent."),
                      Tool(name: "write_summary", title: "Write the run summary", does: "Writes what a run did and what is left as a note in the project."),
                      Tool(name: "write_report", title: "Write the search report", does: "Writes the report a search ends with from the case record, what needs your decision first, in at most 400 words."),
                      Tool(name: "document_project", title: "Update the research record", does: "Rebuilds RESEARCH.md, so anyone can carry the project on."),
@@ -151,7 +185,7 @@ enum ToolGuide {
 
     /// The six stages of a whole search, by the tools that belong to each, so a run can say which stage it is on.
     static let stages: [(title: String, icon: String, tools: Set<String>)] = [
-        ("Getting the observations", "tray.and.arrow.down", ["find_target", "set_target", "start_target", "list_observations", "fetch_observation"]),
+        ("Getting the observations", "tray.and.arrow.down", ["find_target", "set_target", "start_target", "list_observations", "fetch_observation", "tess_cut", "tess_ffi"]),
         ("Saving predictions", "lock", ["two_dip_orbits", "save_transit_prediction", "save_motion_prediction"]),
         ("Revealing and measuring", "eye", ["reveal_prediction"]),
         ("Running the checks", "checklist", ["check_target", "reasons_for_target"]),
@@ -371,7 +405,16 @@ enum ToolGuide {
         case "start_target": return ("folder.badge.plus", "Started a project on \(s("name").isEmpty ? s("query") : s("name"))")
         case "start_example": return ("folder.badge.plus", "Set up \(s("example") == "wise-0855" ? "WISE 0855−0714" : "TIC 1504460")")
         case "suggest_two_dip_targets": return ("binoculars", "Picked stars that dipped twice")
-        case "list_observations": return ("tray.full", "Listed the \(s("survey") == "neowise" ? "NEOWISE seasons" : "TESS light curves")")
+        case "list_observations":
+            switch s("survey").lowercased() {
+            case "wise", "neowise": return ("tray.full", "Listed the NEOWISE seasons")
+            case "kepler": return ("tray.full", "Listed the Kepler quarters")
+            case "k2": return ("tray.full", "Listed the K2 campaigns")
+            case "ztf": return ("tray.full", "Listed the ZTF light curves")
+            default: return ("tray.full", "Listed the TESS light curves")
+            }
+        case "tess_cut": return ("square.grid.3x3", "Requested a TESScut pixel series")
+        case "tess_ffi": return ("photo", s("filename").isEmpty ? "Requested a list of TESS frames" : "Requested a calibrated TESS frame")
         case "fetch_observation": return ("arrow.down.circle", "Fetched \(s("observation_id").isEmpty ? "an observation" : s("observation_id"))" + (a["held_back"] as? Bool == true ? ", held back" : ""))
         case "two_dip_orbits": return ("circle.dashed", "Listed the orbits two dips allow")
         case "save_transit_prediction": return ("lock", "Saved a prediction: \(a["cycles"].map { "\($0)" } ?? "") cycles between the dips")
@@ -401,7 +444,7 @@ enum ToolGuide {
         case "write_skydex_finding": return ("doc.richtext", "Drafted local Skydex finding")
         case "write_ades_psv": return ("doc.plaintext", "Drafted local ADES PSV astrometry")
         case "export_findings_table": return ("tablecells", "Exported findings table (CSV and JSON)")
-        default: return ("sky.transit", tool)
+        default: return ("sky.transit", packs.lazy.flatMap(\.tools).first { $0.name == tool }?.title ?? tool)
         }
     }
 }

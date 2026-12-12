@@ -79,3 +79,13 @@ def test_the_engines_settings_are_read_as_the_apps_write_them():
     assert got["mcp_servers.astrohunter.command"] == r"C:\Users\A Person\tools-env\Scripts\astrohunter-tools.exe"
     assert got["mcp_servers.astrohunter.args"] == [] and got["features.memories"] is False
     assert got["mcp_servers.astrohunter.env"] == {"ASTROHUNTER_PROJECTS_HOME": r"C:\Users\A Person\AstroHunter", "ASTROHUNTER_KEYS": r"C:\a,b\keys.json"}
+
+
+def test_mac_toolbox_lists_each_shared_tool_once():
+    import asyncio
+    import re
+    from astrohunter import server
+
+    guide = (ROOT / "app/Sources/AstroHunter/ToolGuide.swift").read_text()
+    listed = re.findall(r'Tool\(name: "([^"]+)"', guide)
+    assert sorted(listed) == sorted(t.name for t in asyncio.run(server.mcp.list_tools()))
