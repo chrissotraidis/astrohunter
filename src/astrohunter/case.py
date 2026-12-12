@@ -26,6 +26,8 @@ FOLDER = "case"
 TIME_SYSTEMS = {
     "BTJD": "Barycentric TESS Julian Date: BJD minus 2457000, in TDB",
     "MJD": "Modified Julian Date, in UTC",
+    "MJD_TAI": "Modified Julian Date, in TAI (37 s ahead of UTC since 2017)",
+    "BJD_TDB": "Barycentric Julian Date, in TDB",
 }
 OBSERVATION_FIELDS = ("id", "instrument", "product", "url", "sha256", "time_system")
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
