@@ -169,6 +169,25 @@ def exercise_desktop(tmp_path, monkeypatch):
         assert [row["depth_ppt"] for row in reveal["results"] if row["offset_hours"] == 0] == [10.]
         assert "Revealed" in next(w for w in ui.body.winfo_children()
                                   if isinstance(w, desktop.tk.Text)).get("1.0", "end")
+        case.add_observation(other, dict(id="motion", instrument="NEOWISE", product="test", url="test",
+                                         time_system="MJD", held_back=True, sha256="a"*64))
+        case.save_prediction(other, "motion_track", {}, [{"observation_ids":["motion"],"time_system":"MJD"}], WHO)
+        monkeypatch.setattr(desktop.server, "blink_stacks", lambda *a: {
+            "prediction_id": "P-002", "shape": [2, 2], "seasons": [0, 6, 12],
+            "stacks": [[None, 2, 3, n] for n in [4, 5, 6]]})
+        ui.blink()
+        wait()
+        bar = next(w for w in ui.body.winfo_children() if isinstance(w, desktop.tk.Frame))
+        buttons = {w["text"]: w for w in bar.winfo_children()}
+        buttons["Previous"].invoke()
+        assert any("Season 12" in str(w["text"]) for w in ui.body.winfo_children() if isinstance(w, desktop.tk.Label))
+        buttons["Play"].invoke()
+        assert ui.blink_timer is not None
+        buttons["Play"].invoke()
+        assert ui.blink_timer is None
+        buttons["Play"].invoke()
+        ui.open(p.root)
+        assert ui.blink_timer is None
     finally:
         root.destroy()
 

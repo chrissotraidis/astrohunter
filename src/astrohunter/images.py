@@ -110,10 +110,14 @@ def check_held_back(proposals: list[dict], training: np.ndarray, held_back: np.n
     return out
 
 
-def save_png(image: np.ndarray, path: str | Path) -> None:
+def stretched(image: np.ndarray) -> Image.Image:
     """A stack as a picture: north up, east left, stretched between the 1st and 99.5th percentiles."""
     finite = image[np.isfinite(image)]
     lo, hi = (np.percentile(finite, [1, 99.5]) if finite.size else (0, 1))
     scaled = np.clip((np.nan_to_num(image, nan=lo) - lo) / max(hi - lo, 1e-9), 0, 1)
     # Row 0 of the grid is the south edge; pictures start at the top.
-    Image.fromarray((np.flipud(scaled) * 255).astype(np.uint8)).save(path)
+    return Image.fromarray((np.flipud(scaled) * 255).astype(np.uint8))
+
+
+def save_png(image: np.ndarray, path: str | Path) -> None:
+    stretched(image).save(path)

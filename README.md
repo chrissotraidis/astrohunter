@@ -151,6 +151,8 @@ On Mac, a separate second opinion keeps the app busy and prevents idle system sl
 
 Saving and revealing a prediction take turns under the same project lock. A gap in the file numbers cannot cause a later prediction to be overwritten. A reveal must match the original prediction seal and the exact list of observations before the tools open its data.
 
+The blink viewer rebuilds missing image stacks from the archived exposures in a handover. It checks their SHA-256 values when rebuilding. The held-back season stays hidden until reveal. The three training seasons must be distinct, in order and earlier than the one being predicted.
+
 ## Inside a project
 
 Each project is one folder in ~/AstroHunter, with its own git history. You can read it in Finder or any editor, send it to a colleague, or carry it on with another agent. The project's overview in the app lists the same files, and each row opens the place in the app that shows it.
@@ -305,7 +307,7 @@ For Lasair set ASTROHUNTER_LASAIR_TOKEN before launching the tools. ALeRCE searc
 
 [Optional science checks](docs/SCIENCE.md) use two isolated environments for KBMOD, HelioLinC, LEO-Vetter, TRICERATOPS, transit least squares, Photutils and adam_core. Their results never pass a gate. The same tool can inspect one public NEOWISE Parquet or ZTF DR24 HATS file at a time. The separate IRSA cone queries search by position. Roman and SPHEREx check the returned byte range before accepting a slice.
 
-**Windows source preview.** [Setup and limits](windows/README.md) for project browsing, TESS downloads, sealed transit predictions and reveals, verification records, single-target catalogue review and Undo, light curves, CSV export and local questions. Windows launch still needs verification.
+**Windows source preview.** [Setup and limits](windows/README.md) for project browsing, TESS downloads, sealed transit predictions and reveals, NEOWISE blink playback, verification records, single-target catalogue review and Undo, light curves, CSV export and local questions. Windows launch still needs verification.
 
 **Without the app.** `uv run astrohunter-tools` starts the MCP server so Claude Code, Codex, or any MCP harness can use the 77 shared tools (covering G1–G8 verification gates, paired control queries, Roman WFI anonymous S3, SPHEREx DR1, Gaia DR3/DR4, Pan-STARRS1, DECam/NSC precovery, DESI, LoTSS/RACS, and human-gated Skydex/ADES/SARC/TNS local draft writers), and `uv run astrohunter-agent --model openai/gpt-6-luna "Check TIC 1504460"` runs a standalone provider-agnostic agent loop over the official OpenAI, Anthropic, or local OpenAI-compatible APIs with spend caps. The agent's guide is [skills/astrohunter/SKILL.md](skills/astrohunter/SKILL.md).
 
