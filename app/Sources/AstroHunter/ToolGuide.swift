@@ -70,7 +70,12 @@ enum ToolGuide {
              why: "Data held back can test a prediction. Data already looked at cannot.",
              image: nil, flow: "terrain",
              tools: [Tool(name: "list_observations", title: "List the observations", does: "Lists the SPOC and QLP light curves of each TESS sector, the NEOWISE exposures of each season, the Kepler quarters and K2 campaigns, or ZTF's light curves in each filter."),
-                     Tool(name: "fetch_observation", title: "Fetch an observation", does: "Downloads one file into the project with its SHA-256, held back unless it is asked for open.")]),
+                     Tool(name: "fetch_observation", title: "Fetch an observation", does: "Downloads one file into the project with its SHA-256, held back unless it is asked for open."),
+                     Tool(name: "roman_list", title: "List Roman WFI files", does: "Lists public Nancy Grace Roman Space Telescope files in STScI's anonymous S3 bucket with commissioning caveats."),
+                     Tool(name: "roman_get", title: "Fetch Roman WFI data", does: "Downloads a Roman public S3 file or byte-range slice with SHA-256, TAI-vs-UTC note, and egress logging."),
+                     Tool(name: "spherex_spectral_image", title: "SPHEREx DR1 spectra", does: "Queries IRSA SPHEREx DR1 spectral images or fetches a byte-range slice with IRSA DOI attribution."),
+                     Tool(name: "ps1_cutout", title: "Pan-STARRS1 cutouts", does: "Lists Pan-STARRS1 stack cutouts at MAST for precovery and follow-up."),
+                     Tool(name: "decam_precovery", title: "DECam / NSC precovery", does: "Queries NOIRLab Data Lab NSC DR2 single-epoch detections for second-epoch precovery.")]),
         Pack(title: "Predict before you look", short: "Predict", icon: "lock",
              summary: "Before anything held back is opened, the agent saves what each idea predicts: when a dip should come, or where a moving point should be.",
              why: "A prediction saved first cannot be bent to fit what turns up. It is sealed, so a change is caught.",
@@ -92,6 +97,13 @@ enum ToolGuide {
                      Tool(name: "tess_dv_reports", title: "TESS data validation reports", does: "Lists SPOC's validation reports for the star at MAST, the widest search first."),
                      Tool(name: "exofop_target", title: "ExoFOP", does: "Gives each TESS Object of Interest with its disposition, and how much follow-up is filed."),
                      Tool(name: "gaia_neighbours", title: "Gaia neighbours", does: "Lists the Gaia DR3 stars near a position, nearest first: a neighbour within a TESS pixel or two can share the light curve."),
+                     Tool(name: "gaia_dr4_tap", title: "Gaia DR4 TAP", does: "Queries ESA Gaia DR4 TAP around a position while enforcing the MPC Gaia DR3 astCat guard."),
+                     Tool(name: "evaluate_verification_gates", title: "Verification gates (G1–G8)", does: "Evaluates all eight three-state verification gates (passed, failed, untested) with coverage limits, corrections, and egress."),
+                     Tool(name: "run_prior_art_sweep", title: "Prior-art & control sweep", does: "Runs paired G5 control-query catalogues (SIMBAD, VSX, IJspeert 2024 EBs, NED) and G7 prior-art checks (Skydex, arXiv, TNS, MPC)."),
+                     Tool(name: "run_transit_null_controls", title: "Transit nulls & injection", does: "Runs inverted light-curve, odd/even, secondary-eclipse, and synthetic injection–recovery controls (G3/G4)."),
+                     Tool(name: "estimate_blend_fpp", title: "Blend false-positive risk", does: "Scores blend and eclipsing-binary risk from centroid shift, odd/even mismatch, secondary eclipse, and Gaia neighbours."),
+                     Tool(name: "propagate_short_arc", title: "Propagate short arc", does: "Propagates a short moving-object arc to a precovery epoch with inner Centaur and outer TNO reflex branches."),
+                     Tool(name: "lotss_cone", title: "LoTSS / RACS radio", does: "Cross-matches LoTSS and RACS-low radio catalogues around a target position."),
                      Tool(name: "reasons_for_target", title: "For and against", does: "Lists the reasons for and against the find, what is still open, and what stands before Worth a closer look."),
                      Tool(name: "ask_sky_opinion", title: "Second opinion", does: "Asks a different model about the revealed find, with the same pictures and measurements. Only the app calls it."),
                      Tool(name: "search_literature", title: "Search the literature", does: "Searches an open index of scholarly works and returns abstracts."),
@@ -106,6 +118,10 @@ enum ToolGuide {
                      Tool(name: "write_summary", title: "Write the run summary", does: "Writes what a run did and what is left as a note in the project."),
                      Tool(name: "write_report", title: "Write the search report", does: "Writes the report a search ends with from the case record, what needs your decision first, in at most 400 words."),
                      Tool(name: "document_project", title: "Update the research record", does: "Rebuilds RESEARCH.md, so anyone can carry the project on."),
+                     Tool(name: "write_verification_report", title: "Write verification report", does: "Renders one single-source-of-truth G1–G8 verification report under reports/, separating measured from inferred quantities."),
+                     Tool(name: "write_skydex_finding", title: "Draft Skydex finding", does: "Writes a local validated Skydex finding or audit/refutation follow-up draft under reports/. Never opens a PR automatically."),
+                     Tool(name: "write_ades_psv", title: "Draft ADES PSV", does: "Writes a local validated IAU ADES PSV astrometry draft (with space-observer Location columns and Gaia DR3 / UTC guards)."),
+                     Tool(name: "export_findings_table", title: "Export findings CSV", does: "Exports one unified CSV and JSON table separating measured vs. inferred columns with plain candidate status."),
                      Tool(name: "start_from_chat", title: "Start from a chat", does: "Writes what a chat settled into the project made from it."),
                      Tool(name: "check_before_publishing", title: "Check before publishing", does: "Checks that no key or private file would leave the Mac before you publish the project.")]),
     ]
@@ -279,12 +295,40 @@ enum ToolGuide {
                    image: "records", caption: "",
                    ask: "What has been posted on ExoFOP about TIC 1504460?"),
         DataSource(name: "Gaia Archive",
-                   what: "ESA's archive of the Gaia mission.", reach: "The whole sky",
-                   gives: "Positions, motions and distances of nearby stars, to tell a target from a neighbour. The agent reads it as a web page; no tool of its own yet.",
-                   usedFor: "Checks",
+                   what: "ESA's archive of the Gaia mission (DR3 and DR4).", reach: "The whole sky",
+                   gives: "Positions, motions, distances, and DR4 sources via TAP (keeping Gaia DR3 astCat for MPC submissions until MPC adopts DR4).",
+                   usedFor: "Checks · Precovery",
                    url: "https://gea.esac.esa.int/archive/", probe: "https://gea.esac.esa.int/tap-server/tap/availability",
                    image: "records", caption: "",
                    ask: "Which Gaia stars lie within one TESS pixel of TIC 1504460, and how bright are they?"),
+        DataSource(name: "Roman WFI (MAST / S3)",
+                   what: "Nancy Grace Roman Space Telescope Wide Field Instrument public data on anonymous S3.", reach: "Commissioning fields (J, K, L, M & 18 sets)",
+                   gives: "L2–L4 images and catalogues over anonymous HTTPS/S3 with byte-range reads and STScI commissioning caveats (MPC code 289).",
+                   usedFor: "Observations · Benchmarks",
+                   url: "https://archive.stsci.edu/missions-and-data/roman", probe: "https://stpubdata.s3.amazonaws.com/?list-type=2&prefix=roman/public/&max-keys=1",
+                   image: "records", caption: "",
+                   ask: "List the public Roman commissioning datasets and their caveats."),
+        DataSource(name: "SPHEREx DR1 (IRSA)",
+                   what: "NASA's all-sky near-infrared spectrophotometry mission, at IRSA.", reach: "The whole sky (0.75–5.0 µm)",
+                   gives: "Spectral images for ice-absorption, brown-dwarf, and asteroid screening (MPC code 288; IRSA DOIs 678/679).",
+                   usedFor: "Observations · Screening",
+                   url: "https://irsa.ipac.caltech.edu/Missions/spherex.html", probe: "https://irsa.ipac.caltech.edu/TAP/availability",
+                   image: "records", caption: "",
+                   ask: "Check SPHEREx DR1 coverage at this star's position."),
+        DataSource(name: "NOIRLab Data Lab (DECam / DESI)",
+                   what: "NSF NOIRLab's archive of DECam NSC DR2 single-epoch catalogues and DESI spectra.", reach: "Southern sky (DECam) · Northern sky (DESI)",
+                   gives: "Single-epoch DECam precovery detections and DESI spectroscopic redshifts.",
+                   usedFor: "Precovery · Checks",
+                   url: "https://datalab.noirlab.edu", probe: "https://datalab.noirlab.edu/tap/availability",
+                   image: "records", caption: "",
+                   ask: "Search DECam NSC DR2 for precovery detections along this short arc."),
+        DataSource(name: "Pan-STARRS1 (MAST)",
+                   what: "Wide-field grizy optical sky survey, at MAST.", reach: "Sky north of Dec −30°",
+                   gives: "Multi-band FITS and JPEG stack cutouts for archival precovery and follow-up.",
+                   usedFor: "Precovery · Checks",
+                   url: "https://outerspace.stsci.edu/display/PANSTARRS/", probe: "https://ps1images.stsci.edu/cgi-bin/ps1filenames.py?ra=131.96&dec=-23.98&filters=r",
+                   image: "records", caption: "",
+                   ask: "Fetch Pan-STARRS1 cutouts at this target's position."),
         DataSource(name: "Transient Name Server",
                    what: "The IAU's register of new transients.", reach: "The whole sky",
                    gives: "Whether a brightening has already been reported. Draft reports for it are written for you to send.",
@@ -346,6 +390,17 @@ enum ToolGuide {
         case "view_source_page": return ("doc.text.magnifyingglass", "Looked at a page of a source")
         case "start_from_chat": return ("folder.badge.plus", "Wrote the chat into the project")
         case "check_before_publishing": return ("checkmark.shield", "Checked the project before publishing")
+        case "evaluate_verification_gates": return ("checkmark.shield", "Evaluated verification gates (G1–G8)")
+        case "record_calibration_lock": return ("lock.shield", "Recorded calibration lock (G1)")
+        case "write_verification_report": return ("doc.text.magnifyingglass", "Wrote the G1–G8 verification report")
+        case "run_prior_art_sweep": return ("magnifyingglass", "Ran G5/G7 paired-control and prior-art sweep")
+        case "run_transit_null_controls": return ("waveform.path.ecg", "Ran inverted-curve and injection–recovery controls")
+        case "roman_list": return ("sparkles", "Listed Roman WFI files for PID \(s("pid"))")
+        case "roman_get": return ("arrow.down.circle", "Fetched Roman WFI data")
+        case "propagate_short_arc": return ("arrow.triangle.branch", "Propagated short arc for precovery")
+        case "write_skydex_finding": return ("doc.richtext", "Drafted local Skydex finding")
+        case "write_ades_psv": return ("doc.plaintext", "Drafted local ADES PSV astrometry")
+        case "export_findings_table": return ("tablecells", "Exported findings table (CSV and JSON)")
         default: return ("sky.transit", tool)
         }
     }

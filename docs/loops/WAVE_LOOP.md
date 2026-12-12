@@ -89,3 +89,11 @@ The goal is to make **verification itself the product** (G1–G8 stage gates, pa
 - Updated `skills/astrohunter/SKILL.md` with the 10-stage gated loop (`Scout → Pre-register → Fetch → Detect → Controls → Clear → Pixel → Adversary → Package → Human gate`), G1–G8 three-state rules, and Skydex 4c collegiality etiquette.
 - Updated `tests/test_fake_engine.py` tool count (`83`) and added `tests/test_wave_mcp.py`.
 - **Checked:** `uv run pytest -q` (113 passed, 5 deselected), `uv run python scripts/engine_check.py tools` (83 tools listed cleanly), Python 3.11 `compileall`, `scripts/check_human_authors.sh`, and live `scorecard.run()` (`found 5/8, missed 0/8, false_promotions 0/3, abstentions 6/12` during slow live MAST responses; no `baseline.json` file was present locally; screening code itself was unchanged and all 4 `tests/test_scorecard.py` unit tests passed).
+
+### 2026-12-11 · W9, Mac SwiftUI verification gates (`G1`–`G8`) and local draft/export UI
+
+- Extended `SkyCase` in `app/Sources/AstroHunter/Star.swift` to parse `case/verification.json`, `case/corrections.json`, `case/excluded.json`, and `case/egress.json` offline, exposing all 8 ordered gates (`G1`–`G8`) with three-state counts (`passed`, `failed`, `untested`).
+- Added the **Verification gates (G1–G8)** panel (badges, summaries, coverage limits, egress/candidate cap, exclusions & corrections counts) to `SkyRecordsView` and one-click local draft/export buttons (**Verification report**, **Skydex draft**, **Export findings CSV**) to `SkyDataView` in `app/Sources/AstroHunter/SkyRecords.swift` (running over direct local MCP tools, writing strictly under `reports/`).
+- Updated `app/Sources/AstroHunter/ToolGuide.swift` with 16 new Toolbox tool entries (45 tools across 6 stages in `ToolGuide`, 83 tools in `astrohunter-tools`), 4 new DataSources (Roman WFI, SPHEREx DR1, NOIRLab Data Lab DECam/DESI, Pan-STARRS1, plus Gaia DR4 TAP), and chat step-line descriptions.
+- Added `testSkyCaseReadsVerificationGatesCorrectionsAndEgress` in `app/Tests/AstroHunterTests/BasicsTests.swift`.
+- **Checked:** `cd app && swift build && swift test` (0 warnings; 35 tests executed, 1 skipped, 0 failures), `scripts/check_human_authors.sh`.

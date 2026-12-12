@@ -4,12 +4,60 @@ import SwiftUI
 
 /// What a project's case record holds, read straight from its case/ folder, so the page works offline.
 struct SkyCase {
+    struct VerificationGate: Identifiable, Equatable {
+        let id: String
+        let title: String
+        let status: String   // "passed", "failed", or "untested"
+        let summary: String
+        let coverageLimit: String
+    }
+
+    static let gateOrder: [(id: String, title: String)] = [
+        ("G1", "Calibration lock"),
+        ("G2", "Blind positive controls"),
+        ("G3", "Null / scramble controls"),
+        ("G4", "Injection–recovery"),
+        ("G5", "Known-catalogue clearance"),
+        ("G6", "Pixel / independent exposures"),
+        ("G7", "Prior-art sweep"),
+        ("G8", "Reproducible package & replication"),
+    ]
+
     var target: JSON = [:]
     var predictions: [JSON] = []
     var reveals: [String: JSON] = [:]
     var drawn: [String: [JSON]] = [:]
     var decisions: [JSON] = []
     var reasons: JSON = [:]
+    var verification: JSON = [:]
+    var corrections: [JSON] = []
+    var excluded: [JSON] = []
+    var egress: JSON = [:]
+
+    var gates: [VerificationGate] {
+        let stored = verification["gates"] as? [String: JSON] ?? [:]
+        return Self.gateOrder.map { entry in
+            let g = stored[entry.id] ?? [:]
+            let raw = (g["status"] as? String ?? "untested").lowercased()
+            let st = ["passed", "failed", "untested"].contains(raw) ? raw : "untested"
+            return VerificationGate(
+                id: entry.id,
+                title: g["title"] as? String ?? entry.title,
+                status: st,
+                summary: g["summary"] as? String ?? "Not run yet.",
+                coverageLimit: g["coverage_limit"] as? String ?? ""
+            )
+        }
+    }
+
+    var gateCounts: (passed: Int, failed: Int, untested: Int) {
+        let list = gates
+        return (
+            passed: list.filter { $0.status == "passed" }.count,
+            failed: list.filter { $0.status == "failed" }.count,
+            untested: list.filter { $0.status == "untested" }.count
+        )
+    }
 
     static func exists(_ root: String) -> Bool { FileManager.default.fileExists(atPath: root + "/case/target.json") }
 
@@ -30,6 +78,10 @@ struct SkyCase {
         }
         found.decisions = json(root + "/case/decisions.json") as? [JSON] ?? []
         found.reasons = json(root + "/case/reasons.json") as? JSON ?? [:]
+        found.verification = json(root + "/case/verification.json") as? JSON ?? [:]
+        found.corrections = json(root + "/case/corrections.json") as? [JSON] ?? []
+        found.excluded = json(root + "/case/excluded.json") as? [JSON] ?? []
+        found.egress = json(root + "/case/egress.json") as? JSON ?? [:]
         return found
     }
 }
