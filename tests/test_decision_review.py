@@ -20,7 +20,10 @@ def example(tmp_path):
 
 def test_only_the_direct_app_connection_offers_decisions():
     names = {t.name for t in asyncio.run(server.mcp.list_tools())}
-    for name in ("decide_target", "review_target"):
+    expected = {"decide_target", "review_target", "ask_sky_opinion", "run_scorecard", "review_scorecard_case",
+                "record_scorecard_baseline", "new_practice", "answer_practice", "practice_history"}
+    assert agent.AGENT_HIDDEN_TOOLS == expected
+    for name in expected:
         assert name not in names
         assert agent.execute_tool(name, {})[1]
 

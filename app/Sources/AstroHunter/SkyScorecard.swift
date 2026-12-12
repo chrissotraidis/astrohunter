@@ -216,7 +216,12 @@ struct SkyScorecardSheet: View {
     private func load() async {
         guard let reply = try? await app.engine.callTool("scorecard_runs", [:]),
               let info = (try? JSONSerialization.jsonObject(with: Data(reply.utf8))) as? JSON else { return }
-        run = (info["runs"] as? [JSON])?.first
+        let listed = info["runs"] as? [JSON] ?? []
+        if let id = run?["run"] as? String {
+            run = listed.first { $0["run"] as? String == id }
+        } else {
+            run = listed.first
+        }
         baseline = info["baseline"] as? JSON
     }
 

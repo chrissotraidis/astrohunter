@@ -26,17 +26,7 @@ from . import record, review, server, spend
 from .project import Project
 
 # App-only / person-only tools that an agent must never call.
-AGENT_HIDDEN_TOOLS = frozenset({
-    "ask_sky_opinion",
-    "decide_target",
-    "review_target",
-    "run_scorecard",
-    "review_scorecard_case",
-    "record_scorecard_baseline",
-    "new_practice",
-    "answer_practice",
-    "practice_history",
-})
+AGENT_HIDDEN_TOOLS = frozenset(fn.__name__ for fn in server.DESKTOP_TOOLS)
 
 _agent_client = httpx.Client(timeout=240)
 
