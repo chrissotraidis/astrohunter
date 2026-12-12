@@ -487,3 +487,7 @@ Added bounded partition samples for NEOWISE and ZTF DR24. Corrected Roman and SP
 ### 2026-12-11 · Mac tool directory
 
 [P21](PARITY_LOOP.md) reconciles the six stages with the 79 shared tools. Settings search now finds every shared integration. A regression compares the guide with the registered names and keeps desktop-only actions out of the list.
+
+### 2026-12-11 · Blind comparison
+
+[P22](PARITY_LOOP.md) adds a four-count comparison after blind review and a command-line check. The latest run remains below baseline. The screen, windows and baseline are unchanged.

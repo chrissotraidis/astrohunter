@@ -15,6 +15,12 @@ What is checked on every change, what someone runs before a release, and what on
 
 For a full desktop pass on a Mac with a display, run `ASTROHUNTER_UI_TEST=1 RENDER_OUT=/tmp/astrohunter-render.png app/scripts/qa.sh`. For live controls run `uv run pytest -m live -q` with Python 3.12. Run `uv run python scripts/check_surveys.py` separately. It exits nonzero for unavailable services, including Lasair without a token. See the [Windows checks](../windows/README.md) and [optional science controls](SCIENCE.md).
 
+## Compare a fresh blind run
+
+Run `uv run python scripts/check_blind.py` with `ASTROHUNTER_PROJECTS_HOME` set to the projects folder containing the saved `scorecards/baseline.json`. The command runs all twelve cases, saves a separate scorecard and prints four counts with denominators. It never reviews cases or replaces the baseline.
+
+Exit 0 means found did not fall and missed, false promotions and abstentions did not rise. Exit 1 means at least one count regressed. Exit 2 means the comparison could not be made, for example after an archive failure or with incompatible denominators. A change subject to the blind gate needs exit 0. A lower false promotion count cannot offset fewer signals found.
+
 ## Before a release
 
 1. **Checks.** `app/scripts/qa.sh` passes on a clean checkout.

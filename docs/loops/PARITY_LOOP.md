@@ -168,3 +168,11 @@ The 45 entries omitted 36 shared tools and included two desktop-only actions. Li
 In the running 1440 × 900 test copy, [Settings search](parity/tool-search.png) showed two observation tools and two checks for `tess_`. Searching for `desi_spectrum` showed the redshift catalogue entry. Searching for `decide_target` showed no match.
 
 QA passed with 165 offline tests and 43 Swift tests including rendering. The Mac bundle passed strict signature verification. The 18 P19 live controls cover the unchanged archive code.
+
+### 2026-12-11 · P22 Compare blind runs
+
+Rechecked the mismatch against the original cases. Only the 500 ppm signal and quiet control changed, both from promoted to abstained. As a diagnostic outside the app, fit a box and quadratic trend simultaneously within 1.5 durations either side of the prediction. Require 75% coverage in each third. Treating residuals as independent gives depth divided by its nominal standard error of 0.83 for the injected window and 2.37 for the quiet control. Of the separate P12 windows, 0/61 cleared three standard errors before a 500 ppm injection and 3/61 after. These samples overlap in source data and the error model is illustrative. Neither this fit nor a relaxed threshold justified a change.
+
+Ran scripts/check_blind.py on a copy of the baseline. Run 2026-12-11-2323 exited 1 with 7/8 found, 0/8 missed, 0/3 false promotions and 4/12 abstentions against 8/8, 0/8, 1/3 and 2/12. Baseline checksums remained identical. Chose Show the score now on the test copy without answering. The [Mac result](parity/blind-comparison.png) identifies both regressions. No measurement, screen, prompt or skill changed.
+
+QA passed with 168 offline tests, 43 Swift tests including rendering and strict Mac bundle signature verification.
