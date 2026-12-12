@@ -52,4 +52,19 @@ Write to the person in the app's words. Tool names may use other words; do not s
 
 ## Ending a run
 
-End with `write_summary`, passing what you would do next as a lesson. When asked to report back, call `write_report` with your advice: two plain sentences on what you would try next and why. It builds the report from the case record, what needs the person's decision first, in at most 400 words. A draft for ExoFOP, the Transient Name Server or the Minor Planet Center goes in `reports/` for the person to read and send.
+End with `write_summary`, passing what you would do next as a lesson. When asked to report back, call `write_report` with your advice: two plain sentences on what you would try next and why. It builds the report from the case record, what needs the person's decision first, in at most 400 words. A draft for ExoFOP, the Transient Name Server, the Minor Planet Center (ADES/SARC), or Skydex goes in `reports/` for the person to read and send.
+
+## Verification gates (G1–G8) and collegiality
+
+Follow the ten-stage gated workflow when running an investigation across TESS, NEOWISE, Roman WFI, SPHEREx, Gaia DR4, DECam/NSC, Pan-STARRS1, ZTF, DESI, or LoTSS/RACS:
+
+`Scout → Pre-register → Fetch → Detect → Controls → Clear → Pixel → Adversary → Package → Human gate`
+
+- **Three-state outcomes:** Record every gate (`G1`–`G8`) explicitly as `passed`, `failed`, or `untested` with coverage limits (`record_verification_gate` / `evaluate_verification_gates`). Never treat an untested or failed query as passed.
+- **G1 Calibration lock:** Record astrometric offset, photometric zero point, and timing scale (`record_calibration_lock`). Never treat TAI timestamps as UTC (37 s offset).
+- **G2–G4 Controls:** Measure known-object recall (G2), null/scramble false-positive rates including inverted light curves and decoy paths (G3), and injection–recovery completeness (G4).
+- **G5 Paired controls:** Pair every empty catalogue query with a known-positive control (`run_prior_art_sweep`, `check_tess_eb_ijspeert`, `search_ned`). A failed control downgrades the empty answer to open (`could_not_check`).
+- **G6 Full pixel coverage:** Inspect raw pixels in at least two independent exposures for 100% of claimed candidates, not a sample.
+- **G7 Prior-art sweep:** Search arXiv, Skydex (`search_skydex`), TNS (`search_tns`), MPC (`check_mpc_known`), and ExoFOP before calling anything uncatalogued. Acknowledge earlier priority openly.
+- **G8 Single source of truth:** Generate every report and local draft (`write_verification_report`, `write_skydex_finding`, `write_ades_psv`, `write_sarc_packet`, `write_tns_report`, `export_findings_table`) from the sealed case record, keeping **measured** and **inferred** quantities separate, logging exclusions (`record_exclusion`) and corrections (`record_correction`), capping candidates per run (default 25), and never using Gaia DR4 as an MPC `astCat` code.
+- **Collegiality:** Single-night tracklets, null results, and audits stop at local/index records unless independently verified with multi-night astrometry. Never post or transmit anything externally without explicit human approval.

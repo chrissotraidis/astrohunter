@@ -830,6 +830,535 @@ def practice_history() -> dict:
     return practice.scorecard_over_time()
 
 
+# ---------------------------------------------------------------------------
+# WAVE_LOOP W1–W7 tools: verification gates (G1–G8), prior-art sweeps,
+# statistical controls, Roman WFI, second-epoch precovery, Gaia DR4,
+# SPHEREx/DESI/radio, and human-gated local draft writers.
+# ---------------------------------------------------------------------------
+
+@tool
+def evaluate_verification_gates(project: str) -> dict:
+    """Evaluate all eight verification gates (G1–G8) for a project, with three-state outcomes
+    (`passed`, `failed`, `untested`), corrections, exclusions, egress summary, and API spend."""
+    from . import verify
+    return verify.evaluate_case(Project(project).check())
+
+
+@tool
+def record_verification_gate(
+    project: str,
+    gate: str,
+    status: str,
+    summary: str,
+    measured_json: str = "{}",
+    inferred_json: str = "{}",
+    coverage_limit: str = "",
+    method: str = "",
+) -> dict:
+    """Record one verification gate outcome (`G1`–`G8`) as `passed`, `failed`, or `untested`, keeping
+    measured and inferred quantities strictly separated."""
+    from . import verify
+    measured = json.loads(measured_json) if measured_json.strip() else {}
+    inferred = json.loads(inferred_json) if inferred_json.strip() else {}
+    return verify.record_gate(
+        Project(project).check(),
+        gate,
+        status,
+        summary,
+        measured=measured,
+        inferred=inferred,
+        coverage_limit=coverage_limit,
+        method=method,
+    )
+
+
+@tool
+def record_calibration_lock(
+    project: str,
+    time_scale: str,
+    astrometric_offset_mas: float | None = None,
+    reference_catalogue: str = "Gaia DR3",
+    photometric_zp_mag: float | None = None,
+    tai_converted_to_utc: bool | None = None,
+    caveats: str = "",
+) -> dict:
+    """Record Gate G1 (calibration lock) with an explicit TAI-vs-UTC 37 s timing guard."""
+    from . import verify
+    cav_list = [c.strip() for c in caveats.split(";") if c.strip()]
+    return verify.record_calibration_lock(
+        Project(project).check(),
+        time_scale=time_scale,
+        astrometric_offset_mas=astrometric_offset_mas,
+        reference_catalogue=reference_catalogue,
+        photometric_zp_mag=photometric_zp_mag,
+        tai_converted_to_utc=tai_converted_to_utc,
+        caveats=cav_list,
+    )
+
+
+@tool
+def record_correction(
+    project: str,
+    what_changed: str,
+    previous_claim: str = "",
+    updated_claim: str = "",
+    supersedes: str = "",
+    by: str = "",
+) -> dict:
+    """Append a dated correction so superseded conclusions stay visible in case/corrections.json."""
+    from . import verify
+    return verify.add_correction(
+        Project(project).check(),
+        what_changed,
+        previous_claim=previous_claim,
+        updated_claim=updated_claim,
+        supersedes=supersedes,
+        by=by,
+    )
+
+
+@tool
+def record_exclusion(project: str, item: str, reason: str, category: str = "candidate") -> dict:
+    """Record an object, exposure, or window explicitly left out of a claim in case/excluded.json."""
+    from . import verify
+    return verify.add_exclusion(Project(project).check(), item, reason, category=category)
+
+
+@tool
+def write_verification_report(project: str) -> dict:
+    """Generate the single-source-of-truth Markdown verification report (G1–G8, measured vs. inferred,
+    left out, corrections, egress, spend, and cryptographic receipts) under reports/verification-report.md."""
+    from . import verify
+    return verify.verification_report(Project(project).check(), write_file=True)
+
+
+@tool
+def check_tess_eb_ijspeert(ra: float, dec: float, tic: str = "", radius_arcsec: float = 21.0) -> dict:
+    """Query the IJspeert et al. 2024 TESS eclipsing-binary catalogue (VizieR J/A+A/691/A242) with a paired G5 control query."""
+    from . import prior_art
+    return prior_art.tess_eb_ijspeert(ra, dec, tic=tic.removeprefix("TIC").strip(), radius_arcsec=radius_arcsec, with_control=True)
+
+
+@tool
+def search_skydex(query: str, ra: float | None = None, dec: float | None = None) -> dict:
+    """Search Skydex (`macrogrants/skydex`) for overlapping claims, prior reports, or audits (G7)."""
+    from . import prior_art
+    return prior_art.skydex_search(query, ra=ra, dec=dec)
+
+
+@tool
+def check_mpc_known(ra: float, dec: float, mjd: float, radius_arcmin: float = 5.0) -> dict:
+    """Query Minor Planet Center MPChecker for known solar system objects at (ra, dec, mjd)."""
+    from . import prior_art
+    return prior_art.mpc_known(ra, dec, mjd, radius_arcmin=radius_arcmin)
+
+
+@tool
+def search_tns(ra: float, dec: float, radius_arcsec: float = 15.0) -> dict:
+    """Search the IAU Transient Name Server (TNS) near (ra, dec) to avoid duplicate AT submissions."""
+    from . import prior_art
+    return prior_art.tns_search(ra, dec, radius_arcsec=radius_arcsec)
+
+
+@tool
+def search_ned(ra: float, dec: float, radius_arcsec: float = 15.0) -> dict:
+    """Query NASA/IPAC Extragalactic Database (NED) around (ra, dec), paired with M31 as a G5 control galaxy."""
+    from . import prior_art
+    return prior_art.ned_search(ra, dec, radius_arcsec=radius_arcsec, with_control=True)
+
+
+@tool
+def horizons_ephemeris(target: str, start_time: str, stop_time: str, step: str = "1h", center: str = "500@-211") -> dict:
+    """Query JPL Horizons ephemerides from a ground or space observer (e.g. `500@-211` Roman, `500@-288` SPHEREx, `500@399` geocentric)."""
+    from . import prior_art
+    return prior_art.horizons_ephemeris(target, start_time, stop_time, step=step, center=center)
+
+
+@tool
+def run_prior_art_sweep(
+    project: str,
+    ra: float,
+    dec: float,
+    name: str = "",
+    tic: str = "",
+    mjd: float | None = None,
+    radius_arcsec: float = 15.0,
+) -> dict:
+    """Run G5 (catalogues + paired control queries) and G7 (Skydex, arXiv, TNS, optional MPC) and record both gates."""
+    from . import prior_art
+    return prior_art.run_prior_art_sweep(
+        Project(project).check(),
+        ra,
+        dec,
+        name=name,
+        tic=tic.removeprefix("TIC").strip(),
+        mjd=mjd,
+        radius_arcsec=radius_arcsec,
+    )
+
+
+@tool
+def run_transit_null_controls(
+    project: str,
+    period_days: float,
+    epoch: float,
+    duration_hours: float,
+    injected_depth_ppt: float = 0.0,
+) -> dict:
+    """Run G3 (inverted light-curve null + odd/even + phase-0.5 secondary eclipse) and G4 (injection–recovery)
+    on opened TESS light curves in the project and record their gate results."""
+    import numpy as np
+    from astropy.io import fits
+    from . import controls, verify
+
+    p = Project(project).check()
+    obs = [
+        o for o in case.observations(p)
+        if o.get("instrument") == "TESS" and "PIXELS" not in o["id"] and case.openable(p, o["id"])
+    ]
+    if not obs:
+        raise ValueError("No opened TESS light curve found in this project.")
+    ts, fs = [], []
+    for o in obs:
+        with fits.open(_archive_file(p, o)) as h:
+            data = h[1].data
+            t = np.asarray(data["TIME"], dtype=float)
+            f = np.asarray(data[o["flux_field"]], dtype=float)
+            q = np.asarray(data["QUALITY"]) if "QUALITY" in data.names else np.zeros(len(t), dtype=int)
+            good = np.isfinite(t) & np.isfinite(f) & (q == 0)
+            if good.any():
+                med = float(np.nanmedian(f[good]))
+                if med > 0:
+                    ts.append(t[good])
+                    fs.append(f[good] / med)
+    if not ts:
+        raise ValueError("Opened TESS files had no valid cadences.")
+    all_t = np.concatenate(ts)
+    all_f = np.concatenate(fs)
+
+    g3 = controls.inverted_light_curve_null(all_t, all_f, period_days, epoch, duration_hours)
+    depth = injected_depth_ppt if injected_depth_ppt > 0 else max(1.0, float((g3.get("measured") or {}).get("depth_ppt") or 2.0))
+    g4 = controls.injection_recovery_transit(all_t, all_f, period_days, duration_hours, depth)
+
+    verify.record_gate(
+        p, "G3", g3["status"],
+        "Inverted light-curve & EB null controls: " + (", ".join(g3.get("flags") or []) or "clean"),
+        measured=g3.get("measured"), method="controls.inverted_light_curve_null", commit_change=False,
+    )
+    verify.record_gate(
+        p, "G4", g4["status"],
+        f"Transit injection–recovery at {depth:.2f} ppt: completeness {(g4.get('measured') or {}).get('completeness', 0):.1%}.",
+        measured=g4.get("measured"), method="controls.injection_recovery_transit", commit_change=True,
+    )
+    return {"g3_null": g3, "g4_injection": g4}
+
+
+@tool
+def estimate_blend_fpp(
+    depth_ppt: float,
+    odd_even_sigma: float | None = None,
+    secondary_sigma: float | None = None,
+    centroid_offset_px: float | None = None,
+    target_gmag: float | None = None,
+    ra: float | None = None,
+    dec: float | None = None,
+) -> dict:
+    """Deterministic Apache-2.0 blend / false-positive risk score combining centroid shift, odd/even
+    mismatch, secondary eclipse, and bright Gaia neighbours within 42 arcsec."""
+    from . import controls
+    neighbours = []
+    if ra is not None and dec is not None:
+        try:
+            neighbours = skychecks.gaia_neighbours(ra, dec, 42.0)
+        except Exception:
+            neighbours = []
+    return controls.estimate_blend_fpp(
+        depth_ppt,
+        odd_even_sigma=odd_even_sigma,
+        secondary_sigma=secondary_sigma,
+        centroid_offset_px=centroid_offset_px,
+        neighbours=neighbours,
+        target_gmag=target_gmag,
+    )
+
+
+@tool
+def check_control_star_photometry(
+    target_mags_json: str,
+    control_mags_json: str,
+    dip_threshold_mag: float = 0.30,
+) -> dict:
+    """Verify multi-survey dimming nights (ATLAS, ASAS-SN, Catalina, GALEX) against same-field control stars."""
+    from . import surveys
+    return surveys.control_star_photometry(
+        json.loads(target_mags_json),
+        json.loads(control_mags_json),
+        dip_threshold_mag=dip_threshold_mag,
+    )
+
+
+@tool
+def roman_visits(dataset_or_pid: str) -> dict:
+    """Metadata, observatory code (289), Horizons center (500@-211), and STScI commissioning caveats for a Roman dataset or PID."""
+    from . import roman
+    return roman.roman_visits(dataset_or_pid)
+
+
+@tool
+def roman_list(pid: str, level: str = "L4", prefix_extra: str = "", max_keys: int = 100, project: str = "") -> dict:
+    """List public Roman WFI files in anonymous S3 (`s3://stpubdata/roman/public/<PID>/<level>/`)."""
+    from . import roman
+    return roman.roman_list(pid, level=level, prefix_extra=prefix_extra, max_keys=max_keys, project=project or None)
+
+
+@tool
+def roman_get(key: str, project: str = "", byte_start: int = -1, byte_end: int = -1, held_back: bool = True) -> dict:
+    """Fetch a Roman public S3 file (full or HTTP byte-range slice), compute SHA-256, and log egress."""
+    from . import roman
+    br = (byte_start, byte_end) if byte_start >= 0 and byte_end >= byte_start else None
+    return roman.roman_get(key, byte_range=br, project=project or None, held_back=held_back)
+
+
+@tool
+def roman_parallax_check(
+    rate_arcsec_per_hr: float,
+    arc_hours: float,
+    measured_curvature_arcsec: float,
+    astrometric_sigma_arcsec: float = 0.05,
+) -> dict:
+    """Check whether a short Roman arc separates Centaur vs TNO distance branches or remains degenerate."""
+    from . import roman
+    return roman.roman_parallax_check(
+        rate_arcsec_per_hr,
+        arc_hours,
+        measured_curvature_arcsec,
+        astrometric_sigma_arcsec=astrometric_sigma_arcsec,
+    )
+
+
+@tool
+def roman_benchmark_1083(
+    known_recovered: int,
+    known_total: int,
+    pixel_checked: int,
+    claimed_total: int,
+    shuffled_false_tracks: int,
+    shuffled_trials: int,
+    project: str = "",
+) -> dict:
+    """Score a Roman PID 1083 replication run against Pinho's G2/G3/G6 controls (requiring 100% G6 pixel coverage)."""
+    from . import roman
+    return roman.roman_benchmark_1083(
+        known_recovered, known_total, pixel_checked, claimed_total, shuffled_false_tracks, shuffled_trials,
+        project=project or None,
+    )
+
+
+@tool
+def propagate_short_arc(
+    ra_deg: float,
+    dec_deg: float,
+    mjd_0: float,
+    rate_ra_arcsec_hr: float,
+    rate_dec_arcsec_hr: float,
+    target_mjd: float,
+    sigma_rate_arcsec_hr: float = 0.05,
+    claimed_mag: float | None = None,
+) -> dict:
+    """Propagate a short-arc tracklet to a precovery/recovery epoch with 3-sigma search cone and Centaur/TNO branches."""
+    from . import precovery
+    return precovery.propagate_short_arc(
+        ra_deg, dec_deg, mjd_0, rate_ra_arcsec_hr, rate_dec_arcsec_hr, target_mjd,
+        sigma_rate_arcsec_hr=sigma_rate_arcsec_hr, claimed_mag=claimed_mag,
+    )
+
+
+@tool
+def ps1_cutout(ra: float, dec: float, size_px: int = 120, filters: str = "grizy", project: str = "") -> dict:
+    """Query Pan-STARRS1 (MAST) stack index at (ra, dec) and return FITS/JPEG cutout URLs."""
+    from . import precovery
+    return precovery.ps1_cutout(ra, dec, size_px=size_px, filters=filters, project=project or None)
+
+
+@tool
+def decam_precovery(
+    ra: float,
+    dec: float,
+    radius_arcsec: float = 30.0,
+    mjd_min: float | None = None,
+    mjd_max: float | None = None,
+    project: str = "",
+) -> dict:
+    """Query NOIRLab Data Lab NSC DR2 single-epoch measurements (`nsc_dr2.meas`) for archival DECam precovery."""
+    from . import precovery
+    return precovery.decam_precovery(
+        ra, dec, radius_arcsec=radius_arcsec, mjd_min=mjd_min, mjd_max=mjd_max, project=project or None,
+    )
+
+
+@tool
+def gaia_dr4_tap(
+    ra: float,
+    dec: float,
+    radius_arcsec: float = 15.0,
+    table: str = "gaiadr4.gaia_source",
+    project: str = "",
+) -> dict:
+    """Query ESA Gaia TAP (DR4 by default) around (ra, dec), keeping 64-bit source_ids as exact text and carrying the MPC Gaia DR3 astCat guard."""
+    from . import surveys
+    return surveys.gaia_dr4_tap(ra, dec, radius_arcsec=radius_arcsec, table=table, project=project or None)
+
+
+@tool
+def rubin_broker_search(ra: float, dec: float, radius_arcsec: float = 10.0, broker: str = "alerce", project: str = "") -> dict:
+    """Search ALeRCE or Lasair-LSST alert brokers near (ra, dec)."""
+    from . import surveys
+    return surveys.rubin_broker_search(ra, dec, radius_arcsec=radius_arcsec, broker=broker, project=project or None)
+
+
+@tool
+def ztf_hats_query(ra: float, dec: float, radius_arcsec: float = 5.0, project: str = "") -> dict:
+    """Query IRSA ZTF multi-epoch light curves around (ra, dec)."""
+    from . import surveys
+    return surveys.ztf_hats_query(ra, dec, radius_arcsec=radius_arcsec, project=project or None)
+
+
+@tool
+def spherex_spectral_image(
+    ra: float,
+    dec: float,
+    radius_arcsec: float = 15.0,
+    s3_url: str = "",
+    byte_start: int = -1,
+    byte_end: int = -1,
+    project: str = "",
+) -> dict:
+    """Query IRSA SPHEREx DR1 spectral images or fetch an HTTPS byte-range slice, with code 288 and IRSA DOI attribution."""
+    from . import spectra_radio
+    br = (byte_start, byte_end) if byte_start >= 0 and byte_end >= byte_start else None
+    return spectra_radio.spherex_spectral_image(
+        ra, dec, radius_arcsec=radius_arcsec, s3_url=s3_url or None, byte_range=br, project=project or None,
+    )
+
+
+@tool
+def neowise_parquet_query(ra: float, dec: float, radius_arcsec: float = 10.0, project: str = "") -> dict:
+    """Query IRSA NEOWISE single-exposure W1/W2 photometry (`neowiser_p1bs_psd`) around (ra, dec)."""
+    from . import spectra_radio
+    return spectra_radio.neowise_parquet_query(ra, dec, radius_arcsec=radius_arcsec, project=project or None)
+
+
+@tool
+def desi_spectrum(ra: float, dec: float, radius_arcsec: float = 5.0, table: str = "desi_dr1.zpix", project: str = "") -> dict:
+    """Query NOIRLab Data Lab DESI spectroscopic redshifts near (ra, dec)."""
+    from . import spectra_radio
+    return spectra_radio.desi_spectrum(ra, dec, radius_arcsec=radius_arcsec, table=table, project=project or None)
+
+
+@tool
+def lotss_cone(ra: float, dec: float, radius_arcsec: float = 30.0, survey: str = "lotss", project: str = "") -> dict:
+    """Cross-match LoTSS or RACS-low radio catalogues (VizieR) within radius_arcsec of (ra, dec)."""
+    from . import spectra_radio
+    return spectra_radio.lotss_cone(ra, dec, radius_arcsec=radius_arcsec, survey=survey, project=project or None)
+
+
+@tool
+def write_ades_psv(
+    project: str,
+    detections_json: str,
+    stn: str = "289",
+    ast_cat: str = "Gaia3",
+    space_observer: bool = True,
+    observer_name: str = "C. Sotraidis",
+    tai_converted_to_utc: bool = True,
+) -> dict:
+    """Write a validated local IAU ADES PSV draft under reports/ (never transmitted; refuses Gaia DR4 astCat and unconverted TAI)."""
+    from . import writers
+    return writers.write_ades_psv(
+        Project(project).check(),
+        json.loads(detections_json),
+        stn=stn,
+        ast_cat=ast_cat,
+        space_observer=space_observer,
+        observer_name=observer_name,
+        tai_converted_to_utc=tai_converted_to_utc,
+    )
+
+
+@tool
+def write_sarc_packet(
+    project: str,
+    ades_file: str,
+    observatory_code: str = "289",
+    arc_nights: int = 2,
+    known_recall: float | None = None,
+    false_linkage_rate: float | None = None,
+    notes: str = "",
+) -> dict:
+    """Build and validate a local SARC archival submission packet under reports/ (never transmitted)."""
+    from . import writers
+    return writers.write_sarc_packet(
+        Project(project).check(),
+        ades_file,
+        observatory_code=observatory_code,
+        arc_nights=arc_nights,
+        known_recall=known_recall,
+        false_linkage_rate=false_linkage_rate,
+        notes=notes,
+    )
+
+
+@tool
+def write_tns_report(
+    project: str,
+    discovery_mjd: float,
+    mag: float,
+    mag_err: float = 0.1,
+    filter_name: str = "F146",
+    instrument: str = "Roman WFI",
+    reporter: str = "Chris Sotraidis",
+    remarks: str = "",
+) -> dict:
+    """Write a local IAU TNS AT JSON draft under reports/ (never transmitted; checks whether TNS was searched first)."""
+    from . import writers
+    return writers.write_tns_report(
+        Project(project).check(),
+        discovery_mjd=discovery_mjd,
+        mag=mag,
+        mag_err=mag_err,
+        filter_name=filter_name,
+        instrument=instrument,
+        reporter=reporter,
+        remarks=remarks,
+    )
+
+
+@tool
+def write_skydex_finding(
+    project: str,
+    kind: str = "candidate",
+    slug: str = "",
+    author_github: str = "",
+    parent_slug: str = "",
+) -> dict:
+    """Write a local validated Skydex finding or follow-up (audit, refutation, recovery) Markdown draft under reports/ (never transmitted)."""
+    from . import writers
+    return writers.write_skydex_finding(
+        Project(project).check(),
+        kind=kind,
+        slug=slug,
+        author_github=author_github,
+        parent_slug=parent_slug,
+    )
+
+
+@tool
+def export_findings_table(project: str) -> dict:
+    """Export one unified dataset table (reports/findings-table.csv and .json) separating measured vs. inferred columns with plain 'candidate, not confirmed' status."""
+    from . import writers
+    return writers.export_findings_table(Project(project).check())
+
+
 def main() -> None:
     mcp.run()
 
