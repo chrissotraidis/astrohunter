@@ -1,6 +1,6 @@
 # AstroHunter verification and parity loop
 
-Compare Mac workflows with Dighouse d299c1b and its account changes through 2b4acdb. The [research brief](https://app.notion.com/p/432ceacc88a581a9b17ff5345efcc446) lists the astronomy integrations.
+Compare Mac workflows with Dighouse d299c1b and its account changes through 2b4acdb. The December 2026 research brief lists the astronomy integrations.
 
 For each goal, reproduce the gap, add a failing check, implement the smallest change, rerun the check and record the result. Use a codex branch and one squash PR per goal. Run app/scripts/qa.sh. For a changed screen, compare both apps in isolated settings at 1440 × 900 and 1280 × 800. For screening or prompt changes compare a fresh blind run with the saved baseline. Log external blockers and continue independent checks. No publication, submission, sign-in on someone's behalf or human decisions.
 
