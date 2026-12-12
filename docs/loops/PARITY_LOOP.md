@@ -208,3 +208,13 @@ Compared [Mac Sources](parity/mac-sources.png) with Dighouse d299c1b at 1440 × 
 On macOS, opened a ZIP handover of TIC 1504460 without private state or Git history in the desktop preview. Saved and reopened a [summary](parity/desktop-notes.png), checked the source log, inspected [Data](parity/desktop-data.png) with the FITS warning, wrote the verification report and compared the single CSV and JSON target rows. Checked 1440 × 900, 1280 × 800 and 990 × 640. Tested cancellation on synthetic files. No transmission. Native Windows and an embedded source browser remain open.
 
 QA passed with 182 offline tests, 45 Swift tests including rendering and strict Mac bundle signature verification.
+
+### 2026-12-11 · P27 Portable Windows preview
+
+Dighouse packages a Windows installer. AstroHunter now builds a local unsigned x64 ZIP. No installer, updater or upload. The build replaces Python's bundled pip and its mixed-architecture helpers with the locked Windows wheels. The source launcher now returns the application exit code.
+
+Verified the checksum and ZIP contents on Mac, including 266 x64 binaries and 43 wheel distributions. Four tests cover malformed and 32-bit binaries, case-insensitive duplicate names and a missing Tk file. The extracted Python application passed the temporary-project, G8 display, image, FITS and sorted CSV check using Mac Python 3.12.14 and Tk 9.0.
+
+Windows CI now extracts to a path containing spaces and runs the packaged launcher with --check. The local Windows 11 VM still reports invalid. Native Windows launch, dialogs, display scaling, local model and Mac handover remain open.
+
+QA passed with 186 offline tests and 45 Swift tests including rendering.

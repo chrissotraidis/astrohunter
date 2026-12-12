@@ -311,7 +311,7 @@ For Lasair set ASTROHUNTER_LASAIR_TOKEN before launching the tools. ALeRCE searc
 
 [Optional science checks](docs/SCIENCE.md) use two isolated environments for KBMOD, HelioLinC, LEO-Vetter, TRICERATOPS, transit least squares, Photutils and adam_core. Their results never pass a gate. The same tool can inspect one public NEOWISE Parquet or ZTF DR24 HATS file at a time. The separate IRSA cone queries search by position. Roman and SPHEREx check the returned byte range before accepting a slice.
 
-**Windows source preview.** [Setup and limits](windows/README.md) for project browsing, notes, source history, local verification reports, findings exports, TESS downloads, sealed transit and NEOWISE motion predictions, reveals, blink playback, blind review and baseline comparison, verification records, single and multi-target catalogue review and individual Undo, light curves, CSV export and local questions. Windows launch still needs verification.
+**Windows x64 preview.** Build an unsigned portable ZIP with `uv run python windows/package.py` or run from source. The ZIP includes Python and Tk. [Setup and limits](windows/README.md) for project browsing, notes, source history, local verification reports, findings exports, TESS downloads, sealed transit and NEOWISE motion predictions, reveals, blink playback, blind review and baseline comparison, verification records, single and multi-target catalogue review and individual Undo, light curves, CSV export and local questions. Windows launch still needs verification.
 
 **Project history.** Sources shows the latest finding for a title. The read log preserves earlier entries. Run summaries saved in the same minute now have distinct filenames and index entries.
 

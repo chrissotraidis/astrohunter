@@ -83,3 +83,13 @@ jobs:
       - run: uv run pytest -q tests/test_desktop.py
         env:
           ASTROHUNTER_UI_TEST: "1"
+      - name: Build and launch the extracted Windows preview offline
+        shell: pwsh
+        run: |
+          uv run python windows/package.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $out = Join-Path $env:RUNNER_TEMP "AstroHunter package check"
+          Expand-Archive -LiteralPath dist/AstroHunter-Windows-x64.zip -DestinationPath $out
+          Set-Location $out
+          & ".\AstroHunter-Windows-x64\AstroHunter.cmd" --check
+          exit $LASTEXITCODE
