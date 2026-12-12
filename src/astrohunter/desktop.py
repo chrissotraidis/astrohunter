@@ -1,7 +1,9 @@
 """Windows desktop entry point. Keep the case, archive and measurement rules in the shared tools."""
 
 import csv
+import random
 import threading
+import time
 import tkinter as tk
 from concurrent.futures import Future
 from pathlib import Path
@@ -73,6 +75,7 @@ class Desktop:
                                    relief="flat", exportselection=False, height=2, width=22, highlightthickness=0)
         self.projects.pack(fill="both", expand=True)
         self.projects.bind("<<ListboxSelect>>", self.select)
+        button(sidebar, "Test it blind", self.blind).pack(fill="x", pady=(0, 6))
         button(sidebar, "Transit predictions", self.predictions).pack(fill="x")
         button(sidebar, "Motion predictions", self.motion).pack(fill="x", pady=(6, 0))
         button(sidebar, "Blink seasons", self.blink).pack(fill="x", pady=(6, 0))
@@ -552,6 +555,136 @@ class Desktop:
 
         self.run(load, display)
 
+    def blind(self, run_id=None, show_score=False):
+        if self.busy:
+            return
+        self.clear()
+        self.title.config(text="Test it blind")
+        info = server.scorecard_runs()
+        runs = info["runs"]
+        current = next((r for r in runs if r["run"] == run_id), None) if run_id else next(iter(runs), None)
+
+        def start():
+            if not self.busy and messagebox.askyesno("Run Test it blind",
+                    "Run twelve cases using public archive data? Downloads may take several minutes.",
+                    default="no", parent=self.root):
+                self.run(server.run_scorecard, lambda r: self.blind(r["run"]))
+
+        if not current:
+            label(self.body, "Review signals before seeing their answers.", 12, BLUE).pack(fill="x")
+            button(self.body, "Run twelve cases…", start).pack(anchor="w", pady=8)
+            return
+
+        rid = current["run"]
+        promoted = [c for c in current["cases"] if c["outcome"] == "promoted"]
+        random.Random(rid).shuffle(promoted)
+        pending = [c for c in promoted if c["id"] not in current["reviews"]]
+        if pending and not show_score:
+            item = pending[0]
+            label(self.body, f"Case {len(promoted)-len(pending)+1} of {len(promoted)}   ·   Would you look closer?",
+                  12, BLUE).pack(fill="x")
+            button(self.body, "Show the score now", lambda: self.blind(rid, True)).pack(side="bottom", anchor="w")
+            bar = tk.Frame(self.body, bg=INK)
+            bar.pack(side="bottom", fill="x", pady=6)
+            signer = ttk.Entry(self.body)
+            signer.pack(side="bottom", fill="x")
+            label(self.body, "Your name", 10, MUTED).pack(side="bottom", fill="x")
+            window = item.get("window", {})
+            if window.get("points"):
+                xs, ys = zip(*window["points"])
+                self.plot_curve(xs, ys, "Hours from centre", window["duration_hours"])
+            elif window.get("seasons"):
+                try:
+                    self.blind_images(window)
+                except (ValueError, OSError):
+                    label(self.body, "Season images unavailable. Run again to rebuild them.", 10, MUTED).pack()
+                    return
+            else:
+                label(self.body, "No evidence to review. Run again to refresh.", 10, MUTED).pack()
+                return
+            shown = time.monotonic()
+
+            def answer(decision):
+                if self.busy:
+                    return
+                name = signer.get().strip()
+                if not name:
+                    raise ValueError("Enter your name first.")
+                seconds = time.monotonic() - shown
+                self.run(lambda: server.review_scorecard_case(rid, item["id"], decision, seconds, name),
+                         lambda _: self.blind(rid))
+
+            button(bar, "Worth a closer look", lambda: answer("closer_look")).pack(side="left")
+            button(bar, "Not worth it", lambda: answer("not")).pack(side="left", padx=6)
+            return
+
+        tally = current["tally"]
+        lines = [f"Run {rid}", current["comparison"]["detail"], ""]
+        for key in ("found", "missed", "false_promotions", "abstentions", "reviewed"):
+            count, total = tally[key]
+            lines.append(f"{key.replace('_', ' ').capitalize()}   {count}/{total}")
+        lines.append(f"Review time   {tally['review_minutes']} minutes")
+        if info["baseline"]:
+            lines.append(f"Baseline   {info['baseline']['run']}")
+        for item in current["cases"]:
+            window = item.get("window", {})
+            detail = window.get("words") or item.get("why", "")
+            lines.extend(["", f"{item['kind']}   ·   {item['verdict']}", item["about"], detail])
+        self.write(self.text(self.body, 1), "\n".join(lines))
+        choices = ttk.Combobox(self.body, values=[r["run"] for r in runs], state="readonly")
+        choices.set(rid)
+        choices.pack(fill="x", pady=6)
+        choices.bind("<<ComboboxSelected>>", lambda _: self.blind(choices.get()))
+        actions = tk.Frame(self.body, bg=INK)
+        actions.pack(fill="x")
+        button(actions, "Run twelve cases…", start).pack(side="left")
+
+        def keep():
+            if self.busy:
+                return
+            previous = info["baseline"]
+            question = f"Keep run {rid} as the baseline?"
+            if previous:
+                question += f" This replaces the comparison counts from {previous['run']}."
+            if messagebox.askyesno("Keep baseline", question, default="no", parent=self.root):
+                self.run(lambda: server.record_scorecard_baseline(rid), lambda _: self.blind(rid, True))
+
+        if current["comparison"]["status"] != "incomplete" and (info["baseline"] or {}).get("run") != rid:
+            button(actions, "Keep as baseline…", keep).pack(side="left", padx=6)
+
+    def blind_images(self, window):
+        from PIL import Image, ImageTk
+
+        frames = []
+        for path in window["seasons"]:
+            with Image.open(path) as image:
+                frames.append(image.copy())
+        if len(frames) != 4:
+            raise ValueError("Missing seasons.")
+        label(self.body, "The ring marks the prediction in the fourth season.", 10, MUTED).pack(fill="x")
+        canvas = tk.Canvas(self.body, bg=INK, highlightthickness=0)
+        canvas.pack(fill="both", expand=True)
+
+        def plot(event):
+            canvas.delete("all")
+            canvas.frames = []
+            w, h = event.width / 2, event.height / 2
+            for i, image in enumerate(frames):
+                scale = max(.01, min((w-6)/image.width, (h-24)/image.height))
+                iw, ih = max(1, int(image.width*scale)), max(1, int(image.height*scale))
+                left = i%2*w + (w-iw)/2
+                top = i//2*h + (h-ih-18)/2
+                photo = ImageTk.PhotoImage(image.resize((iw, ih)))
+                canvas.frames.append(photo)
+                canvas.create_image(left, top, image=photo, anchor="nw")
+                canvas.create_text(left+iw/2, top+ih+10, text=window["years"][i], fill=MUTED)
+            x, y = window["predicted_xy"]
+            rows, cols = window["shape"]
+            cx, cy = left + (x+.5)*iw/cols, top + (rows-y-.5)*ih/rows
+            canvas.create_oval(cx-8, cy-8, cx+8, cy+8, outline=BLUE, width=2)
+
+        canvas.bind("<Configure>", plot)
+
     def show_review(self):
         if self.busy:
             return
@@ -646,6 +779,9 @@ class Desktop:
         self.curve = curve
         label(self.body, curve["observation_id"], 12, BLUE).pack(fill="x")
         label(self.body, f"{min(xs):.3f} – {max(xs):.3f} BTJD    ·    {len(xs):,} samples", 10, MUTED).pack(fill="x")
+        self.plot_curve(xs, ys, "Time (BTJD)")
+
+    def plot_curve(self, xs, ys, axis, duration=None):
         canvas = tk.Canvas(self.body, bg=INK, highlightthickness=0)
         canvas.pack(fill="both", expand=True)
         x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
@@ -653,6 +789,9 @@ class Desktop:
         def plot(event):
             canvas.delete("all")
             w, h = event.width - 78, event.height - 45
+            if duration:
+                left, right = [65 + w*(x-x0)/(x1-x0 or 1) for x in (-duration/2, duration/2)]
+                canvas.create_rectangle(left, 15, right, 15+h, fill="#223959", outline="")
             for i in range(5):
                 y = 15 + h*i/4
                 canvas.create_line(65, y, 65+w, y, fill=PANEL)
@@ -661,7 +800,7 @@ class Desktop:
                 a = 65 + w*(x-x0)/(x1-x0 or 1)
                 b = 15 + h*(y1-y)/(y1-y0 or 1)
                 canvas.create_line(a, b, a+1, b, fill=BLUE, width=2)
-            canvas.create_text(65+w/2, h+33, text="Time (BTJD)   ·   Brightness change (ppt)", fill=MUTED)
+            canvas.create_text(65+w/2, h+33, text=f"{axis}   ·   Brightness change (ppt)", fill=MUTED)
 
         canvas.bind("<Configure>", plot)
 

@@ -243,8 +243,55 @@ def exercise_desktop(tmp_path, monkeypatch):
         assert case.decisions(sample)[0]["by"] == WHO and not case.decisions(batch)
         summary = next(w for w in ui.body.winfo_children() if isinstance(w, desktop.tk.Text)).get("1.0", "end")
         assert "Saved 1 of 2" in summary and "case changed" in summary
+        exercise_blind(ui, wait, monkeypatch, WHO)
     finally:
         root.destroy()
+
+
+def exercise_blind(ui, wait, monkeypatch, who):
+    from astrohunter import scorecard
+
+    def press_named(title):
+        button = next(w for frame in ui.body.winfo_children() for w in [frame, *frame.winfo_children()]
+                      if isinstance(w, desktop.ttk.Button) and w["text"] == title)
+        button.invoke()
+        wait()
+
+    def answers():
+        return next(w for w in ui.body.winfo_children() if isinstance(w, desktop.tk.Text)).get("1.0", "end")
+
+    def fake_case(cid):
+        if cid == "inject-500":
+            return {"outcome": "promoted", "window": {"points": [[-2, 1], [0, -1], [2, 0]], "duration_hours": 3}}
+        return {"outcome": "rejected"}
+
+    monkeypatch.setattr(scorecard, "_run_case", fake_case)
+    monkeypatch.setattr(desktop.messagebox, "askyesno", lambda *a, **kw: False)
+    ui.blind()
+    press_named("Run twelve cases…")
+    assert not scorecard.runs()["runs"]
+    monkeypatch.setattr(desktop.messagebox, "askyesno", lambda *a, **kw: True)
+    press_named("Run twelve cases…")
+    current = scorecard.runs()["runs"][0]
+    assert not current["reviews"] and ui.curve is None
+    assert not any(isinstance(w, desktop.tk.Text) for w in ui.body.winfo_children())
+    assert all("500 ppm" not in w["text"] for w in ui.body.winfo_children() if isinstance(w, desktop.tk.Label))
+    press_named("Show the score now")
+    assert "500 ppm" in answers() and not scorecard.runs()["runs"][0]["reviews"]
+    ui.blind()
+    next(w for w in ui.body.winfo_children() if type(w) == desktop.ttk.Entry).insert(0, who)
+    press_named("Worth a closer look")
+    assert "Reviewed   1/1" in answers()
+    assert scorecard.runs()["runs"][0]["reviews"]["inject-500"]["by"] == who
+    ui.blind()
+    assert "Reviewed   1/1" in answers()
+    monkeypatch.setattr(desktop.messagebox, "askyesno", lambda *a, **kw: False)
+    press_named("Keep as baseline…")
+    assert scorecard.runs()["baseline"] is None
+    monkeypatch.setattr(desktop.messagebox, "askyesno", lambda *a, **kw: True)
+    press_named("Keep as baseline…")
+    assert scorecard.runs()["baseline"]["run"] == current["run"]
+    assert "met or improved" in answers()
 
 
 if __name__ == "__main__":

@@ -182,3 +182,11 @@ QA passed with 168 offline tests, 43 Swift tests including rendering and strict 
 The brief's desi.spectrum entry had a catalogue endpoint only. Extended the existing tool to fetch a selected coadd through SPARCL. Tested the [Mac tool description](parity/desi.png) and called the shared server twice on a temporary project at 251.535903°, 25.290052° within 1.8 arcseconds. The first call listed target 39628379988689587 and the second retrieved it. Four requests transferred 480,916 bytes. Verified the saved SHA-256 and compared every wavelength, flux, mask and inverse variance value against a separate direct download. All four arrays agreed across 7,781 samples from 3,600 to 9,824 angstroms. Offline checks covered an ambiguous selection, changed identifiers, failed replies and malformed arrays.
 
 QA passed with 169 offline tests, 43 Swift tests including rendering and 19 live controls. The local Mac bundle passed strict signature verification. Separate service probes returned nine responses out of ten. Lasair needs a token.
+
+### 2026-12-11 · P24 Desktop blind review and local chat
+
+Compared Dighouse d299c1b's Windows test picker and scorecard with the Mac astronomy workflow. The preview uses the same twelve-case screen as the Mac. An autonomous agent searching a hidden target is still a separate gap. Replayed a disposable copy of run 2026-12-11-2323 on macOS. Verified the [shaded window](parity/desktop-blind.png), [four seasons and ring](parity/desktop-blind-motion.png) and minimum-size comparison. The test operator pressed Not worth it three times solely to exercise navigation. No real decisions or original reviews changed. Synthetic widget checks cover cancellation, hiding answers, skipping, signing, reopening and explicit baseline confirmation.
+
+[Local chat](parity/desktop-local.png) used the existing Ollama server on 127.0.0.1 port 11434 with llama3.2:latest. Sent an empty test project's eight gate summaries and asked for G1. The reply said all were untested. Recorded one call, 182 input tokens, 13 output tokens and zero dollars. The Windows 11 VM still reports invalid. These are Mac-hosted preview checks.
+
+QA passed with 169 offline tests and 43 Swift tests including rendering. The local Mac bundle passed strict signature verification.
