@@ -84,3 +84,9 @@ Checks passed with 139 offline tests, 38 Swift tests including the render, and 1
 Compared Toolbox → What it can read with Dighouse d299c1b in both window sizes. AstroHunter uses a menu for TESS shading, the ecliptic and Galactic plane, and project markers. Clicking a position once implied every archive reached it. Now the label reports only a grid estimate for TESS, and the full service list stays available.
 
 Checked zoom to 2×, 4× and 8×, pan, reset, hiding TESS and picking the marker again after a drag. The [smaller window](parity/sky-zoom.png) shows the same RA 29.16°, Dec +17.09° after zooming out. The service probe showed 14 of 15 online at capture time. That is a service status, independent of the archive query tests. The new coordinate test failed before implementing the viewport. Mac QA passed with 139 offline and 39 Swift tests including rendering.
+
+### 2026-12-11 · P11 desktop review
+
+The [preview on macOS](parity/desktop-review.png) reviews the open target. Compared the layout with Dighouse d299c1b review captures at 1440 × 900 and 1280 × 800. The preview is single-target only. Also inspected at 990 × 640. Tested blank fields, cancellation, explicit agreement, clearing the signer and Undo with a temporary case. No decisions on real projects. Native Windows and its dialogs still need a Windows run.
+
+Mac QA passed with 139 offline tests including the widget workflow, and 39 Swift tests including the render. The last live run passed all 17 tests. No archive code changed in P10 or P11.

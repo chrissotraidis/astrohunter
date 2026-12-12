@@ -97,6 +97,37 @@ def exercise_desktop(tmp_path, monkeypatch):
         ui.send()
         wait()
         assert "Test answer" in ui.chat.get("1.0", "end")
+        from test_decision_review import WHO, example
+        sample, pid = example(tmp_path)
+        ui.open(sample.root)
+        ui.show_review()
+        assert not any(isinstance(w, desktop.ttk.Button) for w in ui.body.winfo_children())
+        case.reveal(sample, pid, WHO)
+        case.record_results(sample, pid, [{"observation_id": "A"}], "test")
+        ui.show_review()
+        def fields():
+            return [w for w in ui.body.winfo_children() if isinstance(w, desktop.ttk.Entry)]
+        signer, reason = fields()
+        assert not signer.get() and not reason.get()
+        press()
+        assert not case.decision_history(sample)
+        assert "Enter your name" in ui.status["text"]
+        signer.insert(0, WHO)
+        reason.insert(0, "Checked the catalogue.")
+        monkeypatch.setattr(desktop.messagebox, "askyesno", lambda *a, **kw: False)
+        press()
+        assert not case.decision_history(sample)
+        monkeypatch.setattr(desktop.messagebox, "askyesno", lambda *a, **kw: True)
+        press()
+        assert case.decisions(sample)[0]["by"] == WHO
+        signer, = fields()
+        assert not signer.get()
+        signer.insert(0, WHO)
+        press()
+        assert not case.decisions(sample)
+        assert case.decision_history(sample)[0]["undone_by"] == WHO
+        assert "Undone" in next(w for w in ui.body.winfo_children()
+                                if isinstance(w, desktop.tk.Text)).get("1.0", "end")
         ui.open(other.root)
         assert ui.curve is None and not ui.chat.get("1.0", "end").strip()
     finally:
