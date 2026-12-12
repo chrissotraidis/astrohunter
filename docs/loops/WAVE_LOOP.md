@@ -41,3 +41,10 @@ The goal is to make **verification itself the product** (G1–G8 stage gates, pa
 - Extended `case.TIME_SYSTEMS` with `MJD_TAI` and `BJD_TDB`.
 - Added offline tests in `tests/test_verify.py`.
 - **Checked:** `uv run pytest -q` (87 passed, 5 deselected), Python 3.11 `compileall`, `scripts/check_human_authors.sh`.
+
+### 2026-12-11 · W2, G5 control-query enforcement, IJspeert 2024 EBs, and G7 prior-art sweep
+
+- Added `src/astrohunter/prior_art.py` implementing Barbaste's G5 paired control-query check (`verify_empty_with_control`, downgrading silent empty results to `could_not_check`), IJspeert et al. 2024 TESS eclipsing-binary queries (`tess_eb_ijspeert`, VizieR `J/A+A/691/A242`), `ned_search` (paired with M31), `skydex_search` (local repo clone or GitHub search on `macrogrants/skydex`), `mpc_known` (MPChecker + ITF coverage note), `tns_search`, `horizons_ephemeris` (with space-observer centers `500@-211` Roman and `500@-288` SPHEREx), and `run_prior_art_sweep` updating G5 and G7 gates. All external text results carry `untrusted: true`.
+- Added offline tests in `tests/test_prior_art.py`.
+- **Checked:** `uv run pytest -q` (92 passed, 5 deselected), Python 3.11 `compileall`, `scripts/check_human_authors.sh`.
+- **Not checked live:** Live network queries to VizieR `J/A+A/691/A242`, NED, MPChecker, TNS, and JPL Horizons were mocked in offline tests.
