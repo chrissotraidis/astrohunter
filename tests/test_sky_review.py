@@ -80,3 +80,74 @@ def test_a_second_opinion_lifts_the_last_condition_on_closer_look(tmp_path, monk
     sky_review.second_opinion(str(p.root), [("m-b", "Model B")])
     assert case.blockers(p, "closer_look") == []
     assert any("Model B" in x for x in case.reasons(p)["against"])
+
+
+@pytest.mark.parametrize("change", [{"agrees": "false"}, {"agrees": 1}, {"agrees": None}, {"note": []},
+                                     {"cited": "TESS-S0001-SPOC"}, {"cited": None}, {"what_it_shows": ""}])
+def test_malformed_opinion_cannot_clear_g8(tmp_path, monkeypatch, change):
+    from astrohunter import verify
+
+    p = revealed(tmp_path / "t")
+    reply = {"agrees": True, "what_it_shows": "dip", "note": "one", "cited": [], **change}
+    monkeypatch.setattr(sky_review, "ask_raw", lambda *args: json.dumps(reply))
+    result = sky_review.second_opinion(str(p.root), [("local/test", "B")])
+    assert result["opinion"] is None and result["tried"]
+    assert not case.opinions(p)
+    assert verify.evaluate_case(p)["gates"]["G8"]["status"] == "untested"
+    assert "no second model has given its opinion" in case.blockers(p, "closer_look")
+
+
+def test_model_identity_and_simultaneous_opinions(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    p = revealed(tmp_path / "t")
+    ready = Barrier(2)
+
+    def answer(*args):
+        ready.wait(timeout=5)
+        return json.dumps({"agrees": False, "what_it_shows": "noise", "note": "", "cited": []})
+
+    monkeypatch.setattr(sky_review, "ask_raw", answer)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        replies = list(pool.map(lambda name: sky_review.second_opinion(str(p.root), [("local/test", name)]), ["B", "C"]))
+    assert sum(r["opinion"] is not None for r in replies) == 1
+    assert len(case.opinions(p)) == 1
+    monkeypatch.setattr(sky_review, "ask_raw", lambda *args: pytest.fail("Repeated model was asked"))
+    assert sky_review.second_opinion(str(p.root), [("local/test", "New label")])["opinion"] is None
+    assert sky_review.second_opinion(str(p.root), [("Model A", "Alias")])["opinion"] is None
+
+
+@pytest.mark.parametrize("agrees", [True, False])
+def test_opinion_on_precomputed_measurements_is_not_independent_replication(tmp_path, monkeypatch, agrees):
+    from astrohunter import verify
+
+    p = revealed(tmp_path / "t")
+    reply = {"agrees": agrees, "what_it_shows": "dip", "note": "", "cited": ["TESS-S0001-SPOC"]}
+    monkeypatch.setattr(sky_review, "ask_raw", lambda *args: json.dumps(reply))
+    sky_review.second_opinion(str(p.root), [("m-b", "Model B")])
+    gate = verify.evaluate_case(p)["gates"]["G8"]
+    assert gate["status"] == "untested" and "replication" in gate["summary"]
+    verify.record_gate(p, "G8", "failed", "Independent measurement differed", method="control")
+    assert verify.evaluate_case(p)["gates"]["G8"]["status"] == "failed"
+
+
+def test_old_opinion_snapshot_does_not_pass_g8_on_reopen(tmp_path):
+    from astrohunter import verify
+
+    p = revealed(tmp_path / "t")
+    gate = {"status": "passed", "measured": {"opinions": 1}, "recorded": ""}
+    case._write(p.path("case", "verification.json"), {"gates": {"G8": gate}})
+    assert verify.evaluate_case(p)["gates"]["G8"]["status"] == "untested"
+    verify.verification_report(p)
+    assert case._read(p.path("case", "verification.json"))["gates"]["G8"]["status"] == "untested"
+
+
+def test_verification_still_checks_prediction_seals_before_scoring(tmp_path):
+    from astrohunter import verify
+
+    p = revealed(tmp_path / "t")
+    file = next(p.path("case", "predictions").glob("P-*.json"))
+    case._write(file, {**case._read(file), "saved_by": "Changed"})
+    with pytest.raises(ValueError, match="changed after"):
+        verify.evaluate_case(p)

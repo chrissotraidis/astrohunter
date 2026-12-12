@@ -120,14 +120,27 @@ def ask_raw(model: str, images: list[str], question: str, project: Project | Non
     return review.ask_raw(model, images, question, project=project)
 
 
-def not_allowed(p: Project, name: str) -> str:
-    """Why a model may not give this opinion, or an empty string."""
-    taken = {s.get("saved_by", "").strip().lower() for s in case.predictions(p)}
-    if name.strip().lower() in taken:
+def not_allowed(p: Project, name: str, model: str) -> str:
+    """Check both the display name and the provider's model ID."""
+    identity = {name.strip().casefold(), model.strip().casefold()}
+    if "" in identity:
+        return "A second opinion needs a model ID and name."
+    if any(s.get("saved_by", "").strip().casefold() in identity for s in case.predictions(p)):
         return f"{name} made the prediction, so its opinion would not be a second one"
-    if any(o["model"].strip().lower() == name.strip().lower() for o in case.opinions(p)):
-        return f"{name} has already given its opinion on this find"
+    for previous in case.opinions(p):
+        if any(previous.get(key, "").strip().casefold() in identity for key in ("model", "model_id")):
+            return f"{name} has already given its opinion on this find"
     return ""
+
+
+def _reply(text: str) -> dict:
+    value = json.loads(text[text.find("{"): text.rfind("}") + 1])
+    if (not isinstance(value, dict) or type(value.get("agrees")) is not bool
+            or not isinstance(value.get("what_it_shows"), str) or not value["what_it_shows"].strip()
+            or not isinstance(value.get("note"), str) or not isinstance(value.get("cited"), list)
+            or not all(isinstance(c, str) for c in value["cited"])):
+        raise ValueError("The model returned an incomplete or invalid second opinion.")
+    return value
 
 
 def second_opinion(project: str, models: list[tuple[str, str]]) -> dict:
@@ -139,7 +152,7 @@ def second_opinion(project: str, models: list[tuple[str, str]]) -> dict:
     images, question, shown = evidence(p)
     tried = []
     for model, name in models:
-        why = not_allowed(p, name)
+        why = not_allowed(p, name, model)
         if why:
             tried.append({"model": name, "reason": why})
             continue
@@ -148,7 +161,7 @@ def second_opinion(project: str, models: list[tuple[str, str]]) -> dict:
                 text = ask_raw(model, images, question, project=p)
             else:
                 text = ask_raw(model, images, question)
-            v = json.loads(text[text.find("{"): text.rfind("}") + 1])
+            v = _reply(text)
         except spend.SpendCapReached as exc:
             tried.append({"model": name, "reason": str(exc)[:200]})
             break
@@ -156,10 +169,14 @@ def second_opinion(project: str, models: list[tuple[str, str]]) -> dict:
             tried.append({"model": name, "reason": str(exc)[:200]})
             continue
         opinion = {"model": name, "model_id": model, "provider": review.provider_name(model),
-                   "question_version": QUESTION_VERSION, "agrees": bool(v.get("agrees")), "summary": str(v.get("what_it_shows", ""))[:200],
-                   "note": str(v.get("note", ""))[:300], "cited": [c for c in v.get("cited", []) if c in shown], "shown": shown,
+                   "question_version": QUESTION_VERSION, "agrees": v["agrees"], "summary": v["what_it_shows"][:200],
+                   "note": v["note"][:300], "cited": [c for c in v["cited"] if c in shown], "shown": shown,
                    "asked": dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat()}
         with p.locked("case-opinions"):
+            # A concurrent request may have finished while this model was answering.
+            if why := not_allowed(p, name, model):
+                tried.append({"model": name, "reason": why})
+                continue
             listed = case.opinions(p)
             listed.append(opinion)
             case._write(p.path("case", "opinions.json"), listed)

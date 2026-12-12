@@ -499,3 +499,7 @@ Added bounded partition samples for NEOWISE and ZTF DR24. Corrected Roman and SP
 ### 2026-12-11 · Desktop blind review and local chat
 
 [P24](PARITY_LOOP.md) adds the twelve-case blind review to the source preview, with separate baseline confirmation. Checked chat with a running local model on macOS.
+
+### 2026-12-11 · Separate opinions from replication
+
+[P25](PARITY_LOOP.md) keeps model judgements separate from independent G8 replication. It rejects malformed replies, repeat model IDs and concurrent duplicates. Legacy automatic G8 counts no longer qualify. Explicitly recorded gate results are preserved.

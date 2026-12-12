@@ -96,6 +96,8 @@ def load_gates(p: Project) -> dict[str, dict]:
                 entry = {**gates[gid], **stored_gates[gid], "gate": gid, "title": GATES[gid]["title"]}
                 if entry["status"] not in VALID_STATUSES:
                     entry["status"] = "untested"
+                if gid == "G8" and not entry.get("recorded") and "opinions" in entry.get("measured", {}):
+                    continue  # Older snapshots derived replication from an opinion alone.
                 gates[gid] = entry
     return gates
 
@@ -342,11 +344,9 @@ def refresh_gates(p: Project) -> dict:
 
 
 def _evaluate_gates(p: Project, recorded: dict) -> dict:
+    case.predictions(p)  # Verify every prediction seal before reporting any gate.
     gates = recorded.copy()
     checks = case.checks(p)
-    preds = case.predictions(p)
-    opinions = case.opinions(p)
-    obs = case.observations(p)
 
     # A sweep is evidence, not a permanent override of later catalogue checks.
     if gates["G5"]["status"] == "untested" or gates["G5"]["method"] == "prior_art.run_prior_art_sweep":
@@ -377,24 +377,9 @@ def _evaluate_gates(p: Project, recorded: dict) -> dict:
                                "summary": f"{len(products)} independent pixel products with difference images. "
                                           "Two required, with all windows checked."}
 
-    # Derive G8 from sealed predictions + SHA-256 observations + independent second opinion if still untested
-    if gates["G8"]["status"] == "untested" and preds and obs and opinions:
-        agrees = [o for o in opinions if o.get("agrees")]
-        disagrees = [o for o in opinions if not o.get("agrees")]
-        if disagrees and not agrees:
-            gates["G8"] = {
-                **gates["G8"],
-                "status": "failed",
-                "summary": f"Independent second opinion ({disagrees[0].get('model', '?')}) did not agree.",
-                "measured": {"predictions_sealed": len(preds), "observations_hashed": len(obs), "opinions": len(opinions)},
-            }
-        elif agrees:
-            gates["G8"] = {
-                **gates["G8"],
-                "status": "passed",
-                "summary": f"{len(preds)} sealed prediction(s), {len(obs)} SHA-256 observation(s), and independent agreement from {agrees[0].get('model', '?')}.",
-                "measured": {"predictions_sealed": len(preds), "observations_hashed": len(obs), "opinions": len(opinions)},
-            }
+    # The second-opinion prompt supplies measurements and explicitly asks the model not to recompute them.
+    if gates["G8"]["status"] == "untested" and not gates["G8"]["recorded"] and case.opinions(p):
+        gates["G8"] = {**gates["G8"], "summary": "Second opinion received. Independent replication is still untested."}
 
     return gates
 
