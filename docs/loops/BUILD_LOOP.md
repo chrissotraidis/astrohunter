@@ -471,3 +471,7 @@ Added bounded partition samples for NEOWISE and ZTF DR24. Corrected Roman and SP
 ### 2026-12-11 · Blink playback and handover
 
 [P17](PARITY_LOOP.md) restores omitted blink caches, rejects held-back exposures in training and adds playback to the source preview. A sealed WISE 0855 project revealed in its received copy reproduced the original 0.45 pixel offset.
+
+### 2026-12-11 · TESS images
+
+[P18](PARITY_LOOP.md) adds two tools missing from the research brief's inventory of existing capabilities. There are 79 shared tools and ten more on the desktop connection. The Data tab identifies full frames and displays FITS checksum warnings.

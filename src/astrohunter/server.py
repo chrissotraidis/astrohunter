@@ -156,6 +156,22 @@ def fetch_observation(project: str, observation_id: str, held_back: bool = False
 
 
 @tool
+def tess_cut(project: str, sector: int, size_px: int = 11) -> dict:
+    """Open a 3–15 pixel square TESScut time series on the project target. Requires a sector with no
+    unrevealed held-back observations. Opening pixels prevents later holdback in this sector."""
+    from . import tess_images
+    return tess_images.fetch(Project(project).check(), sector, size_px=size_px)
+
+
+@tool
+def tess_ffi(project: str, sector: int, year: int, day: int, filename: str = "") -> dict:
+    """List calibrated TESS full frames for the target detector and UTC day of year (1–366).
+    Pass a listed filename to open one frame. Opened sectors cannot later be held back."""
+    from . import tess_images
+    return tess_images.fetch(Project(project).check(), sector, year=year, day=day, filename=filename)
+
+
+@tool
 def two_dip_orbits(first_dip_btjd: float, second_dip_btjd: float, min_period_days: float = 1.0, max_period_days: float = 0.0) -> dict:
     """List every orbit that fits a whole number of cycles between two dips, in BTJD. A star with two dips allows many
     orbits; each makes its own prediction. Needs no project."""
@@ -706,6 +722,8 @@ def light_curve(project: str, observation_id: str, bin_minutes: float = 10) -> d
     if not case.openable(p, observation_id):
         raise ValueError(f"{observation_id} is held back until a reveal opens it.")
     o = next(o for o in case.observations(p) if o["id"] == observation_id)
+    if o.get("full_frame"):
+        raise ValueError("Use pixel_grid on a TESScut series. An image is not a light curve.")
     return {"observation_id": observation_id, "reduction": o.get("reduction"),
             **lightcurves.series(_archive_file(p, o), o.get("flux_field", "PDCSAP_FLUX"), bin_minutes)}
 
@@ -719,13 +737,15 @@ def mark_light_curve(project: str, time_btjd: float, note: str, by: str, observa
 
 @tool
 def pixel_grid(project: str, observation_id: str, center_btjd: float, duration_hours: float) -> dict:
-    """For the app: the light each pixel of a SPOC target pixel file lost during a window, as an 11 × 11 grid around
+    """For the app: the light each pixel of a SPOC target pixel file or TESScut series lost during a window, as an 11 × 11 grid around
     the target, with the target, the pixel that lost most and the Gaia DR3 stars on the grid (brighter than G 18).
     Gaia's answer is kept in data/gaia-neighbours.json so the picture redraws offline."""
     p = Project(project).check()
     if not case.openable(p, observation_id):
         raise ValueError(f"{observation_id} is held back until a reveal opens it.")
     o = next(o for o in case.observations(p) if o["id"] == observation_id)
+    if o.get("reduction") == "Calibrated FFI":
+        raise ValueError("A single frame has no time series. Use tess_cut for this sector.")
     t = case.target(p) or {}
     kept = p.path("data", "gaia-neighbours.json")
     gaia_available = True

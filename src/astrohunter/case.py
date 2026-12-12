@@ -78,7 +78,16 @@ def observations(p: Project) -> list[dict]:
     return _read(_path(p, "observations.json"), [])
 
 
-def add_observation(p: Project, observation: dict) -> dict:
+def check_tess_images(p: Project, sector: int) -> None:
+    """Opening full-frame pixels would expose every held-back light curve in this sector."""
+    opened = _opened(p)
+    for o in observations(p):
+        if (o["instrument"] == "TESS" and int(o.get("sector") or 0) == sector
+                and o["held_back"] and o["id"] not in opened):
+            raise ValueError(f"Sector {sector} is held back. Reveal its prediction before opening pixels.")
+
+
+def add_observation(p: Project, observation: dict, *, image_bytes: bytes | None = None) -> dict:
     """Add one dated product from one instrument, with the SHA-256 of the file it came from. A held-back observation
     stays unopened until a prediction about it is revealed."""
     missing = [k for k in OBSERVATION_FIELDS if not observation.get(k)]
@@ -94,6 +103,22 @@ def add_observation(p: Project, observation: dict) -> dict:
         known = next((o for o in listed if o["id"] == entry["id"]), None)
         if known and known["sha256"] != entry["sha256"]:
             raise ValueError(f"{entry['id']} is already in the case with a different file. A changed file is a new observation.")
+        if entry["held_back"] and entry["instrument"] == "TESS" and entry.get("sector") and not known:
+            if any(o.get("full_frame") and int(o["sector"]) == int(entry["sector"]) for o in listed):
+                raise ValueError("Full-frame pixels from this sector are already open.")
+        if image_bytes is not None:
+            check_tess_images(p, int(entry["sector"]))
+            if Path(entry["product"]).name != entry["product"] or hashlib.sha256(image_bytes).hexdigest() != entry["sha256"]:
+                raise ValueError("Invalid image filename or checksum.")
+            dest = p.path("data", "archive", entry["product"])
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            if dest.exists():
+                if hashlib.sha256(dest.read_bytes()).hexdigest() != entry["sha256"]:
+                    raise ValueError("Existing image differs from its recorded SHA-256.")
+            else:
+                tmp = dest.with_suffix(".tmp")
+                tmp.write_bytes(image_bytes)
+                system.swap(tmp, dest)
         if not known:
             listed.append(entry)
             listed.sort(key=lambda o: o["id"])
