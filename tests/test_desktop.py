@@ -221,6 +221,28 @@ def exercise_desktop(tmp_path, monkeypatch):
         buttons["Play"].invoke()
         ui.open(p.root)
         assert ui.blink_timer is None
+        # Both eligible at display time. Evidence changes on one before confirmation.
+        batch, pid = example(tmp_path / "nested")
+        case.reveal(batch, pid, WHO)
+        case.record_results(batch, pid, [{"observation_id": "A"}], "test")
+        ui.open(batch.root)
+        ui.review_projects()
+        wait()
+        box = next(w for w in ui.body.winfo_children() if isinstance(w, desktop.tk.Listbox))
+        assert box.size() == 2 and not box.curselection()
+        box.selection_set(0, "end")
+        signer, reason = fields()
+        signer.insert(0, WHO)
+        reason.insert(0, "Checked both catalogue matches.")
+        monkeypatch.setattr(desktop.messagebox, "askyesno", lambda *a, **kw: False)
+        press()
+        assert not case.decisions(sample) and not case.decisions(batch)
+        case.add_checks(batch, [dict(check="new", about="target", status="empty", source="Test", words="Updated")])
+        monkeypatch.setattr(desktop.messagebox, "askyesno", lambda *a, **kw: True)
+        press()
+        assert case.decisions(sample)[0]["by"] == WHO and not case.decisions(batch)
+        summary = next(w for w in ui.body.winfo_children() if isinstance(w, desktop.tk.Text)).get("1.0", "end")
+        assert "Saved 1 of 2" in summary and "case changed" in summary
     finally:
         root.destroy()
 
