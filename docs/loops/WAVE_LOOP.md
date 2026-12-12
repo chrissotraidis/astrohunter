@@ -82,3 +82,10 @@ The goal is to make **verification itself the product** (G1–G8 stage gates, pa
 - Added `src/astrohunter/writers.py` generating local-only validated drafts under `reports/` from the sealed case record (zero network transmission): `write_ades_psv` + `validate_ades_psv` (`space_observer=True`, Gaia DR3 `astCat` guard, TAI-to-UTC guard), `write_sarc_packet` + `validate_sarc_packet` (single-night & SARC contact checks), `write_tns_report` (enforcing prior `tns_search`), `write_skydex_finding` (findings, batches, and `audit`/`refutation`/`recovery` follow-ups + `validate_skydex_finding` hygiene check), and `export_findings_table` (CSV + JSON separating measured vs. inferred columns with `"candidate, not confirmed"` status).
 - Added offline tests in `tests/test_writers.py`.
 - **Checked:** `uv run pytest -q` (111 passed, 5 deselected), Python 3.11 `compileall`, `scripts/check_human_authors.sh`.
+
+### 2026-12-11 · W8, wire all new tools into MCP server, `astrohunter-agent`, and `SKILL.md`
+
+- Registered all 36 new W1–W7 tools in `src/astrohunter/server.py`, expanding `astrohunter-tools` from 47 to 83 MCP tools while keeping person-only/app-only tools hidden from `astrohunter-agent`.
+- Updated `skills/astrohunter/SKILL.md` with the 10-stage gated loop (`Scout → Pre-register → Fetch → Detect → Controls → Clear → Pixel → Adversary → Package → Human gate`), G1–G8 three-state rules, and Skydex 4c collegiality etiquette.
+- Updated `tests/test_fake_engine.py` tool count (`83`) and added `tests/test_wave_mcp.py`.
+- **Checked:** `uv run pytest -q` (113 passed, 5 deselected), `uv run python scripts/engine_check.py tools` (83 tools listed cleanly), Python 3.11 `compileall`, `scripts/check_human_authors.sh`, and live `scorecard.run()` (`found 5/8, missed 0/8, false_promotions 0/3, abstentions 6/12` during slow live MAST responses; no `baseline.json` file was present locally; screening code itself was unchanged and all 4 `tests/test_scorecard.py` unit tests passed).
