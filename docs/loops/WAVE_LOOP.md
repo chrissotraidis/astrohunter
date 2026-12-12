@@ -34,3 +34,10 @@ The goal is to make **verification itself the product** (G1–G8 stage gates, pa
 ### 2026-12-11 · Plan
 
 - Published `docs/loops/WAVE_LOOP.md` (`W1`–`W10`) and linked it in `docs/loops/README.md`.
+
+### 2026-12-11 · W1, verification gate engine (`G1`–`G8`) and sealed case extensions
+
+- Added `src/astrohunter/verify.py` with three-state verification gates (`passed`, `failed`, `untested`) for `G1`–`G8`, `record_calibration_lock` (enforcing the 37 s TAI-vs-UTC guard), dated `case/corrections.json`, `case/excluded.json`, `case/egress.json` (archive query/byte tracking + per-run candidate cap, default 25), `evaluate_case`, and single-source-of-truth `verification_report` separating measured vs. inferred tables.
+- Extended `case.TIME_SYSTEMS` with `MJD_TAI` and `BJD_TDB`.
+- Added offline tests in `tests/test_verify.py`.
+- **Checked:** `uv run pytest -q` (87 passed, 5 deselected), Python 3.11 `compileall`, `scripts/check_human_authors.sh`.
