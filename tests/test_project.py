@@ -160,3 +160,24 @@ def test_the_free_key_comes_from_the_environment_or_the_keys_file(tmp_path, monk
     assert system.access_key("openalex") == "abc"
     monkeypatch.setenv("ASTROHUNTER_OPENALEX_TOKEN", "env")
     assert system.access_key("openalex") == "env"
+
+
+def test_concurrent_summaries_survive_the_same_minute(tmp_path, monkeypatch):
+    import datetime
+    from concurrent.futures import ThreadPoolExecutor
+    from astrohunter import project
+
+    class Fixed(datetime.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 12, 11, 12, 30, tzinfo=tz)
+
+    p = Project.create(tmp_path / "summaries", "Test", "Test")
+    monkeypatch.setattr(project.dt, "datetime", Fixed)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        files = list(pool.map(p.summary, ["First observation.", "Second observation."]))
+    assert len(set(files)) == 2
+    index = p.path("notes", "INDEX.md").read_text()
+    for name, text in zip(files, ("First observation.", "Second observation.")):
+        assert text in p.path("notes", name).read_text()
+        assert index.count(f"({name})") == 1

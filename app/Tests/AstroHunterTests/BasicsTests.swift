@@ -630,3 +630,26 @@ extension BasicsTests {
         XCTAssertEqual(record.gates.first { $0.id == "G8" }?.status, "passed")
     }
 }
+
+extension BasicsTests {
+    func testSourcesPreferCurrentEntryAndPreserveFindingsWithoutLinks() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let sources = root.appendingPathComponent("sources")
+        try FileManager.default.createDirectory(at: sources, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let log = """
+        - 2026-12-10 · project · could_not_open · Paper · https://example.org · Earlier
+        - 2026-12-11 · project · read · Paper · Updated
+        - 2026-12-11 · project · read · Second · No link
+        """
+        try log.write(to: sources.appendingPathComponent("read-log.md"), atomically: true, encoding: .utf8)
+        let old = ProjectStore.readProjectSources(root.path)
+        XCTAssertEqual(old.first { $0.title == "Paper" }?.finding, "Updated")
+        XCTAssertEqual(old.first { $0.title == "Second" }?.link, "")
+        let current = ["Paper": ["status": "read", "title": "Paper", "finding": "Flux · phase", "link": ""]]
+        try JSONEncoder().encode(current).write(to: sources.appendingPathComponent("project.json"))
+        let rows = ProjectStore.readProjectSources(root.path)
+        XCTAssertEqual(rows.count, 2)
+        XCTAssertEqual(rows.first { $0.title == "Paper" }?.finding, "Flux · phase")
+    }
+}

@@ -6,6 +6,12 @@ The layout follows Dighouse's project list, workspace and chat. The interface us
 
 Records shows all eight verification gates. List TESS fetches a selected observation. Leave later observations held back. Clear the checkbox only for training observations. Sky plots opened TESS light curves. Export CSV writes all good samples in time order to a new filename.
 
+**Notes** opens project documents, dated notes and local Markdown reports. New run summary adds a summary, updates the index and rebuilds the research record. Confirm the save or cancel to discard the draft.
+
+**Sources** lists current findings and catalogue checks, followed by the chronological read log. Links are plain text. This preview has no embedded web browser.
+
+**Data** lists the recorded products, holdback state, checksum warnings and SHA-256 receipts. It does not read held-back pixels or flux. Verification report writes and opens `reports/verification-report.md`. Findings CSV + JSON writes `reports/findings-table.csv` and `reports/findings-table.json` for the open project. Each export asks before replacing files and stays local. Use Export curve CSV for plotted light curves.
+
 In **Transit predictions**, enter your name, two earlier dip centres in BTJD, the whole number of cycles between them and one dip’s duration in hours. Sealing uses only the header times of unopened held-back TESS light curves. Save all the orbits you want to test before a reveal. Select a prediction, enter your name again and confirm to open the files permanently. The results list shows each sector and the depths by reduction in parts per thousand. Open Sky to plot a revealed curve.
 
 In **Motion predictions**, check the coordinates or enter an earlier position in degrees, then choose List seasons. Select three training seasons from oldest to newest and a later season to hold back. Enter your name and check the exposure count before confirming the download. It can be hundreds of megabytes. If a track is saved, enter your name again and confirm a separate reveal when ready. Changing the position requires a fresh listing.

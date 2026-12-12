@@ -198,3 +198,13 @@ Reproduced a false pass when a model returned the string "false". It was convert
 A local Qwen 3.5 4B vision call on a disposable copy of the WISE 0855 motion replay labelled it a stellar outburst. That interpretation is unsupported by this test. The old code marked G8 passed on the basis of one sealed prediction, 72 observation hashes and that agreement. The model saw the measurements and was asked to avoid recomputing them. The research brief requires independent replication. The revised [Mac Records](parity/opinion-replication.png) opened the same snapshot and showed one opinion and eight untested gates. Python also ignores old automatic G8 results. Previously exported reports need regeneration. No prompt, measurement, screening, baseline or original project was changed.
 
 Replayed the saved opinion fields in a separate project. The verification report retained the opinion and marked G8 untested. Checked that changing a prediction still stops evaluation. The final Python suite passed 181 offline tests including the desktop flow. All 44 Swift tests and 19 live controls passed. The local Mac bundle passed strict signature verification. The desktop preview also reached Ready on macOS with a fresh locked environment, no development packages, Python 3.12.14 and Tk 9.0.
+
+### 2026-12-11 · P26 Project history and desktop workspace
+
+Reproduced two simultaneous summaries returning the same filename and the Mac source list showing an earlier failed read after a successful retry. The Mac parser also treated a finding as a URL when no link was present. Serialize summary and index writes, suffix colliding names, keep the ledger and log append under one lock, and prefer structured source data with newest-first log fallback. The Mac tests cover missing links and a finding with a middle dot.
+
+Compared [Mac Sources](parity/mac-sources.png) with Dighouse d299c1b at 1440 × 900 and 1280 × 800. The AstroHunter sample had two sources. The Dighouse test project had none. The updated TESS entry and the full TESScut finding appeared in AstroHunter.
+
+On macOS, opened a ZIP handover of TIC 1504460 without private state or Git history in the desktop preview. Saved and reopened a [summary](parity/desktop-notes.png), checked the source log, inspected [Data](parity/desktop-data.png) with the FITS warning, wrote the verification report and compared the single CSV and JSON target rows. Checked 1440 × 900, 1280 × 800 and 990 × 640. Tested cancellation on synthetic files. No transmission. Native Windows and an embedded source browser remain open.
+
+QA passed with 182 offline tests, 45 Swift tests including rendering and strict Mac bundle signature verification.
