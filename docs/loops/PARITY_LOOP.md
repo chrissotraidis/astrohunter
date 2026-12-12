@@ -70,3 +70,11 @@ Read two rows each from NEOWISE year 1, ZTF DR24 objects and DR24 light curves w
 Roman and SPHEREx now reject inverted byte ranges, ignored range headers, mismatched offsets and incomplete data. A Roman archive product points to the local file for handover and retains the remote key separately. Refuse to overwrite a different file at the same destination.
 
 Local QA passed with 135 offline Python tests including the desktop workflow, 37 Swift tests including the render check and 16 live controls. SPHEREx returned the eight expected FITS header bytes. All three direct partition samples and the download accounting check passed. The server listed 85 tools.
+
+### 2026-12-11 · P9 human review
+
+Compared the review with Dighouse d299c1b at 1440 × 900 and 1280 × 800 with three synthetic entries in each app. Dighouse groups finds inside a project. AstroHunter groups targets across projects. The [selection](parity/review-select.png) starts empty. Only measured, revealed cases with a matching TIC in target TOI or TESS binary rows qualify. The person supplies the reason and confirms the selected cases. Other targets stay available for individual inspection. Stale selections fail per target. The standard MCP connection no longer offers decision writes. The app starts its own direct process for those two operations.
+
+The Mac test operator selected two targets and checked that Agree stayed disabled without a reason. [Done](parity/review-done.png) showed both decisions with their reason. One Undo restored the first project to waiting and kept the withdrawn entry visible in Records. The third project had no decision file. Home showed three revealed and one decided. No real cases were changed. Aliases of the same project initially doubled the list. Resolve symlinks when comparing project identities and preserve the existing path for chats. Confirmed the fix in the same test copy. Live TOI returned three entries with the requested TIC 307210830 and no entry for TIC 1504460.
+
+Checks passed with 139 offline tests, 38 Swift tests including the render, and 17 live archive tests. Verified the release bundle signature locally and inspected both process tool lists. Handover comparison checks the entire decision file, including withdrawn decisions.

@@ -104,7 +104,7 @@ def tess_objects_of_interest(tic: str) -> dict:
     """TESS Objects of Interest for a TIC star, with what became of them, from the NASA Exoplanet Archive."""
     try:
         with _client() as client:
-            r = client.get(EXOPLANET_TAP, params={"query": f"select toi,tfopwg_disp,pl_orbper from toi where tid={int(tic)}", "format": "json"})
+            r = client.get(EXOPLANET_TAP, params={"query": f"select tid,toi,tfopwg_disp,pl_orbper from toi where tid={int(tic)}", "format": "json"})
             r.raise_for_status()
             rows = r.json()
     except (httpx.HTTPError, ValueError):

@@ -68,7 +68,7 @@ extension AppState {
             let reply = try await engine.callTool("start_example", ["example": id])
             guard let path = (Engine.rows(reply).first)?["project"] as? String else { return }
             store.register(path: path)
-            if let project = store.projects.first(where: { $0.path == path }) {
+            if let project = store.project(at: path) {
                 open(project)
                 tab = .map
             }

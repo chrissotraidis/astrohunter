@@ -172,8 +172,8 @@ struct StartHereTab: View {
     private func decided(_ example: String) -> Bool {
         guard let ref = store.projects.first(where: { URL(fileURLWithPath: $0.path).lastPathComponent == example }),
               let data = FileManager.default.contents(atPath: ref.path + "/case/decisions.json"),
-              let list = try? JSONSerialization.jsonObject(with: data) as? [Any] else { return false }
-        return !list.isEmpty
+              let list = try? JSONSerialization.jsonObject(with: data) as? [JSON] else { return false }
+        return list.contains { $0["undone_at"] == nil }
     }
 
     private func refresh() {

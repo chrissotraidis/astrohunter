@@ -56,3 +56,10 @@ def test_spherex_range_is_a_fits_header():
            "level2_2025W17_4B_0044_1D2_spx_l2b-v27-2026-196.fits")
     answer = spectra_radio.spherex_spectral_image(*TARGET, s3_url=url, byte_range=(0, 7))
     assert answer["status"] == "ok" and answer["sha256"] == hashlib.sha256(b"SIMPLE  ").hexdigest(), answer
+
+
+def test_toi_returns_exact_target_for_review():
+    from astrohunter import skychecks
+    answer = skychecks.tess_objects_of_interest("307210830")
+    assert answer["status"] == "matched", answer
+    assert all(str(row["tid"]) == "307210830" for row in answer["rows"])

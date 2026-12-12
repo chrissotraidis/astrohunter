@@ -76,7 +76,7 @@ struct SkyCase {
             guard let pid = p["id"] as? String else { continue }
             found.drawn[pid] = files(root + "/case/windows/" + pid).compactMap { json(root + "/case/windows/" + pid + "/" + $0) as? JSON }
         }
-        found.decisions = json(root + "/case/decisions.json") as? [JSON] ?? []
+        found.decisions = (json(root + "/case/decisions.json") as? [JSON] ?? []).filter { $0["undone_at"] == nil }
         found.reasons = json(root + "/case/reasons.json") as? JSON ?? [:]
         found.verification = json(root + "/case/verification.json") as? JSON ?? [:]
         found.corrections = json(root + "/case/corrections.json") as? [JSON] ?? []
@@ -95,6 +95,7 @@ struct StarView: View {
     @State private var chosen: Double?
     /// The prediction open below the list, when the case holds more than one.
     @State private var picked: String?
+    @State private var reviewing = false
     @State private var decision = ""
     @State private var reason = ""
     @State private var busy = false
@@ -135,8 +136,11 @@ struct StarView: View {
         .onChange(of: app.scrollToDecision) { withAnimation(Motion.ease(0.3)) { reader.scrollTo("decide", anchor: .top) } }
         .onAppear { if app.scrollToDecision > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { reader.scrollTo("decide", anchor: .top) } } }
         }
+        .sheet(isPresented: $reviewing, onDismiss: changed) {
+            DecisionReview(projects: store.projects)
+        }
         .onAppear(perform: reload)
-        .onChange(of: store.current?.path) { reload() }
+        .onChange(of: store.current?.path) { decision = ""; reason = ""; reload() }
         .onReceive(tick) { _ in reload() }
     }
 
@@ -155,7 +159,11 @@ struct StarView: View {
 
     private func header(_ t: JSON) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(t["name"] as? String ?? "Target").font(.system(size: 22 * Theme.scale, weight: .bold))
+            HStack {
+                Text(t["name"] as? String ?? "Target").font(.system(size: 22 * Theme.scale, weight: .bold))
+                Spacer()
+                Button("Review decisions") { reviewing = true }.buttonStyle(SecondaryButton()).disabled(busy)
+            }
             Text(position(t)).font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.dim).textSelection(.enabled)
             let ids = (t["ids"] as? [String: String] ?? [:]).sorted { $0.key < $1.key }
             if !ids.isEmpty {

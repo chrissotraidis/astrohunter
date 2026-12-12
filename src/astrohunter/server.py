@@ -309,7 +309,6 @@ def _reveal_motion(p: Project, saved: dict) -> list[dict]:
             for c in checked]
 
 
-@tool
 def decide_target(project: str, decision: str, reason: str, by: str) -> dict:
     """Record a person's decision on the target's find: artefact, known_object, other_star or closer_look (Worth a
     closer look), with their reason. Only a person decides; the agent may suggest, never call this on its own.
@@ -1444,7 +1443,16 @@ def run_science_check(project: str, method: str, inputs: dict) -> dict:
     return science.run(Project(project).check(), method, inputs)
 
 
+def review_target(project: str, action: str = "read", revision: str = "", by: str = "", reason: str = "") -> dict:
+    """Read a review card, confirm a catalogue match or undo the latest decision in the direct app."""
+    return case.review_target(Project(project).check(), action, revision, by, reason)
+
+
 def main() -> None:
+    import sys
+    if sys.argv[1:] == ["--desktop-review"]:
+        tool(decide_target)
+        tool(review_target)
     mcp.run()
 
 

@@ -229,6 +229,7 @@ private struct Desk: View {
         var session: (text: String, foot: String)?
         var inbox: [ProjectRef] = []
     }
+    @State private var reviewing = false
     @State private var totals = Desk.last.totals
     /// The projects worked in last, newest first, each with where it stands.
     @State private var recents: [(ref: ProjectRef, standing: String)] = Desk.last.recents
@@ -264,6 +265,7 @@ private struct Desk: View {
                         if !totals.isEmpty { Text(totals).font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.dim) }
                     }
                     Spacer(minLength: 12)
+                    Button("Review decisions") { reviewing = true }.buttonStyle(SecondaryButton())
                     FindSomething()
                 }
                 if let session {
@@ -299,6 +301,9 @@ private struct Desk: View {
             if !inbox.isEmpty { waiting.arrives(1) }
         }
         .frame(maxWidth: .infinity)
+        .sheet(isPresented: $reviewing, onDismiss: { Task { await read() } }) {
+            DecisionReview(projects: store.projects)
+        }
         // The folders are read off the main thread: a project kept in iCloud can take a long time to answer.
         .task(id: store.projects.map(\.path)) {
             // Read again every half minute, so a session's progress moves while Home is showing.
