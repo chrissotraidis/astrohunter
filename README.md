@@ -242,6 +242,8 @@ Yes. Send the project folder, or Data, Export project for a zip with the archive
 
 ## Open data
 
+SPHEREx searches use image footprints. Radio checks use LoTSS through VizieR and RACS-low2 through CASDA. Run `uv run pytest -m live` for known examples and `uv run python scripts/check_surveys.py` for additional service checks. A failed service check leaves the search open.
+
 | Archive | What AstroHunter uses |
 |---|---|
 | [MAST](https://archive.stsci.edu/missions-and-data/tess/data-products) | TESS light curves (SPOC and QLP), target pixel files and data validation reports; Kepler and K2 light curves |

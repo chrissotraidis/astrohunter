@@ -10,6 +10,7 @@ import httpx
 
 from . import verify
 from .project import Project
+from . import tap
 
 PS1_FILENAMES_URL = "https://ps1images.stsci.edu/cgi-bin/ps1filenames.py"
 PS1_FITSCUT_URL = "https://ps1images.stsci.edu/cgi-bin/fitscut.cgi"
@@ -110,6 +111,8 @@ def ps1_cutout(
             verify.record_egress(p, "ps1-mast", len(text.encode("utf-8")), queries=1)
 
     lines = [l.strip() for l in text.splitlines() if l.strip()]
+    if not lines or "filename" not in lines[0].split():
+        return {"status": "could_not_check", "error": "Missing PS1 filename column"}
     if len(lines) < 2:
         return {"status": "no_match", "ra": ra, "dec": dec, "cutouts": [], "words": "No Pan-STARRS1 stack covers this position (PS1 covers Dec > -30°)."}
 
@@ -167,7 +170,7 @@ def decam_precovery(
             if r.status_code != 200:
                 return {"status": "could_not_check", "error": f"NOIRLab Data Lab TAP answered HTTP {r.status_code}"}
             raw = r.content
-            data = r.json()
+            rows = tap.rows(r, "objectid")
     except (httpx.HTTPError, ValueError) as exc:
         return {"status": "could_not_check", "error": f"NOIRLab Data Lab request failed: {exc}"}
 
@@ -176,8 +179,6 @@ def decam_precovery(
         if p.path("PROJECT.md").exists():
             verify.record_egress(p, "noirlab-nsc", len(raw), queries=1)
 
-    cols = [m.get("name", f"c{i}") for i, m in enumerate(data.get("metadata") or [])]
-    rows = [dict(zip(cols, row)) for row in (data.get("data") or [])]
     return {
         "status": "matched" if rows else "no_match",
         "count": len(rows),
