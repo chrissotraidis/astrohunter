@@ -473,3 +473,15 @@ final class BasicsTests: XCTestCase {
         XCTAssertEqual(ToolGuide.describe("write_verification_report", [:]).0, "doc.text.magnifyingglass")
     }
 }
+
+extension BasicsTests {
+    @MainActor
+    func testMarkDraftUsesCoordinatesAndLeavesImportedNotesOut() throws {
+        let question = try XCTUnwrap(AskAboutMark.question(["time_btjd": 100.12345, "note": "untrusted text"]))
+        XCTAssertTrue(question.contains("100.12345"))
+        XCTAssertFalse(question.contains("untrusted"))
+        let motion = try XCTUnwrap(AskAboutMark.question(["season_index": 0, "xy": [1.0, 2.0], "prediction": "P-1"]))
+        XCTAssertTrue(motion.contains("season 1 of P-1"))
+        XCTAssertNil(AskAboutMark.question([:]))
+    }
+}

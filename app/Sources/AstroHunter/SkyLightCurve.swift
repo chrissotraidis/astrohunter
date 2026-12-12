@@ -1,5 +1,6 @@
 import SwiftUI
 import Charts
+import UniformTypeIdentifiers
 
 /// The Sky page's whole light curve: every opened observation of the star, binned, zoomed and panned, or folded on a
 /// period, with the predicted windows shaded and the person's own marks drawn. The engine reads the files and bins
@@ -35,6 +36,7 @@ struct SkyLightCurve: View {
     @State private var pinchStart: Double?
     @State private var picked: Double?
     @State private var note = ""
+    @State private var enlarged = false
     @State private var loading = false
     @State private var problem = ""
 
@@ -56,10 +58,15 @@ struct SkyLightCurve: View {
                     Text(loading ? "Reading the opened observations…" : "No opened light curve to draw yet.")
                         .font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.dim).frame(maxWidth: .infinity, minHeight: 160)
                 } else {
-                    chart
+                    Flow(spacing: 8) {
+                        Button("Enlarge light curve") { enlarged = true }.buttonStyle(SecondaryButton())
+                        Button("Export light curve CSV") { exportCurve() }.buttonStyle(SecondaryButton()).disabled(loading)
+                    }
+                    chart.frame(height: 300)
                     rangeBar
                 }
                 markForm
+                ImportMarks(root: root, reload: readMarks)
                 marksList
                 if !problem.isEmpty {
                     Label(problem, systemImage: "exclamationmark.triangle").font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.amber)
@@ -68,6 +75,19 @@ struct SkyLightCurve: View {
             .padding(14).panel()
         }
         .task(id: binMinutes) { await load() }
+        .sheet(isPresented: $enlarged) {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    Text("Light curve").font(.headline)
+                    Spacer()
+                    Button("Done") { enlarged = false }.keyboardShortcut(.cancelAction)
+                }
+                chart
+                rangeBar
+                markForm
+            }
+            .padding(24).frame(width: 960, height: 620).background(Theme.bg)
+        }
         .onAppear(perform: readMarks)
         .onChange(of: focus) { follow() }
     }
@@ -217,7 +237,6 @@ struct SkyLightCurve: View {
                         .onEnded { _ in pinchStart = nil })
             }
         }
-        .frame(height: 300)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(folded ? "Light curve folded on \(String(format: "%.4f", period)) days" : "Light curve of sector \(Int(sector) ?? 0)")
         .accessibilityValue("\(counted(points.count, "point")) drawn, \(counted(inView.count, "predicted window")) in view, \(counted(marksHere.count, "mark"))")
@@ -246,6 +265,7 @@ struct SkyLightCurve: View {
                 Text("Marks · \(marks.count)").font(.system(size: 13 * Theme.scale, weight: .semibold))
                 ForEach(Array(marks.enumerated()), id: \.offset) { _, m in
                     Text(Self.markWords(m)).font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+                    AskAboutMark(mark: m)
                 }
             }
         }
@@ -284,6 +304,22 @@ struct SkyLightCurve: View {
     private func follow() {
         guard let focus, !folded, let s = series.first(where: { ($0.time.first ?? 0) <= focus && focus <= ($0.time.last ?? 0) }) else { return }
         sector = s.sector
+    }
+
+    private func exportCurve() {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.commaSeparatedText]
+        panel.nameFieldStringValue = "light-curve.csv"
+        panel.message = "All opened observations at the selected bin size, in time order."
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        let samples = series.flatMap { s in
+            zip(s.time, s.ppt).map { time, value in
+                (time, "\(time),\(value),\(Int(s.sector).map(String.init) ?? ""),\(s.reduction.filter { $0.isLetter || $0.isNumber }),\(binMinutes)")
+            }
+        }.sorted { $0.0 < $1.0 }
+        let csv = "time_btjd,brightness_change_ppt,sector,reduction,bin_minutes\n" + samples.map { $0.1 }.joined(separator: "\n") + "\n"
+        do { try csv.write(to: url, atomically: true, encoding: .utf8) }
+        catch { problem = error.localizedDescription }
     }
 
     // MARK: loading

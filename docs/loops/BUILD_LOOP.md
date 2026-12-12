@@ -411,3 +411,7 @@ G0 to G13 are done and logged. What is left, from PARITY.md and the logs above:
 ### 2026-12-11 · Live survey checks
 
 [PARITY_LOOP P2](PARITY_LOOP.md) adds live controls and corrects SPHEREx, NED, IJspeert and radio queries. Archive errors remain visible.
+
+### 2026-12-11 · Mac workflows
+
+[PARITY_LOOP P3](PARITY_LOOP.md) adds quick look, mark imports, editable questions, an opened-sample export and larger plots. The Python server now exposes 84 tools.

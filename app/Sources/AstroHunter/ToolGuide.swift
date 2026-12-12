@@ -188,7 +188,7 @@ enum ToolGuide {
                  prompt: "List the public surveys AstroHunter's tools read (TESS light curves at MAST, NEOWISE images at IRSA, and the catalogues they check against). For each, say what it records, how often, over which years, and what kind of change a person could look for in it.",
                  scope: .general, steps: [Handoff(who: "Agent", does: "Explains the surveys")]),
         Workflow(id: "place", title: "What is this star?", icon: "sky.transit",
-                 summary: "Name a star or a position. The agent says what observed it and what is on record.",
+                 summary: "See the sky and survey coverage for a star or position without starting a project.",
                  prompt: "I have a star or a position in mind. Ask me for it, find it with find_target, and tell me which TESS sectors and NEOWISE seasons cover it, what the catalogues say about it, and what a project on it could test. Do not make a project unless I ask.",
                  scope: .general, steps: [Handoff(who: "You", does: "Name the star"), Handoff(who: "Agent", does: "Finds it and what observed it")]),
         Workflow(id: "full", title: "Find and report back", icon: "sparkles",

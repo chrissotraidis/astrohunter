@@ -1,15 +1,27 @@
 import SwiftUI
 
 extension AppState {
-    /// What is this? A quick look at a place in a general chat, with the cheap model's plain description.
+    /// Reuse the sky picker without creating a chat or a project.
     func whatIs(_ place: String) {
         let name = place.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return }
-        if store.current != nil { store.close() }
-        chat.draft = ""
-        Task { @MainActor in
-            await chat.open(project: nil)
-            ask("What is this star? Call find_target with \"\(name)\", then target_coverage for its position, and exofop_target and tess_dv_reports if it has a TIC number. Then, in a few short plain sentences: what it is and what catalogues record it as, which TESS sectors and NEOWISE seasons observed it, whether it is a known planet host, a TESS Object of Interest or an eclipsing binary, and what a project could test. Never call anything a discovery. Do not start a project.", title: "What is \(name)?")
-        }
+        startProject(from: StartingPoint(id: "lookup-" + name, search: name, quickLook: true))
+    }
+}
+
+struct StarCatalogueSummary: View {
+    @EnvironmentObject var app: AppState
+    let tic: String
+    @State private var result = "Checking ExoFOP…"
+
+    var body: some View {
+        Text(result).font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.dim)
+            .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+            .task(id: tic) {
+                result = "Checking ExoFOP…"
+                let response = try? await app.engine.callTool("exofop_target", ["tic": tic])
+                guard !Task.isCancelled else { return }
+                result = response.flatMap { Engine.rows($0).first?["detail"] as? String } ?? "Could not check ExoFOP."
+            }
     }
 }

@@ -596,6 +596,7 @@ struct StartingPoint: Identifiable, Hashable {
     let id: String
     /// A star or position to look up when the New project page opens.
     var search: String? = nil
+    var quickLook = false
 }
 
 /// A chat as a record for the project it made.

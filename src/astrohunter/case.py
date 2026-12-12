@@ -423,36 +423,34 @@ def marks(p: Project) -> list[dict]:
     return _read(_path(p, "marks.json"), [])
 
 
-def add_mark(p: Project, time_btjd: float, note: str, by: str, observation_id: str = "", phase: float | None = None) -> dict:
+def append_marks(p: Project, entries: list[dict]) -> None:
+    with p.locked("case-marks"):
+        _write(_path(p, "marks.json"), marks(p) + entries)
+
+
+def time_mark(time_btjd: float, note: str, by: str, observation_id: str = "", phase: float | None = None) -> dict:
     """A person's own mark on a light curve: where they see a dip, in BTJD (and its phase when folded), with their note.
     It is their reading, kept beside the code's measurements, never in place of them."""
     if not by.strip():
         raise ValueError("A mark needs the name of the person making it.")
-    entry = {"time_btjd": round(float(time_btjd), 5), "phase": None if phase is None else round(float(phase), 4),
+    return {"time_btjd": round(float(time_btjd), 5), "phase": None if phase is None else round(float(phase), 4),
              "observation_id": observation_id, "note": note.strip(), "by": by.strip(), "marked": _now()}
-    with p.locked("case-marks"):
-        listed = marks(p)
-        listed.append(entry)
-        _write(_path(p, "marks.json"), listed)
+
+
+def add_mark(p: Project, time_btjd: float, note: str, by: str, observation_id: str = "", phase: float | None = None) -> dict:
+    entry = time_mark(time_btjd, note, by, observation_id, phase)
+    append_marks(p, [entry])
     commit(p.root, f"Mark at BTJD {entry['time_btjd']:.3f}, by {entry['by']}")
     return entry
 
 
-def add_blink_mark(p: Project, prediction_id: str, season_index: int, xy: list[float], note: str, by: str,
+def blink_mark(prediction_id: str, season_index: int, xy: list[float], note: str, by: str,
                    track_xy: list[float] | None, offset_pixels: float | None) -> dict:
     """A person's own mark on a blink season, in grid pixels, beside the nearest saved track and its distance, which
     the tool computed. It is their reading, kept beside the code's measurements."""
     if not by.strip():
         raise ValueError("A mark needs the name of the person making it.")
-    entry = {"kind": "blink", "prediction": prediction_id, "season_index": int(season_index),
+    return {"kind": "blink", "prediction": prediction_id, "season_index": int(season_index),
              "xy": [round(float(v), 2) for v in xy], "track_xy": None if track_xy is None else [round(float(v), 2) for v in track_xy],
              "offset_pixels": None if offset_pixels is None else round(float(offset_pixels), 2),
              "note": note.strip(), "by": by.strip(), "marked": _now()}
-    with p.locked("case-marks"):
-        listed = marks(p)
-        listed.append(entry)
-        _write(_path(p, "marks.json"), listed)
-    words = "no track" if offset_pixels is None else f"{offset_pixels:.1f} px from the track"
-    commit(p.root, f"Blink mark on {prediction_id} season {season_index + 1}, {words}, by {entry['by']}")
-    return entry
-

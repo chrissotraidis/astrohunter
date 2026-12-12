@@ -20,6 +20,7 @@ struct NewSkyProjectView: View {
     @State private var radius = 10.0
     @State private var inGitHub = false
     @State private var looking = false
+    @State private var lookupID = UUID()
     @State private var making = false
     @State private var problem: String?
     @State private var others: [SkyMap.Dot] = []
@@ -54,6 +55,8 @@ struct NewSkyProjectView: View {
                     return SkyMap.Dot(name: h["name"] as? String ?? "", ra: ra, dec: dec)
                 }
             }
+        }
+        .task {
             if let typed = point.search, !typed.isEmpty { query = typed; await look() }
         }
     }
@@ -63,8 +66,8 @@ struct NewSkyProjectView: View {
     private var form: some View {
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("New project").font(.system(size: 22 * Theme.scale, weight: .bold))
-                Text("A project is one star or field, with its observations, predictions and decisions in a folder of its own.")
+                Text(point.quickLook ? "What is this star?" : "New project").font(.system(size: 22 * Theme.scale, weight: .bold))
+                Text(point.quickLook ? "Check the sky and survey coverage without opening later observations." : "A project is one star or field, with its observations, predictions and decisions in a folder of its own.")
                     .font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
             }
             labeled("Star, catalogue number or position") {
@@ -100,6 +103,29 @@ struct NewSkyProjectView: View {
                 Label(problem, systemImage: "exclamationmark.triangle").font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.amber)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            if point.quickLook {
+                if let target = found?["target"] as? JSON, let tic = (target["ids"] as? JSON)?["TIC"] as? String {
+                    StarCatalogueSummary(tic: tic)
+                }
+                HStack {
+                    Button("Done") { app.goHome() }.buttonStyle(SecondaryButton())
+                    Spacer()
+                    Button("Start a project") { app.startProject(at: lookedUp) }
+                        .buttonStyle(PrimaryButton()).disabled(!currentResult)
+                }
+            } else {
+                projectFields
+            }
+        }
+        .font(.system(size: 13 * Theme.scale))
+    }
+
+    private var currentResult: Bool {
+        !looking && found != nil && query.trimmingCharacters(in: .whitespacesAndNewlines) == lookedUp
+    }
+
+    private var projectFields: some View {
+        VStack(alignment: .leading, spacing: 20) {
             labeled("Name") { TextField("Project name", text: $name).field() }
             labeled("Question") {
                 TextField("What do you want to find out?", text: $question, axis: .vertical).lineLimit(2...4).field()
@@ -129,7 +155,7 @@ struct NewSkyProjectView: View {
                 Spacer()
                 if making { TransitIndicator() }
                 Button("Create project") { Task { await make() } }
-                    .buttonStyle(PrimaryButton()).disabled(making || found == nil || name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .buttonStyle(PrimaryButton()).disabled(making || !currentResult || name.trimmingCharacters(in: .whitespaces).isEmpty)
                     .help("Makes the project with its target saved in the case record.")
             }
             if found == nil {
@@ -299,10 +325,15 @@ struct NewSkyProjectView: View {
     private func look() async {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else { return }
-        looking = true; problem = nil
-        defer { looking = false }
+        let request = UUID()
+        lookupID = request
+        looking = true
+        problem = nil
+        found = nil
+        defer { if lookupID == request { looking = false } }
         do {
             let reply = Engine.rows(try await app.engine.callTool("target_coverage", ["query": q])).first ?? [:]
+            guard lookupID == request, q == query.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
             guard reply["status"] as? String == "found" else {
                 found = nil
                 problem = reply["detail"] as? String ?? "Nothing was found."
@@ -320,11 +351,11 @@ struct NewSkyProjectView: View {
                     : "What has changed at \(t["name"] as? String ?? q)?"
                 filledQuestion = question
             }
-        } catch { problem = "The lookup did not finish: \(error.localizedDescription)" }
+        } catch { if lookupID == request { problem = "The lookup did not finish: \(error.localizedDescription)" } }
     }
 
     private func make() async {
-        guard found != nil else { return }
+        guard currentResult else { return }
         making = true; problem = nil
         defer { making = false }
         do {
