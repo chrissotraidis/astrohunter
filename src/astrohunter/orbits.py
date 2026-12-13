@@ -514,3 +514,112 @@ def evaluate_orbits(
         "untestable_orbits": untestable,
         "ruled_out_orbits": ruled_out,
     }
+
+
+def sector_orbit_plan(
+    first_dip_btjd: float,
+    second_dip_btjd: float,
+    *,
+    min_period_days: float = 1.0,
+    max_period_days: float = 0.0,
+    duration_hours: float = 4.0,
+    existing_coverage: list[dict] | None = None,
+    later_coverage: list[dict] | None = None,
+) -> dict:
+    """For every later sector (including 61–69), report which surviving orbits it tests, whether each
+    predicted window falls in a data gap or quality-flagged data, and why any sector is excluded."""
+    ev = evaluate_orbits(
+        first_dip_btjd,
+        second_dip_btjd,
+        min_period_days=min_period_days,
+        max_period_days=max_period_days,
+        duration_hours=duration_hours,
+        existing_coverage=existing_coverage,
+        later_coverage=later_coverage or [],
+    )
+    surviving = [o for o in ev["orbits"] if o["survives_existing"]]
+    later_list = sorted(later_coverage or [], key=lambda s: int(s.get("sector") or 0))
+
+    sector_rows: list[dict] = []
+    testable_orbit_cycles: set[int] = set()
+    for span in later_list:
+        sec = int(span.get("sector") or 0)
+        s0, s1 = float(span["start_btjd"]), float(span["stop_btjd"])
+        has_lc = bool(span.get("has_light_curve", True))
+        quality_checked = bool(span.get("source") == "fits_opened" or span.get("gaps") or span.get("flagged_intervals"))
+
+        windows: list[dict] = []
+        tested: list[dict] = []
+        blocked: list[dict] = []
+        for orb in surviving:
+            cycles = orb["cycles"]
+            period = orb["period_days"]
+            for t_pred in lightcurves.windows_in(first_dip_btjd, second_dip_btjd, cycles, s0, s1):
+                kind, reason = window_coverage_status(t_pred, duration_hours, span)
+                testable = (kind == "clean") and has_lc
+                win = {
+                    "cycles": cycles,
+                    "period_days": period,
+                    "predicted_btjd": round(t_pred, 5),
+                    "window_status": kind,
+                    "testable": testable,
+                    "note": reason or (
+                        "" if has_lc else (span.get("excluded_reason") or "No SPOC/QLP light curve")
+                    ),
+                }
+                windows.append(win)
+                if testable:
+                    tested.append(win)
+                    testable_orbit_cycles.add(cycles)
+                else:
+                    blocked.append(win)
+
+        if not has_lc:
+            included = False
+            excluded_reason = span.get("excluded_reason") or "No SPOC/QLP light curve published on MAST (FFI pixels may still be available via TESScut)."
+        elif not windows:
+            included = False
+            excluded_reason = "No surviving orbit predicts a dip during this sector's time span."
+        elif not tested:
+            included = False
+            excluded_reason = f"All {len(blocked)} predicted window(s) fall in a data gap or quality-flagged cadences."
+        else:
+            included = True
+            excluded_reason = ""
+
+        sector_rows.append({
+            "sector": sec,
+            "start_btjd": round(s0, 4),
+            "stop_btjd": round(s1, 4),
+            "reductions": list(span.get("reductions") or []),
+            "has_light_curve": has_lc,
+            "quality_flags_checked": quality_checked,
+            "quality_note": "" if quality_checked else "Quality flags not inspected yet (held-back or archive span only).",
+            "included": included,
+            "excluded_reason": excluded_reason,
+            "orbits_tested_count": len({w["cycles"] for w in tested}),
+            "orbits_tested": tested,
+            "orbits_blocked_count": len({w["cycles"] for w in blocked}),
+            "orbits_blocked": blocked,
+            "windows": windows,
+        })
+
+    m_possible = len(surviving)
+    n_rule_out = len(testable_orbit_cycles)
+    reveal_worth = f"Flat data at the predicted times would rule out {n_rule_out} of {m_possible} possible orbit{'' if m_possible == 1 else 's'}."
+
+    return {
+        "gap_days": ev["gap_days"],
+        "total_orbits": ev["count"],
+        "ruled_out_count": ev["ruled_out_count"],
+        "surviving_orbits_count": m_possible,
+        "testable_orbits_count": n_rule_out,
+        "untestable_orbits_count": m_possible - n_rule_out,
+        "reveal_worth": reveal_worth,
+        "later_sectors_count": len(sector_rows),
+        "included_sectors_count": sum(1 for r in sector_rows if r["included"]),
+        "excluded_sectors_count": sum(1 for r in sector_rows if not r["included"]),
+        "includes_cycle5_61_69": any(61 <= r["sector"] <= 69 for r in sector_rows),
+        "sectors": sector_rows,
+        "surviving_orbits": surviving,
+    }

@@ -85,3 +85,39 @@ def test_extract_fits_coverage_detects_gaps_and_quality_flags(tmp_path):
     assert orbits.window_coverage_status(1785.0, 4.0, cov)[0] == "clean"
     assert orbits.window_coverage_status(1792.7, 4.0, cov)[0] == "data_gap"
     assert orbits.window_coverage_status(1800.3, 4.0, cov)[0] == "quality_flagged"
+
+
+def test_sector_test_plan_includes_cycle5_and_explains_exclusions():
+    # Two dips 675d apart (BTJD 1402.3 and 2077.3 -> n=2 period 337.5d predicts 3089.8 in S65 and 3764.8 in S90)
+    cov = [
+        {"sector": 10, "start_btjd": 1730.0, "stop_btjd": 1755.0, "role": "existing"},  # covers n=2? 1402.3+337.5=1739.8 -> wait, let's keep n=2 surviving!
+    ]
+    # Use existing coverage that rules out n=3 (1402.3+225=1627.3 in S12) while keeping n=1 (675d) and n=2 (337.5d) alive:
+    cov = [
+        {"sector": 12, "start_btjd": 1620.0, "stop_btjd": 1645.0, "role": "existing"},
+        {"sector": 61, "start_btjd": 2962.8, "stop_btjd": 2988.2, "role": "later", "has_light_curve": True},  # no dip
+        {"sector": 65, "start_btjd": 3068.7, "stop_btjd": 3096.6, "role": "later", "has_light_curve": True},  # tests n=2 at 3089.8!
+        {"sector": 66, "start_btjd": 3097.7, "stop_btjd": 3126.4, "role": "later", "has_light_curve": False,
+         "excluded_reason": "FFI footprint only (no SPOC/QLP light curve)"},
+        {"sector": 90, "start_btjd": 3747.1, "stop_btjd": 3775.1, "role": "later", "has_light_curve": True,
+         "flagged_intervals": [[3764.5, 3765.1]]},  # n=2 window at 3764.8 falls in flagged data!
+    ]
+    plan = server.sector_test_plan(
+        first_dip_btjd=1402.3,
+        second_dip_btjd=2077.3,
+        duration_hours=6.0,
+        min_period_days=200.0,
+        coverage_json=json.dumps(cov),
+    )
+    assert plan["status"] == "found"
+    assert plan["includes_cycle5_61_69"] is True
+    assert plan["surviving_orbits_count"] == 2
+    assert plan["testable_orbits_count"] == 1
+    assert plan["reveal_worth"] == "Flat data at the predicted times would rule out 1 of 2 possible orbits."
+    by_sec = {r["sector"]: r for r in plan["sectors"]}
+    assert by_sec[61]["included"] is False and "No surviving orbit" in by_sec[61]["excluded_reason"]
+    assert by_sec[65]["included"] is True and by_sec[65]["orbits_tested_count"] == 1
+    assert by_sec[66]["included"] is False and "FFI footprint" in by_sec[66]["excluded_reason"]
+    assert by_sec[90]["included"] is False and by_sec[90]["orbits_blocked_count"] == 1
+    assert by_sec[90]["orbits_blocked"][0]["window_status"] == "quality_flagged"
+

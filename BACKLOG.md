@@ -119,8 +119,17 @@ Branch: `codex/useful-and-interactive`
     - TIC 25194908 (P >= 10 d): 67 total -> 65 ruled out by 25 existing sectors, 1 possible (n=2, P=337.494 d, testable in S65 and S90), 1 untestable (n=1, P=674.989 d).
 
 ### 8. What each sector can test
-- Status: `[ ]` Pending
+- Status: `[x]` Done
 - Requirement: For every later sector, which surviving orbits it tests, and whether the predicted window falls in a data gap or flagged data. List every later sector, including 61–69, and say why any sector is excluded.
+- Plan:
+  - Files: `src/astrohunter/orbits.py`, `src/astrohunter/server.py`, `app/Sources/AstroHunter/ToolGuide.swift`, `tests/test_fake_engine.py`, `tests/test_orbits.py`.
+  - Add `orbits.sector_orbit_plan(...)` detailing every later sector (including Cycle 5 S61–S69), which surviving orbits predict a dip in it, whether each predicted window is `clean`, `data_gap`, or `quality_flagged` (never opening held-back flux), and `included` / `excluded_reason` for every sector.
+  - Expose `sector_test_plan` MCP tool in `server.py` and `ToolGuide.swift` (86 shared tools), auto-filling published dip times when given a Hawthorn duotransit TIC.
+  - Verify: offline tests covering S61–S69 inclusion, FFI-only exclusion reason, data-gap and quality-flag window annotations; live calls against TIC 349091983 and TIC 25194908.
+- Done:
+  - Added `orbits.sector_orbit_plan(...)` and `server.sector_test_plan` + `ToolGuide.swift` entry (86 shared tools).
+  - Lists every later sector (including Cycle 5 S61–S69), each surviving orbit tested, gap/quality-flag status per window (respecting held-back files by never inspecting unopened flux/quality), and explicit `excluded_reason` for every excluded sector.
+  - Verified offline (`tests/test_orbits.py` + `tests/test_fake_engine.py`: 7 passed) and live: TIC 349091983 lists all 18 later sectors (including 61–69) with 0/18 testable (0 of 1 possible orbit); TIC 25194908 lists all 18 later sectors (including 61–68) with S65 and S90 testing n=2 (337.494 d; 1 of 2 possible orbits).
 
 ### 9. What a reveal is worth
 - Status: `[ ]` Pending

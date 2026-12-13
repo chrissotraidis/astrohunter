@@ -243,6 +243,81 @@ def two_dip_orbits(
     return res
 
 
+@tool
+def sector_test_plan(
+    tic: str = "",
+    first_dip_btjd: float | None = None,
+    second_dip_btjd: float | None = None,
+    duration_hours: float | None = None,
+    min_period_days: float = 10.0,
+    max_period_days: float = 0.0,
+    project: str = "",
+    coverage_json: str = "",
+    discovery_max_sector: int | None = None,
+) -> dict:
+    """For every later TESS sector (including Cycle 5 sectors 61–69), list which surviving orbits it tests,
+    whether each predicted window falls in a data gap or quality-flagged data, and why any sector is excluded.
+    Also reports how many surviving orbits flat data at the predicted times would rule out. Needs no project."""
+    from . import orbits
+
+    clean_tic = tic.removeprefix("TIC").strip()
+    if project.strip() and not clean_tic:
+        t = case.target(Project(project).check()) or {}
+        clean_tic = str((t.get("ids") or {}).get("TIC") or "")
+
+    duot = targets.duotransit(clean_tic) if clean_tic else None
+    if first_dip_btjd is None or second_dip_btjd is None:
+        if duot:
+            first_dip_btjd, second_dip_btjd = duot["dips_btjd"]
+            if duration_hours is None:
+                duration_hours = duot["duration_hours"]
+        else:
+            raise ValueError("Provide first_dip_btjd and second_dip_btjd (or a Hawthorn 2024 duotransit TIC).")
+    dur = float(duration_hours if duration_hours is not None else 4.0)
+
+    existing_cov: list[dict] = []
+    later_cov: list[dict] = []
+    if coverage_json.strip():
+        raw_cov = json.loads(coverage_json)
+        if not isinstance(raw_cov, list):
+            raise ValueError("coverage_json must be a JSON list of sector coverage objects.")
+        existing_cov = [c for c in raw_cov if c.get("role", "existing") == "existing"]
+        later_cov = [c for c in raw_cov if c.get("role") == "later"]
+    elif project.strip():
+        p = Project(project).check()
+        pcov = orbits.project_coverage(p, discovery_max_sector=discovery_max_sector)
+        existing_cov = list(pcov["existing"])
+        later_cov = list(pcov["later"])
+        if clean_tic:
+            t = case.target(p) or {}
+            mcov = orbits.fetch_star_coverage(clean_tic, t.get("ra_deg"), t.get("dec_deg"), discovery_max_sector=discovery_max_sector)
+            if mcov["status"] == "found":
+                # Merge MAST sectors not yet downloaded locally while keeping exact local FITS gap/quality data
+                known_ex = {c["sector"] for c in existing_cov}
+                known_la = {c["sector"] for c in later_cov}
+                existing_cov += [c for c in mcov["existing"] if c["sector"] not in known_ex]
+                later_cov += [c for c in mcov["later"] if c["sector"] not in known_la]
+    elif clean_tic:
+        mcov = orbits.fetch_star_coverage(clean_tic, discovery_max_sector=discovery_max_sector)
+        if mcov["status"] != "found":
+            return {"status": mcov["status"], "detail": mcov["detail"], "sectors": []}
+        existing_cov = mcov["existing"]
+        later_cov = mcov["later"]
+    else:
+        raise ValueError("Provide tic, project, or coverage_json so sectors can be evaluated.")
+
+    plan = orbits.sector_orbit_plan(
+        float(first_dip_btjd),
+        float(second_dip_btjd),
+        min_period_days=min_period_days,
+        max_period_days=max_period_days,
+        duration_hours=dur,
+        existing_coverage=existing_cov,
+        later_coverage=later_cov,
+    )
+    return {"status": "found", "tic": clean_tic, **plan}
+
+
 def _archive_file(p: Project, observation: dict):
     return p.path("data", "archive", observation["product"])
 
