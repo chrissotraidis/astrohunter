@@ -343,4 +343,75 @@ def whats_known(
         "untrusted_note": UNTRUSTED_NOTE,
     }
     state = spoilers.project_reveal_state(project, held_back_sectors=held_back_sectors, tic=tic)
-    return spoilers.guard_dossier(result, state, hold=apply_spoiler_guard)
+    guarded = spoilers.guard_dossier(result, state, hold=apply_spoiler_guard)
+    from . import targets as _targets
+    duot = _targets.duotransit(tic) if tic else None
+    guarded["what_youd_contribute"] = contribution_line(guarded, duot)
+    return guarded
+
+
+def contribution_line(known: dict | None, orbit_summary: dict | None) -> str:
+    """Generate one plain-words 'what you'd contribute' line from Item 3 (what's known) and Item 7 (surviving orbits).
+    Never calls anything a discovery and explicitly flags when archives could not be checked."""
+    orb = orbit_summary or {}
+    m_pos = orb.get("possible_orbits_count")
+    n_test = orb.get("testable_orbits_count")
+    secs = orb.get("testable_sectors") or []
+    sec_str = ", ".join(f"S{s}" for s in secs[:4]) + ("…" if len(secs) > 4 else "")
+
+    if not known or known.get("status") != "found":
+        if n_test is not None and m_pos is not None:
+            if n_test == 0:
+                return f"None of the {m_pos} surviving orbit(s) fall in listed later sectors yet; check live archives and future sectors."
+            where = f" in {sec_str}" if sec_str else ""
+            return f"A sealed reveal{where} would test {n_test} of {m_pos} possible orbit(s); run live archive checks to see what is already on file."
+        return "Run archive and orbit checks to see what a sealed test here would add."
+
+    statuses = known.get("statuses") or {}
+    counts = known.get("counts") or {}
+    cks = known.get("checks") or {}
+    open_checks = int(counts.get("could_not_check") or 0)
+    open_note = f" ({open_checks} archive check{'s' if open_checks != 1 else ''} still open)." if open_checks else "."
+
+    # Check if already catalogued as an EB or TOI
+    if statuses.get("ijspeert_eb") == "matched" or statuses.get("vsx") == "matched":
+        return f"Already listed as a variable or eclipsing binary; a check here mainly verifies timing or blends rather than testing an unstudied dip{open_note}"
+    if statuses.get("toi") == "matched":
+        return f"Already a TESS Object of Interest; an independent reveal adds a pixel/blend audit rather than a fresh candidate check{open_note}"
+
+    nbrs = int(counts.get("gaia_neighbours_42arcsec") or 0)
+    nbr_clause = (
+        f" and check {nbrs} Gaia neighbour{'s' if nbrs != 1 else ''} within 42″ for blending"
+        if nbrs > 0
+        else " with no Gaia neighbour brighter than G 18 within 42″"
+    )
+
+    dv_done = statuses.get("dv_reports") == "matched"
+    dv_ranges = (cks.get("dv_reports") or {}).get("sectors_searched") or []
+    ef_entries = int(counts.get("exofop_entries") or 0)
+
+    if n_test is not None and m_pos is not None:
+        orb_word = "orbit" if m_pos == 1 else "orbits"
+        if n_test == 0:
+            if dv_done:
+                return f"No surviving orbit is testable in current later sectors yet, and SPOC/QLP already filed a DV report ({', '.join(dv_ranges[:2]) or 'MAST'}){open_note}"
+            if m_pos == 1:
+                return f"The 1 surviving orbit misses current later TESS sectors; wait for future sectors rather than revealing now{open_note}"
+            return f"All {m_pos} surviving orbits miss current later TESS sectors; wait for future sectors rather than revealing now{open_note}"
+
+        where = f" ({sec_str})" if sec_str else ""
+        if dv_done or ef_entries > 0:
+            prior_bits = []
+            if dv_done:
+                prior_bits.append(f"SPOC/QLP DV ({', '.join(dv_ranges[:2]) or 'filed'})")
+            if ef_entries > 0:
+                ef_word = "entry" if ef_entries == 1 else "entries"
+                prior_bits.append(f"{ef_entries} ExoFOP follow-up {ef_word}")
+            prior_text = " and ".join(prior_bits)
+            return f"{prior_text} already exist; an independent blind reveal would still test {n_test} of {m_pos} surviving {orb_word}{where}{nbr_clause}{open_note}"
+        return f"No TOI, DV report, or ExoFOP follow-up is on file; a sealed reveal would test {n_test} of {m_pos} surviving {orb_word}{where}{nbr_clause}{open_note}"
+
+    # Non-duotransit star (Item 3 only)
+    if dv_done or ef_entries > 0:
+        return f"Prior pipeline or ExoFOP work exists; you could contribute an independent pixel/blend audit{nbr_clause}{open_note}"
+    return f"No TOI, DV report, or ExoFOP follow-up is on file; you could contribute a first blind check{nbr_clause}{open_note}"

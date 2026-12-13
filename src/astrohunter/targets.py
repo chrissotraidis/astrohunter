@@ -83,10 +83,14 @@ def reveal_worth_summary(
 
 
 def duotransit(tic: str) -> dict | None:
+    from . import dossier
     row = next((r for r in duotransits() if r["tic"] == str(tic).removeprefix("TIC").strip()), None)
     if row is None:
         return None
-    return {**row, **reveal_worth_summary(row)}
+    worth = reveal_worth_summary(row)
+    out = {**row, **worth}
+    out["what_youd_contribute"] = dossier.contribution_line(None, out)
+    return out
 
 
 def _enrich_suggestion(item: dict) -> dict:
@@ -127,6 +131,7 @@ def _enrich_suggestion(item: dict) -> dict:
             "spoiler_held_count": spoiler_held,
             "spoiler_warnings": list(sg.get("warnings") or []),
             "gaia_neighbours_42arcsec": (known.get("counts") or {}).get("gaia_neighbours_42arcsec"),
+            "what_youd_contribute": dossier.contribution_line(known, out),
         })
     else:
         out.update({
@@ -139,6 +144,7 @@ def _enrich_suggestion(item: dict) -> dict:
             "spoiler_risk": "unknown",
             "spoiler_held_count": 0,
             "spoiler_warnings": [],
+            "what_youd_contribute": dossier.contribution_line(None, out),
         })
     return out
 
@@ -165,11 +171,12 @@ def two_dip_targets(
     else:
         usable = [r for r in all_rows if r["later_sectors"] and r["tic"] not in skip_set]
 
+    from . import dossier
     base: list[dict] = []
     for r in usable:
         orbits_list = lightcurves.orbits(*r["dips_btjd"], min_period_days=10)
         worth = reveal_worth_summary(r)
-        base.append({
+        entry = {
             **r,
             **worth,
             "name": f"TIC {r['tic']}",
@@ -185,7 +192,9 @@ def two_dip_targets(
             "spoiler_risk": "unknown",
             "spoiler_held_count": 0,
             "spoiler_warnings": [],
-        })
+        }
+        entry["what_youd_contribute"] = dossier.contribution_line(None, entry)
+        base.append(entry)
 
     base.sort(key=lambda r: (
         r["known_planet_host"],

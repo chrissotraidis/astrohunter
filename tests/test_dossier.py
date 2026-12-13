@@ -161,3 +161,31 @@ def test_whats_known_isolates_failures_as_could_not_check(monkeypatch):
     assert out["counts"]["could_not_check"] == 8
     assert out["counts"]["no_match"] == 0
     assert all(s == "could_not_check" for s in out["statuses"].values())
+    assert "still open" in out["what_youd_contribute"]
+
+
+def test_contribution_line_covers_clean_searched_eb_and_untestable_cases():
+    clean_known = {
+        "status": "found",
+        "statuses": {"toi": "no_match", "dv_reports": "no_match", "vsx": "no_match", "ijspeert_eb": "no_match"},
+        "counts": {"exofop_entries": 0, "gaia_neighbours_42arcsec": 0, "could_not_check": 0},
+        "checks": {"dv_reports": {"sectors_searched": []}},
+    }
+    line_clean = dossier.contribution_line(clean_known, {"possible_orbits_count": 4, "testable_orbits_count": 3, "testable_sectors": [88, 89]})
+    assert "3 of 4" in line_clean and "No TOI, DV report" in line_clean and "S88, S89" in line_clean
+
+    dv_known = {
+        "status": "found",
+        "statuses": {"toi": "no_match", "dv_reports": "matched", "vsx": "no_match", "ijspeert_eb": "no_match"},
+        "counts": {"exofop_entries": 3, "gaia_neighbours_42arcsec": 2, "could_not_check": 0},
+        "checks": {"dv_reports": {"sectors_searched": ["S1–S96"]}},
+    }
+    line_dv = dossier.contribution_line(dv_known, {"possible_orbits_count": 2, "testable_orbits_count": 1, "testable_sectors": [65, 90]})
+    assert "S1–S96" in line_dv and "1 of 2" in line_dv and "2 Gaia neighbours" in line_dv
+
+    line_zero = dossier.contribution_line(clean_known, {"possible_orbits_count": 1, "testable_orbits_count": 0, "testable_sectors": []})
+    assert "misses current later TESS sectors" in line_zero
+
+    eb_known = {**clean_known, "statuses": {**clean_known["statuses"], "ijspeert_eb": "matched"}}
+    assert "eclipsing binary" in dossier.contribution_line(eb_known, {"possible_orbits_count": 2, "testable_orbits_count": 1})
+

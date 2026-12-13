@@ -232,8 +232,18 @@ Branch: `codex/useful-and-interactive`
   - Verified: `test_app_spacing.py` passed; `swift test --filter testProjectProgressEvaluatesTenStagesEightGatesAndNextStep` passed with 0 warnings.
 
 ### 16. "What you'd contribute" line on each target
-- Status: `[ ]` Pending
+- Status: `[x]` Done
 - Requirement: Plain-words line on each target, generated from items 3 and 7.
+- Plan:
+  - Files: `src/astrohunter/dossier.py`, `src/astrohunter/targets.py`, `app/Sources/AstroHunter/SkyNewProject.swift`, `tests/test_dossier.py`, `tests/test_targets.py`.
+  - Add pure deterministic `dossier.contribution_line(known, orbit_summary)` synthesizing Item 3 (TOI/EB/DV/ExoFOP/Gaia neighbours/could_not_check) and Item 7 (surviving & testable orbits) into one plain-language sentence without overclaiming.
+  - Attach `what_youd_contribute` to `dossier.whats_known`, `targets.duotransit`, and every suggestion from `targets.two_dip_targets` / `suggest_two_dip_targets` (rendered automatically on Item 14's `SuggestedStarsView` cards and in `SkyNewProject.swift`).
+  - Verify: offline unit tests for all contribution cases (unsearched, already DV-searched, known EB, 0 testable orbits, archive outages) and live calls on TIC 349091983 and TIC 25194908.
+- Done:
+  - Added `dossier.contribution_line(known, orbit_summary)` and attached `what_youd_contribute` across `dossier.whats_known`, `targets.duotransit`, `targets.two_dip_targets`, `SuggestedStarsView`, and `SkyNewProject.swift`.
+  - Verified offline (`tests/test_dossier.py`, `tests/test_targets.py`, `tests/test_app_spacing.py`: 9 passed; `swift build` clean) and live:
+    - TIC 25194908: `"SPOC/QLP DV (S1–S96) and 3 ExoFOP follow-up entries already exist; an independent blind reveal would still test 1 of 2 surviving orbits (S65, S90) and check 2 Gaia neighbours within 42″ for blending."`
+    - TIC 349091983: `"The 1 surviving orbit misses current later TESS sectors; wait for future sectors rather than revealing now."`
 
 ### 17. Shared null results
 - Status: `[ ]` Pending

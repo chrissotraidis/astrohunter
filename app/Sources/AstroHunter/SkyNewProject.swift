@@ -207,6 +207,9 @@ struct NewSkyProjectView: View {
                 if let worth = dips["reveal_worth"] as? String, !worth.isEmpty {
                     Text(worth).font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.tan).fixedSize(horizontal: false, vertical: true)
                 }
+                if let contrib = dips["what_youd_contribute"] as? String, !contrib.isEmpty {
+                    Text(contrib).font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.sky).fixedSize(horizontal: false, vertical: true)
+                }
                 if let tic = (t["ids"] as? [String: String])?["TIC"], !tic.isEmpty {
                     DipPreviewStrip(tic: tic)
                 }
