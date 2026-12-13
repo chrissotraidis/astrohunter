@@ -620,28 +620,40 @@ UNTRUSTED_NOTE = (
 
 
 @tool
-def search_literature(project: str, query: str, limit: int = 15) -> list[dict]:
-    """Search scholarly works. Start with the dataset's name and the studies its description cites.
+def search_literature(project: str = "", query: str = "", limit: int = 15) -> list[dict]:
+    """Search scholarly works. Works with or without a project folder (pass `query` alone for a read-only search).
 
     Each result has its abstract when the index holds one, and a link to an open copy when there is one.
     Finding a title is not reading it: open the source with read_source, then log it with log_source.
     """
-    p = Project(project).check()
+    if project and not query:
+        query, project = project, ""
+    if not query.strip():
+        raise ValueError("Give a literature search query.")
+    p = Project(project).check() if project.strip() else None
     found = [dict(item, untrusted=True, untrusted_note=UNTRUSTED_NOTE) for item in checks.search_literature(query, limit)]
-    p.note(f"Searched the literature for '{query}': {len(found)} results")
+    if p is not None:
+        p.note(f"Searched the literature for '{query}': {len(found)} results")
     return found
 
 
 @tool
-def read_source(project: str, url: str, start: int = 0) -> dict:
+def read_source(project: str = "", url: str = "", start: int = 0) -> dict:
     """Open a source, a web page or a PDF, and return its text, 12,000 characters at a time.
+    Works with or without a project folder (pass `url` alone for a read-only read that writes nothing to disk).
 
     Pass the open_copy or doi link from search_literature. When more_from is set, call again with
     start set to it to read on. If the source cannot be opened, log it as could_not_open.
-    A file name starting with "page-" reads a page the person opened and saved from the Sources tab.
+    A file name starting with "page-" reads a page the person opened and saved from the Sources tab (needs a project).
     """
-    p = Project(project).check()
-    saved = p.path("sources", "pages", url) if url.startswith("page-") and "/" not in url else None
+    if project and not url:
+        url, project = project, ""
+    if not url.strip():
+        raise ValueError("Give a source URL to read.")
+    p = Project(project).check() if project.strip() else None
+    saved = p.path("sources", "pages", url) if (p is not None and url.startswith("page-") and "/" not in url) else None
+    if p is None and url.startswith("page-"):
+        raise ValueError("Reading a saved Sources page requires a project folder.")
     if saved and saved.exists():
         # A page the person opened in the Sources tab and handed over. Its first line is the address it came from.
         text = saved.read_text(encoding="utf-8")
@@ -650,9 +662,10 @@ def read_source(project: str, url: str, start: int = 0) -> dict:
                "start": start, "text": body[start:start + 12000],
                "more_from": start + 12000 if len(body) > start + 12000 else None}
     else:
-        out = checks.read_source(url, start, folder=p.path("private", "source-pdfs"))
-    out = dict(out, untrusted=True, untrusted_note=UNTRUSTED_NOTE)
-    p.note(f"Opened {out['url']} ({out['characters']} characters)" + (" from the copy the person saved" if saved else ""))
+        out = checks.read_source(url, start, folder=p.path("private", "source-pdfs") if p is not None else None)
+    out = dict(out, untrusted=True, untrusted_note=UNTRUSTED_NOTE, recorded=p is not None)
+    if p is not None:
+        p.note(f"Opened {out['url']} ({out['characters']} characters)" + (" from the copy the person saved" if saved else ""))
     return out
 
 
@@ -1112,21 +1125,94 @@ def horizons_ephemeris(target: str, start_time: str, stop_time: str, step: str =
 
 
 @tool
+def check_simbad(ra: float, dec: float, radius_arcsec: float = 10.0, project: str = "") -> dict:
+    """Query SIMBAD around (ra, dec) in ICRS degrees with a paired Vega control query when empty.
+    Optional `project`: when omitted, returns the three-state result without writing any project record."""
+    from . import prior_art
+    res = prior_art.verify_empty_with_control(
+        skychecks.simbad(ra, dec, radius_arcsec),
+        lambda: skychecks.simbad(prior_art.CONTROL_SIMBAD[0], prior_art.CONTROL_SIMBAD[1], 10.0),
+        control_label="Vega in SIMBAD",
+    )
+    res = {**res, "untrusted": True, "untrusted_note": UNTRUSTED_NOTE, "recorded": False}
+    if project.strip():
+        p = Project(project).check()
+        case.add_checks(p, [{**res, "about": "target"}])
+        case.save_reasons(p)
+        res["recorded"] = True
+    return res
+
+
+@tool
+def check_vsx(ra: float, dec: float, radius_arcsec: float = 10.0, project: str = "") -> dict:
+    """Query the AAVSO Variable Star Index (VSX) around (ra, dec) with a paired Alpha Ori control when empty.
+    Optional `project`: when omitted, returns the three-state result without writing any project record."""
+    from . import prior_art
+    res = prior_art.verify_empty_with_control(
+        skychecks.variable_stars(ra, dec, radius_arcsec),
+        lambda: skychecks.variable_stars(prior_art.CONTROL_VSX[0], prior_art.CONTROL_VSX[1], 15.0),
+        control_label="Alpha Ori in VSX",
+    )
+    res = {**res, "untrusted": True, "untrusted_note": UNTRUSTED_NOTE, "recorded": False}
+    if project.strip():
+        p = Project(project).check()
+        case.add_checks(p, [{**res, "about": "target"}])
+        case.save_reasons(p)
+        res["recorded"] = True
+    return res
+
+
+@tool
+def check_arxiv(names: str, project: str = "") -> dict:
+    """Search arXiv titles and abstracts for one or more comma- or pipe-separated target names or catalogue IDs.
+    Optional `project`: when omitted, returns the three-state result without writing any project record."""
+    terms = [t.strip() for t in names.replace("|", ",").split(",") if t.strip()]
+    if not terms:
+        raise ValueError("Give at least one star name or catalogue ID to check on arXiv.")
+    res = {**skychecks.literature(terms), "untrusted": True, "untrusted_note": UNTRUSTED_NOTE, "recorded": False}
+    if project.strip():
+        p = Project(project).check()
+        case.add_checks(p, [{**res, "about": "target"}])
+        case.save_reasons(p)
+        res["recorded"] = True
+    return res
+
+
+@tool
 def run_prior_art_sweep(
-    project: str,
-    ra: float,
-    dec: float,
+    project: str = "",
+    ra: float | None = None,
+    dec: float | None = None,
     name: str = "",
     tic: str = "",
     mjd: float | None = None,
     radius_arcsec: float = 15.0,
 ) -> dict:
-    """Run G5 (catalogues + paired control queries) and G7 (Skydex, arXiv, TNS, optional MPC) and record both gates."""
+    """Run G5 (catalogues + paired control queries) and G7 (Skydex, arXiv, TNS, optional MPC).
+    `project` is optional: when omitted, returns results read-only without writing to any project."""
     from . import prior_art
+    p = Project(project).check() if project.strip() else None
+    if (ra is None or dec is None) and p is not None:
+        t = case.target(p)
+        if t:
+            ra = t["ra_deg"] if ra is None else ra
+            dec = t["dec_deg"] if dec is None else dec
+            name = name or t.get("name", "")
+            tic = tic or t.get("ids", {}).get("TIC", "")
+    if (ra is None or dec is None) and (tic.strip() or name.strip()):
+        query = f"TIC {tic.removeprefix('TIC').strip()}" if tic.strip() else name.strip()
+        found = archives.find_target(query)
+        if found["status"] == "found":
+            t = found["target"]
+            ra, dec = t["ra_deg"], t["dec_deg"]
+            name = name or t.get("name", "")
+            tic = tic or t.get("ids", {}).get("TIC", "")
+    if ra is None or dec is None:
+        raise ValueError("Give ra and dec (ICRS degrees), or a target name/TIC, or a project with a target.")
     return prior_art.run_prior_art_sweep(
-        Project(project).check(),
-        ra,
-        dec,
+        p,
+        float(ra),
+        float(dec),
         name=name,
         tic=tic.removeprefix("TIC").strip(),
         mjd=mjd,

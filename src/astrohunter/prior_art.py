@@ -403,7 +403,7 @@ def horizons_ephemeris(
 
 
 def run_prior_art_sweep(
-    p: Project,
+    p: Project | None,
     ra: float,
     dec: float,
     *,
@@ -413,7 +413,9 @@ def run_prior_art_sweep(
     radius_arcsec: float = 15.0,
     local_skydex_repo: str | Path | None = None,
 ) -> dict:
-    """Run G5 (catalogues + paired controls) and G7 (prior-art & overlap sweep) and record both into `case/`."""
+    """Run G5 (catalogues + paired controls) and G7 (prior-art & overlap sweep).
+    When `p` is provided, record results and gate G7 into `case/`; when `p` is None,
+    return the results read-only without writing any project record."""
     results = []
     # G5 catalogues with paired controls
     simbad_res = verify_empty_with_control(
@@ -441,10 +443,6 @@ def run_prior_art_sweep(
     if mjd is not None:
         prior_results.append(mpc_known(ra, dec, mjd))
 
-    all_checks = [{**r, "about": "target"} for r in results + prior_results]
-    case.add_checks(p, all_checks)
-    case.save_reasons(p)
-
     g7_answered = [r for r in prior_results if r["status"] != "could_not_check"]
     g7_matches = [r["check"] for r in g7_answered if r["status"] == "matched"]
     if g7_matches:
@@ -453,6 +451,24 @@ def run_prior_art_sweep(
         g7_status, g7_words = "passed", f"{len(g7_answered)} prior-art sources searched with no overlap."
     else:
         g7_status, g7_words = "untested", f"Only {len(g7_answered)} prior-art source(s) answered; check remaining sources manually."
+
+    if p is None:
+        return {
+            "g5_checks": results,
+            "g7_checks": prior_results,
+            "g7_summary": {
+                "status": g7_status,
+                "words": g7_words,
+                "sources_answered": len(g7_answered),
+                "matched": g7_matches,
+            },
+            "recorded": False,
+        }
+
+    all_checks = [{**r, "about": "target"} for r in results + prior_results]
+    case.add_checks(p, all_checks)
+    case.save_reasons(p)
+
     verify.record_gate(
         p,
         "G7",
@@ -468,4 +484,5 @@ def run_prior_art_sweep(
         "g5_checks": results,
         "g7_checks": prior_results,
         "gates": verify.evaluate_case(p)["gates"],
+        "recorded": True,
     }

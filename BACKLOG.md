@@ -35,8 +35,18 @@ Branch: `codex/useful-and-interactive`
 ## P1 Checks before choosing a target
 
 ### 2. Read-only checks work without a project
-- Status: `[ ]` Pending
+- Status: `[x]` Done
 - Requirement: SIMBAD, VSX, arXiv, the literature search, `read_source` and the prior-art sweep take an optional project. With none, they return results without writing a record.
+- Plan:
+  - Files: `src/astrohunter/prior_art.py`, `src/astrohunter/server.py`, `app/Sources/AstroHunter/ToolGuide.swift`, `tests/test_fake_engine.py`, `tests/test_readonly_checks.py`.
+  - Add standalone MCP tools `check_simbad`, `check_vsx` (both paired with G5 controls), and `check_arxiv` taking optional `project: str = ""`, writing to `case/` only when `project` is supplied.
+  - Make `project` optional in `search_literature`, `read_source`, and `run_prior_art_sweep` (preserving positional caller compatibility and `untrusted: true` tags, skipping all disk/case writes when `project` is empty).
+  - Verify: add offline tests confirming zero writes without a project and full recording with one; run `pytest -q` and call the tools live against TIC 349091983 and TIC 25194908.
+- Done:
+  - Added `check_simbad`, `check_vsx` (with paired Vega / Alpha Ori G5 controls), and `check_arxiv` to `server.py` and `ToolGuide.swift` (82 shared tools).
+  - Made `project` optional in `search_literature`, `read_source`, and `run_prior_art_sweep` (`server.py` + `prior_art.py`) with backward-compatible positional/keyword calling and zero disk/case writes when omitted.
+  - Added offline tests in `tests/test_readonly_checks.py`; verified 16/16 passing across `test_readonly_checks.py`, `test_fake_engine.py`, `test_prior_art.py`, `test_security_hygiene.py`.
+  - Live-checked without a project on TIC 349091983 (SIMBAD `no_match`, VSX `no_match`, arXiv `no_match`, lit 1, prior-art `recorded=False`, G7 `passed`) and TIC 25194908 (SIMBAD `matched UCAC4 119-003691`, VSX `no_match`, arXiv `no_match`, lit 1, prior-art `recorded=False`, G7 `passed`).
 
 ### 3. One "what's already known" call per star
 - Status: `[ ]` Pending
