@@ -36,9 +36,11 @@ For each item H1–H7:
 - Done: Added `app/Tests/AstroHunterTests/VisualRenderTests.swift` (gated on `VISUAL_RENDER_DIR`) rendering 2× Night-theme PNGs of `SuggestedStarsSection`, `DipPreviewStrip`, `OrbitTimelineView`, `NearbyStarsSkyView`, and `ProjectProgressView`. Visual inspection caught and fixed: (1) `NearbySkyData.parse` accepting `source`/`id` fallback + `.task` guard (`if data == nil`) in `OrbitTimelineView` and `NearbyStarsSkyView`, and (2) `ProjectProgressView` Stage 5 (`Controls`) requiring all 4 control gates (instead of 2/4) before showing `Done` and Stage 6 (`Clear`) showing `"G5 & G7 gates passed"` instead of `"0 checks recorded"`. Re-rendered and visually inspected all 5 PNGs cleanly.
 
 ### H5 — Live LLM smoke turns (real Codex `--turn` + real Claude CLI check)
-- Status: `[ ]` Pending
+- Status: `[x]` Done
 - Goal: Run `uv run python scripts/engine_check.py engine --turn` against local `codex` (confirming real tool call + workspace-write sandbox boundary) and check real local `claude` CLI auth + single minimal stream-json smoke turn (if authenticated) to verify real wire-protocol compatibility.
-- Done when: Real Codex turn + sandbox boundary pass, and Claude CLI status/wire check is recorded with exact observations.
+- Done: Both live engine checks passed.
+  - **Codex (`uv run python scripts/engine_check.py engine --turn`)**: Passed in 16s (exit 0) on `codex-cli 0.177.1` (`gpt-6.1-terra`), registering 90/90 AstroHunter MCP tools, invoking `astrohunter.find_target("TIC 1504460")` (RA `131.965775°`, Dec `−23.989528°`), and confirming macOS Seatbelt sandbox boundaries (`inside.txt` created = `True`; outside write `~/astrohunter-sandbox-check.txt` blocked = `False`, `operation_not_permitted`).
+  - **Claude Code (`claude 2.1.281`)**: `claude auth status --json` confirmed `loggedIn: true` (`claude.ai`, `max`), and a live `--print --input-format stream-json --output-format stream-json --include-partial-messages --verbose --mcp-config ... --strict-mcp-config --allowedTools mcp__astrohunter__* --permission-mode dontAsk --model haiku` smoke turn passed in 9.4s (exit 0): 54 `stream_event` frames, 7 `assistant` frames, 1 `result` frame, tools `['ToolSearch', 'mcp__astrohunter__find_target']`, answer `"TIC 1504460 is at RA 131.966° and Dec −23.990°."`, confirming `ClaudeHarness.swift`'s wire format and `ToolSearch` suppression match the real binary.
 
 ### H6 — Blind scorecard, survey probes, science checks & Windows offline checks
 - Status: `[ ]` Pending
