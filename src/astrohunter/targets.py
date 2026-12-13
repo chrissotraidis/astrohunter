@@ -89,16 +89,87 @@ def duotransit(tic: str) -> dict | None:
     return {**row, **reveal_worth_summary(row)}
 
 
-def two_dip_targets(count: int = 3, skip: list[str] | None = None) -> list[dict]:
-    """Candidates whose later TESS sectors can test an orbit: most later sectors first, known planet hosts last."""
-    skip = {str(s) for s in (skip or [])}
-    usable = [r for r in duotransits() if r["later_sectors"] and r["tic"] not in skip]
-    usable.sort(key=lambda r: (r["known_planet_host"], -len(r["later_sectors"]), r["tic"]))
-    out = []
-    for r in usable[:count]:
+def _enrich_suggestion(item: dict) -> dict:
+    """Enrich one two-dip suggestion with live MAST coverage (incl. S61–S69) and Item 3/5 dossier & spoiler info."""
+    from . import dossier, orbits
+
+    tic = item["tic"]
+    out = dict(item)
+
+    cov = orbits.fetch_star_coverage(tic)
+    if cov.get("status") == "found":
+        worth = reveal_worth_summary(
+            item,
+            existing_coverage=cov["existing"],
+            later_coverage=cov["later"],
+        )
+        out.update(worth)
+        out["all_later_sectors"] = [s["sector"] for s in cov["later"]]
+        out["existing_sectors_count"] = len(cov["existing"])
+        out["coverage_source"] = "mast_live"
+
+    known = dossier.whats_known(f"TIC {tic}", apply_spoiler_guard=True)
+    if known.get("status") == "found":
+        cks = known.get("checks") or {}
+        dv = cks.get("dv_reports") or {}
+        sg = known.get("spoiler_guard") or {}
+        pipeline_done = dv.get("status") == "matched"
+        spoiler_held = int(sg.get("held_count") or 0)
+        spoiler_risk = "high" if spoiler_held > 0 else ("low" if known["counts"].get("could_not_check", 0) == 0 else "unknown")
+        out.update({
+            "archives_checked": True,
+            "known_checked": known.get("checked"),
+            "known_counts": known.get("counts"),
+            "known_statuses": known.get("statuses"),
+            "pipeline_search_done": pipeline_done,
+            "pipeline_sectors_searched": list(dv.get("sectors_searched") or []),
+            "spoiler_risk": spoiler_risk,
+            "spoiler_held_count": spoiler_held,
+            "spoiler_warnings": list(sg.get("warnings") or []),
+            "gaia_neighbours_42arcsec": (known.get("counts") or {}).get("gaia_neighbours_42arcsec"),
+        })
+    else:
+        out.update({
+            "archives_checked": False,
+            "known_checked": known.get("checked"),
+            "known_counts": None,
+            "known_statuses": None,
+            "pipeline_search_done": None,
+            "pipeline_sectors_searched": [],
+            "spoiler_risk": "unknown",
+            "spoiler_held_count": 0,
+            "spoiler_warnings": [],
+        })
+    return out
+
+
+def two_dip_targets(
+    count: int = 3,
+    skip: list[str] | None = None,
+    *,
+    check_archives: bool = False,
+    tics: list[str] | None = None,
+) -> list[dict]:
+    """Candidates ranked by surviving possible orbits that can still be tested in later TESS sectors.
+    When `check_archives=True`, enriches candidates with live MAST coverage (including S61–S69),
+    Item 3 archive counts, pipeline DV search flags, and Item 5 spoiler risk before final ranking."""
+    import concurrent.futures
+
+    skip_set = {str(s).removeprefix("TIC").strip() for s in (skip or []) if str(s).strip()}
+    wanted_tics = [str(s).removeprefix("TIC").strip() for s in (tics or []) if str(s).strip()]
+
+    all_rows = duotransits()
+    if wanted_tics:
+        by_tic = {r["tic"]: r for r in all_rows}
+        usable = [by_tic[t] for t in wanted_tics if t in by_tic and t not in skip_set]
+    else:
+        usable = [r for r in all_rows if r["later_sectors"] and r["tic"] not in skip_set]
+
+    base: list[dict] = []
+    for r in usable:
         orbits_list = lightcurves.orbits(*r["dips_btjd"], min_period_days=10)
         worth = reveal_worth_summary(r)
-        out.append({
+        base.append({
             **r,
             **worth,
             "name": f"TIC {r['tic']}",
@@ -106,5 +177,52 @@ def two_dip_targets(count: int = 3, skip: list[str] | None = None) -> list[dict]
             "orbits_of_10_days_or_more": len(orbits_list),
             "longest_period_days": round(orbits_list[0]["period_days"], 3),
             "source": SOURCE,
+            "archives_checked": False,
+            "known_counts": None,
+            "known_statuses": None,
+            "pipeline_search_done": None,
+            "pipeline_sectors_searched": [],
+            "spoiler_risk": "unknown",
+            "spoiler_held_count": 0,
+            "spoiler_warnings": [],
         })
-    return out
+
+    base.sort(key=lambda r: (
+        r["known_planet_host"],
+        -r["testable_orbits_count"],
+        -len(r["testable_sectors"]),
+        -len(r["later_sectors"]),
+        r["tic"],
+    ))
+
+    if not check_archives:
+        return base[:count]
+
+    # Enrich top pool concurrently (cap live network fan-out to keep suggestions fast)
+    pool_size = len(base) if wanted_tics else min(len(base), max(count + 2, min(count, 8)), 8)
+    head = base[:pool_size]
+    tail = base[pool_size:]
+
+    enriched: list[dict] = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, max(1, len(head)))) as pool:
+        futs = [pool.submit(_enrich_suggestion, item) for item in head]
+        for fut in futs:
+            enriched.append(fut.result())
+
+    def _live_rank(r: dict) -> tuple:
+        has_testable = r.get("testable_orbits_count", 0) > 0
+        pipe_done = bool(r.get("pipeline_search_done"))
+        high_spoiler = r.get("spoiler_risk") == "high"
+        return (
+            r["known_planet_host"],
+            not has_testable,
+            -r.get("testable_orbits_count", 0),
+            pipe_done,
+            high_spoiler,
+            -len(r.get("testable_sectors") or []),
+            r["tic"],
+        )
+
+    enriched.sort(key=_live_rank)
+    combined = enriched + tail
+    return combined[: len(wanted_tics) if wanted_tics else count]

@@ -59,7 +59,7 @@ enum ToolGuide {
              summary: "The agent weighs which stars have public data that can test something against what is already on record, so a search goes where it can add something.",
              why: "A search adds most where a survey has looked again since the first sign, and little is published.",
              image: nil, flow: "research",
-             tools: [Tool(name: "suggest_two_dip_targets", title: "Suggest stars to test", does: "Proposes stars from Hawthorn et al. 2024's 85 TESS stars that dipped twice, each with later sectors that can test its orbits."),
+             tools: [Tool(name: "suggest_two_dip_targets", title: "Suggest stars to test", does: "Ranks two-dip stars by testable surviving orbits, showing reveal worth, archive counts, pipeline DV searches, and spoiler risk."),
                      Tool(name: "find_target", title: "Find a star", does: "Turns a name, a TIC number or a position into the star, with its catalogue numbers and position."),
                      Tool(name: "whats_known", title: "What is already known", does: "Checks TOIs, ExoFOP follow-up, SPOC/QLP DV reports, SIMBAD, VSX, IJspeert EBs, ID papers, and Gaia neighbours within 42″ in one read-only call, with spoiler guard."),
                      Tool(name: "check_spoiler_guard", title: "Spoiler guard", does: "Classifies DV reports covering held-back sectors, TOI periods/epochs, and follow-up ephemeris notes as held before reveal or released after reveal."),

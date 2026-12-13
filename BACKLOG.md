@@ -144,8 +144,16 @@ Branch: `codex/useful-and-interactive`
   - Verified: `tests/test_targets.py` (3 passed); verified output strings on TIC 349091983, TIC 25194908, and `suggest_two_dip_targets(3)`.
 
 ### 10. Better suggestions
-- Status: `[ ]` Pending
+- Status: `[x]` Done
 - Requirement: `suggest_two_dip_targets` ranks by possible orbits that can still be tested, flags pipeline searches already done and spoiler risk, and shows the counts from item 3.
+- Plan:
+  - Files: `src/astrohunter/targets.py`, `src/astrohunter/server.py`, `app/Sources/AstroHunter/ToolGuide.swift`, `tests/test_targets.py`.
+  - Update `targets.two_dip_targets(...)` to rank by surviving testable orbits (`testable_orbits_count`), and when `check_archives=True`, enrich candidates concurrently with live MAST coverage (including S61–S69) + Item 3 `dossier.whats_known` counts, `pipeline_search_done` / `pipeline_sectors_searched`, and Item 5 `spoiler_risk` / `spoiler_warnings`.
+  - Extend `server.suggest_two_dip_targets(count=3, skip="", check_archives=True, tics="")` (backward-compatible) and update `ToolGuide.swift` description.
+  - Verify: offline unit tests with mocked archive enrichment verifying ranking, pipeline flag, spoiler risk, and Item 3 counts; live calls on TIC 349091983 + TIC 25194908 and default `suggest_two_dip_targets(3)`.
+- Done:
+  - Updated `targets.two_dip_targets` and `server.suggest_two_dip_targets` to rank by testable surviving orbits, enrich candidates concurrently with live MAST coverage + Item 3 `whats_known` counts, flag `pipeline_search_done`/`pipeline_sectors_searched`, and attach Item 5 `spoiler_risk`/`spoiler_warnings`.
+  - Verified offline (`tests/test_targets.py`, `test_fake_engine.py`: 8 passed) and live on TIC 349091983 + TIC 25194908 (TIC 25194908 ranked #1 with 1/2 testable orbits, `pipe: True ['S1–S96']`, `spoiler: high`; TIC 349091983 ranked #2 with 0/1 testable orbits, `pipe: False`, `spoiler: high`).
 
 ---
 

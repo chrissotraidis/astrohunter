@@ -661,11 +661,17 @@ def start_target(query: str, question: str, name: str = "", radius_arcsec: float
 
 
 @tool
-def suggest_two_dip_targets(count: int = 3, skip: str = "") -> dict:
-    """Stars to test with a saved prediction, from Hawthorn et al. 2024's 85 TESS duotransit candidates: each dipped
-    twice about two years apart, so many orbits fit, and has later TESS sectors that can test them. skip is TIC numbers
-    separated by commas. Check each against TESS Objects of Interest (check_target) before calling it unstudied."""
-    return {"targets": targets.two_dip_targets(count, [s.strip() for s in skip.split(",") if s.strip()]), "source": targets.SOURCE}
+def suggest_two_dip_targets(count: int = 3, skip: str = "", check_archives: bool = True, tics: str = "") -> dict:
+    """Stars to test with a saved prediction, from Hawthorn et al. 2024's 85 TESS duotransit candidates, ranked by
+    possible orbits that can still be tested. Shows 'flat data at the predicted times would rule out N of M possible
+    orbits', flags pipeline searches already done and spoiler risk, and includes Item 3 archive counts when
+    `check_archives=True`. `skip` and optional `tics` are comma-separated TIC numbers."""
+    skip_list = [s.strip() for s in skip.split(",") if s.strip()]
+    tic_list = [s.strip() for s in tics.split(",") if s.strip()]
+    return {
+        "targets": targets.two_dip_targets(count, skip_list, check_archives=check_archives, tics=tic_list or None),
+        "source": targets.SOURCE,
+    }
 
 
 def run_scorecard() -> dict:
