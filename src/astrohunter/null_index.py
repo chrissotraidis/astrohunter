@@ -196,10 +196,25 @@ def rebuild_local_index(projects_dir: Path | str | None = None, *, write_file: b
     return payload
 
 
+def read_local_index(projects_dir: Path | str | None = None) -> dict:
+    """Read the persisted local-only index if present and valid; otherwise build it without writing."""
+    root = Path(projects_dir).expanduser() if projects_dir is not None else project.projects_home()
+    idx_path = root / INDEX_FILENAME
+    if idx_path.is_file():
+        try:
+            data = json.loads(idx_path.read_text(encoding="utf-8"))
+            if isinstance(data, dict) and isinstance(data.get("by_tic"), dict) and data.get("local_only") is True:
+                data.setdefault("index_path", str(idx_path))
+                return data
+        except (OSError, ValueError):
+            pass
+    return rebuild_local_index(projects_dir=root, write_file=False)
+
+
 def lookup_star(tic: str, projects_dir: Path | str | None = None) -> dict | None:
     """Return local tested-orbit record for `tic`, or None if never tested in local AstroHunter projects."""
     clean = str(tic).removeprefix("TIC").strip()
     if not clean:
         return None
-    idx = rebuild_local_index(projects_dir=projects_dir, write_file=False)
+    idx = read_local_index(projects_dir=projects_dir)
     return (idx.get("by_tic") or {}).get(clean)

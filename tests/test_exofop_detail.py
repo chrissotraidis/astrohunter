@@ -81,6 +81,10 @@ def test_exofop_returns_detailed_follow_up_entries(monkeypatch):
         "files": [],
     }
     monkeypatch.setattr(moretools, "_client", lambda: _FakeClient(payload=payload))
+    raw = moretools.exofop("25194908")
+    assert "337.46d" in next(e for e in raw["entries"] if e["kind"] == "time_series")["notes"]
+
+    # Through the MCP tool without a revealed project, spoiler ephemeris notes are held while metadata stays visible.
     out = server.exofop_target("TIC 25194908")
     assert out["status"] == "found"
     assert out["three_state"] == "matched"
@@ -102,7 +106,8 @@ def test_exofop_returns_detailed_follow_up_entries(monkeypatch):
     assert ts["date"] == "2026-03-02"
     assert "PEST-CDK14" in ts["instrument"] and "QHY268M" in ts["instrument"]
     assert ts["observation_type"] == "Continuous"
-    assert "337.46d" in ts["notes"]
+    assert ts["spoiler_guard"] == "held"
+    assert "337.46d" not in ts["notes"]
 
 
 def test_exofop_empty_and_failed_are_distinct(monkeypatch):

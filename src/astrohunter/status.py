@@ -108,11 +108,16 @@ def explain_exception(exc: Exception, timeout: float) -> str:
 
 
 def _probe_one(spec: dict, timeout: float = 8.0) -> dict:
+    import os
     name = spec["name"]
     urls = spec["urls"]
     reasons: list[str] = []
     t0 = time.monotonic()
-    with httpx.Client(timeout=timeout, follow_redirects=True, headers={"User-Agent": "AstroHunter/0.5"}) as client:
+    headers = {"User-Agent": "AstroHunter/0.5"}
+    if token := os.environ.get("GITHUB_TOKEN", "").strip():
+        if any("api.github.com" in u for u in urls):
+            headers["Authorization"] = f"Bearer {token}"
+    with httpx.Client(timeout=timeout, follow_redirects=True, headers=headers) as client:
         for idx, url in enumerate(urls):
             try:
                 r = client.get(url)
@@ -146,9 +151,19 @@ def check_archive_status(probes: list[dict] | None = None, timeout: float = 8.0)
     checked = dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat()
     results: list[dict] = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, max(1, len(specs)))) as pool:
-        futs = [pool.submit(_probe_one, spec, timeout) for spec in specs]
-        for fut in futs:
-            results.append(fut.result())
+        futs = [(spec, pool.submit(_probe_one, spec, timeout)) for spec in specs]
+        for spec, fut in futs:
+            try:
+                results.append(fut.result())
+            except Exception as exc:
+                results.append({
+                    "name": spec.get("name", "unknown"),
+                    "status": "unreachable",
+                    "http_status": None,
+                    "mirror_used": False,
+                    "latency_ms": 0,
+                    "reason": f"{type(exc).__name__}: {exc}",
+                })
 
     online = [r for r in results if r["status"] == "online"]
     unreachable = [{"name": r["name"], "reason": r["reason"]} for r in results if r["status"] != "online"]

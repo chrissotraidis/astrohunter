@@ -1,5 +1,7 @@
 """Validate TAP result tables before treating an empty response as a search result."""
 
+import math
+
 import httpx
 
 
@@ -14,7 +16,8 @@ def rows(response: httpx.Response, required: str) -> list[dict]:
                     raise ValueError("Incomplete TAP query")
             table = resource["TABLE"]
             columns = [field["<xmlattr>"]["name"] for field in table["FIELD_ARRAY"]]
-            records = table["DATA"]["TABLEDATA"]
+            data_node = table.get("DATA")
+            records = (data_node.get("TABLEDATA") if isinstance(data_node, dict) else None) or []
         else:
             columns = [field["name"] for field in data["metadata"]]
             records = data["data"]
@@ -30,7 +33,7 @@ def datalab(client, query: str, columns: str, limit: int) -> tuple[bytes, list[d
     import csv
     import io
 
-    fields = columns.split(", ")
+    fields = [c.strip() for c in columns.split(",") if c.strip()]
     try:
         from dl.Util import ANON_TOKEN
     except ImportError:
@@ -56,7 +59,15 @@ def datalab(client, query: str, columns: str, limit: int) -> tuple[bytes, list[d
                 raise ValueError("Missing NOIRLab identifier")
             for key in fields:
                 if key not in {"objectid", "targetid", "filter", "exposure", "spectype"}:
-                    record[key] = float(record[key]) if record[key] else None
+                    raw_val = record[key]
+                    if not raw_val:
+                        record[key] = None
+                    else:
+                        try:
+                            num = float(raw_val)
+                            record[key] = num if math.isfinite(num) else None
+                        except ValueError:
+                            record[key] = raw_val
             result.append(record)
     except csv.Error as exc:
         raise ValueError("Malformed NOIRLab table") from exc

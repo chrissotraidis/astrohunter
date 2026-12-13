@@ -185,6 +185,25 @@ def _identifier_terms(target: dict, gaia_dr3_id: str | None = None) -> list[str]
     return out
 
 
+def _paper_mentions_target(haystack: str, terms: list[str]) -> bool:
+    """Require either a full identifier match or a word-bounded numeric catalogue ID (>=4 digits)."""
+    import re
+    for t in terms:
+        clean = t.strip().lower()
+        if not clean:
+            continue
+        if len(clean) >= 4 and clean in haystack:
+            return True
+        parts = clean.split()
+        if len(parts) >= 2:
+            tail = parts[-1]
+            # Only match bare trailing tokens if they look like a unique numeric/alphanumeric catalogue ID (>=5 chars with digits).
+            if len(tail) >= 5 and any(c.isdigit() for c in tail):
+                if re.search(rf"(?<![a-z0-9]){re.escape(tail)}(?![a-z0-9])", haystack):
+                    return True
+    return False
+
+
 def _check_papers(terms: list[str]) -> dict:
     checked = _now()
     if not terms:
@@ -214,7 +233,7 @@ def _check_papers(terms: list[str]) -> dict:
             abstract = (h.get("abstract") or "")
             # Only keep scholarly hits that actually mention one of the target identifiers in title or abstract.
             haystack = f"{title} {abstract}".lower()
-            if not any(t.lower() in haystack or t.split()[-1].lower() in haystack for t in terms):
+            if not _paper_mentions_target(haystack, terms):
                 continue
             key = title.lower()
             if key and key not in seen_titles:
@@ -249,16 +268,29 @@ def _check_papers(terms: list[str]) -> dict:
             arxiv_status=arxiv_res.get("status"),
             papers=[],
         )
+    partial_note = ""
+    if arxiv_res.get("status") == "could_not_check":
+        partial_note = " (arXiv could not be checked; only OpenAlex/Crossref answered)"
+    elif not scholarly_ok:
+        partial_note = " (OpenAlex/Crossref could not be checked; only arXiv answered)"
     return _section(
         "papers",
         "no_match",
-        f"No paper title/abstract found mentioning {', '.join(terms[:4])} (tables inside papers are not fully indexed).",
+        f"No paper title/abstract found mentioning {', '.join(terms[:4])}{partial_note} (tables inside papers are not fully indexed).",
         "arXiv + OpenAlex/Crossref",
         checked=checked,
         searched_ids=terms,
         arxiv_status=arxiv_res.get("status"),
+        scholarly_ok=scholarly_ok,
         papers=[],
     )
+
+
+def _safe_future(fut, name: str, source: str, checked: str) -> dict:
+    try:
+        return fut.result()
+    except Exception as exc:
+        return _section(name, "could_not_check", f"{source} check failed ({type(exc).__name__}): {exc}", source, checked=checked)
 
 
 def whats_known(
@@ -269,6 +301,7 @@ def whats_known(
     project=None,
     held_back_sectors: set[int] | None = None,
     apply_spoiler_guard: bool = True,
+    target: dict | None = None,
 ) -> dict:
     """Single read-only 'what's already known' call for a star. No project required and nothing written to disk.
     When `apply_spoiler_guard` is True, sources that could give away a held-back answer (DV reports covering
@@ -276,18 +309,19 @@ def whats_known(
     prediction is saved and revealed, and released after reveal."""
     from . import spoilers
     checked = _now()
-    found = archives.find_target(query)
-    if found["status"] != "found":
-        three = "no_match" if found["status"] == "empty" else "could_not_check"
-        return {
-            "status": found["status"],
-            "three_state": three,
-            "detail": found["detail"],
-            "checked": checked,
-            "recorded": False,
-        }
+    if target is None:
+        found = archives.find_target(query)
+        if found["status"] != "found":
+            three = "no_match" if found["status"] == "empty" else "could_not_check"
+            return {
+                "status": found["status"],
+                "three_state": three,
+                "detail": found["detail"],
+                "checked": checked,
+                "recorded": False,
+            }
+        target = found["target"]
 
-    target = found["target"]
     ra, dec = float(target["ra_deg"]), float(target["dec_deg"])
     tic = str((target.get("ids") or {}).get("TIC") or "").strip()
 
@@ -301,18 +335,18 @@ def whats_known(
         f_ijspeert = pool.submit(_check_ijspeert, ra, dec, tic, radius_arcsec)
         f_gaia = pool.submit(_check_gaia_neighbours, ra, dec, neighbour_radius_arcsec)
 
-        gaia_res = f_gaia.result()
+        gaia_res = _safe_future(f_gaia, "gaia_neighbours", "Gaia DR3 (VizieR)", checked)
         terms = _identifier_terms(target, gaia_res.get("target_gaia_dr3"))
         f_papers = pool.submit(_check_papers, terms)
 
         checks_map = {
-            "toi": f_toi.result(),
-            "exofop": f_exofop.result(),
-            "dv_reports": f_dv.result(),
-            "simbad": f_simbad.result(),
-            "vsx": f_vsx.result(),
-            "ijspeert_eb": f_ijspeert.result(),
-            "papers": f_papers.result(),
+            "toi": _safe_future(f_toi, "toi", "NASA Exoplanet Archive TOI", checked),
+            "exofop": _safe_future(f_exofop, "exofop", "ExoFOP-TESS", checked),
+            "dv_reports": _safe_future(f_dv, "dv_reports", "MAST SPOC/QLP DV", checked),
+            "simbad": _safe_future(f_simbad, "simbad", "SIMBAD", checked),
+            "vsx": _safe_future(f_vsx, "vsx", "AAVSO VSX", checked),
+            "ijspeert_eb": _safe_future(f_ijspeert, "ijspeert_eb", "IJspeert+2021 TESS EB", checked),
+            "papers": _safe_future(f_papers, "papers", "arXiv + OpenAlex/Crossref", checked),
             "gaia_neighbours": gaia_res,
         }
 
@@ -389,6 +423,9 @@ def contribution_line(known: dict | None, orbit_summary: dict | None) -> str:
     dv_done = statuses.get("dv_reports") == "matched"
     dv_ranges = (cks.get("dv_reports") or {}).get("sectors_searched") or []
     ef_entries = int(counts.get("exofop_entries") or 0)
+    toi_count = int(counts.get("tois") or 0)
+    ctoi_count = int(counts.get("ctois") or 0)
+    has_prior = dv_done or ef_entries > 0 or toi_count > 0 or ctoi_count > 0
 
     if n_test is not None and m_pos is not None:
         orb_word = "orbit" if m_pos == 1 else "orbits"
@@ -400,8 +437,12 @@ def contribution_line(known: dict | None, orbit_summary: dict | None) -> str:
             return f"All {m_pos} surviving orbits miss current later TESS sectors; wait for future sectors rather than revealing now{open_note}"
 
         where = f" ({sec_str})" if sec_str else ""
-        if dv_done or ef_entries > 0:
+        if has_prior:
             prior_bits = []
+            if toi_count > 0:
+                prior_bits.append(f"{toi_count} TOI{'' if toi_count == 1 else 's'}")
+            if ctoi_count > 0:
+                prior_bits.append(f"{ctoi_count} CTOI{'' if ctoi_count == 1 else 's'}")
             if dv_done:
                 prior_bits.append(f"SPOC/QLP DV ({', '.join(dv_ranges[:2]) or 'filed'})")
             if ef_entries > 0:
@@ -412,6 +453,6 @@ def contribution_line(known: dict | None, orbit_summary: dict | None) -> str:
         return f"No TOI, DV report, or ExoFOP follow-up is on file; a sealed reveal would test {n_test} of {m_pos} surviving {orb_word}{where}{nbr_clause}{open_note}"
 
     # Non-duotransit star (Item 3 only)
-    if dv_done or ef_entries > 0:
+    if has_prior:
         return f"Prior pipeline or ExoFOP work exists; you could contribute an independent pixel/blend audit{nbr_clause}{open_note}"
     return f"No TOI, DV report, or ExoFOP follow-up is on file; you could contribute a first blind check{nbr_clause}{open_note}"

@@ -281,7 +281,7 @@ def fetch_star_coverage(
         caom_failed = True
 
     all_sec_nums = sorted(set(footprint_sectors) | set(caom_by_sector.keys()))
-    duot = targets.duotransit(clean_tic)
+    duot = targets.duotransit_raw(clean_tic)
     if discovery_max_sector is None:
         if duot and duot.get("sectors"):
             # Hawthorn 2024 searched Cycles 1–3/4 (up through sector 55, or at least the second dip's cycle end)
@@ -409,8 +409,14 @@ def evaluate_orbits(
 ) -> dict:
     """Evaluate every orbit allowed by two dips against existing coverage (to remove ruled-out orbits)
     and optional later coverage (to distinguish `possible` vs `untestable`)."""
-    raw_orbits = lightcurves.orbits(first_dip_btjd, second_dip_btjd, min_period_days, max_period_days)
+    if not (math.isfinite(first_dip_btjd) and math.isfinite(second_dip_btjd) and second_dip_btjd > first_dip_btjd):
+        raise ValueError("Provide finite dip times with second_dip_btjd > first_dip_btjd.")
+    if not math.isfinite(min_period_days) or min_period_days < 0.1:
+        raise ValueError("min_period_days must be finite and at least 0.1 days.")
     gap = second_dip_btjd - first_dip_btjd
+    if int(gap / min_period_days) > 10_000:
+        raise ValueError("Too many candidate orbits (> 10,000); increase min_period_days.")
+    raw_orbits = lightcurves.orbits(first_dip_btjd, second_dip_btjd, min_period_days, max_period_days)
     existing = list(existing_coverage or [])
     later = list(later_coverage) if later_coverage is not None else None
 

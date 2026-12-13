@@ -167,9 +167,12 @@ def extract_tpf_light_curve(
 
     depth = None
     if len(t_g) > 10:
-        cadence = float(np.median(np.diff(t_g)))
-        dval = lightcurves.deficit(t_g, f_g, dip_btjd, duration_hours / 24.0, cadence)
-        depth = None if dval is None else round(float(dval), 3)
+        diffs = np.diff(np.sort(t_g))
+        pos = diffs[diffs > 0]
+        if len(pos) > 0:
+            cadence = float(np.median(pos))
+            dval = lightcurves.deficit(t_g, f_g, dip_btjd, duration_hours / 24.0, cadence)
+            depth = None if dval is None else round(float(dval), 3)
 
     return {
         "status": "found",
@@ -213,13 +216,24 @@ def _preview_one_dip(
             got = archives.fetch(obs["url"], PREVIEW_CACHE, obs["product"])
             fpath = PREVIEW_CACHE / obs["product"]
             span_days = max(0.6, min(2.5, 4.0 * duration_hours / 24.0))
-            pts = lightcurves.points(fpath, obs["flux_field"], dip_btjd, span_days=span_days, most=240)
             time_arr, flux_arr, _ = lightcurves.read(fpath, obs["flux_field"])
+            near_mask = np.abs(time_arr - dip_btjd) < span_days
+            pts = []
+            if near_mask.any():
+                hours = (time_arr[near_mask] - dip_btjd) * 24.0
+                med = float(np.median(flux_arr[near_mask]))
+                if med != 0:
+                    change = 1000.0 * (flux_arr[near_mask] / med - 1.0)
+                    step = max(1, math.ceil(len(hours) / 240))
+                    pts = [[round(float(h), 4), round(float(c), 3)] for h, c in zip(hours[::step], change[::step])]
             depth = None
             if len(time_arr) > 10:
-                cadence = float(np.median(np.diff(time_arr)))
-                dval = lightcurves.deficit(time_arr, flux_arr, dip_btjd, duration_hours / 24.0, cadence)
-                depth = None if dval is None else round(float(dval), 3)
+                diffs = np.diff(np.sort(time_arr))
+                pos = diffs[diffs > 0]
+                if len(pos) > 0:
+                    cadence = float(np.median(pos))
+                    dval = lightcurves.deficit(time_arr, flux_arr, dip_btjd, duration_hours / 24.0, cadence)
+                    depth = None if dval is None else round(float(dval), 3)
             if pts:
                 lc_info = {
                     "status": "found",
@@ -269,7 +283,7 @@ def dip_previews(
 
     target = found["target"]
     ra, dec = float(target["ra_deg"]), float(target["dec_deg"])
-    duot = targets.duotransit(clean_tic)
+    duot = targets.duotransit_raw(clean_tic)
 
     dip_times = list(dip_times_btjd or [])
     dip_secs = list(sectors or [])
@@ -280,6 +294,16 @@ def dip_previews(
         dur = dur or float(duot["duration_hours"])
     if not dip_times or len(dip_times) != len(dip_secs):
         raise ValueError("Provide matching dip_times_btjd and sectors, or a Hawthorn 2024 duotransit TIC.")
+    # Science invariant: pre-project dip previews must never open held-back later sectors of a duotransit target.
+    if duot:
+        later_set = set(duot.get("later_sectors") or [])
+        disc_max = max(duot.get("sectors") or [0])
+        forbidden = sorted({int(s) for s in dip_secs if int(s) in later_set or (disc_max > 0 and int(s) > disc_max)})
+        if forbidden:
+            raise ValueError(
+                f"dip_previews only opens published discovery dips; sector(s) {forbidden} are held-back later sectors for TIC {clean_tic}. "
+                "Start a project and save a prediction before opening later sectors."
+            )
     dur = dur or 4.0
 
     # List light curves for this star and pick the best reduction (SPOC preferred over QLP) per discovery sector.
@@ -385,8 +409,9 @@ def nearby_stars_sky_image(
             with archives._client() as client:
                 r = client.get(HIPS2FITS, params=params)
                 if r.status_code == 200 and r.content.startswith(b"\x89PNG"):
-                    tmp = cached_png.with_suffix(".png.tmp")
-                    tmp.write_bytes(r.content)
+                    with tempfile.NamedTemporaryFile(dir=PREVIEW_CACHE, prefix=cached_png.stem, suffix=".tmp", delete=False) as tf:
+                        tf.write(r.content)
+                        tmp = Path(tf.name)
                     tmp.replace(cached_png)
                     image_path = str(cached_png)
                     sky_status = "matched"
@@ -400,8 +425,9 @@ def nearby_stars_sky_image(
     gaia_status = "could_not_check"
     gaia_detail = ""
     stars: list[dict] = []
+    effective_radius = min(radius_arcsec, fov_arcsec * 0.72)
     try:
-        raw_stars = skychecks.gaia_neighbours(ra, dec, min(radius_arcsec, fov_arcsec * 0.72))
+        raw_stars = skychecks.gaia_neighbours(ra, dec, effective_radius)
         target_match = next((s for s in raw_stars if s.get("arcsec", 99) <= 2.0), None)
         target_g = target_match.get("g") if target_match else None
         for s in raw_stars:
@@ -418,7 +444,7 @@ def nearby_stars_sky_image(
             })
         neighbours = [s for s in stars if not s["is_target"]]
         gaia_status = "matched" if neighbours else "no_match"
-        gaia_detail = f"{len(neighbours)} Gaia DR3 neighbour(s) within {radius_arcsec:g}″ (21″ TESS pixel grid)."
+        gaia_detail = f"{len(neighbours)} Gaia DR3 neighbour(s) within {effective_radius:g}″ (21″ TESS pixel grid)."
     except (ValueError, httpx.HTTPError) as exc:
         gaia_detail = f"Gaia DR3 neighbour lookup failed ({exc})."
         neighbours = []

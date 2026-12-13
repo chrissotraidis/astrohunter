@@ -22,13 +22,17 @@ _PERIOD_NOTE_RE = re.compile(
     re.I,
 )
 _DV_URL_RE = re.compile(r"(?:_dvr\.pdf|_dvs\.pdf|_dvm\.pdf|vetting\.pdf|_dv[^/]*\.pdf)", re.I)
+_SPOILER_WEB_RE = re.compile(
+    r"(?:exofop\.ipac\.caltech\.edu/tess/target\.php|exoplanetarchive\.ipac\.caltech\.edu/.*toi)",
+    re.I,
+)
 
 
 def project_reveal_state(p: Project | None, *, held_back_sectors: set[int] | None = None, tic: str = "") -> dict:
     """Compute whether a project (or unstarted target) is pre-prediction, predicted-unrevealed, or revealed."""
     explicit = set(held_back_sectors or ())
     if p is None:
-        duot = targets.duotransit(tic) if tic else None
+        duot = targets.duotransit_raw(tic) if tic else None
         later = set(duot.get("later_sectors") or []) if duot else set()
         discovery_max = max(duot["sectors"]) if (duot and duot.get("sectors")) else None
         return {
@@ -62,7 +66,7 @@ def project_reveal_state(p: Project | None, *, held_back_sectors: set[int] | Non
 
     t = case.target(p) or {}
     t_tic = tic or (t.get("ids") or {}).get("TIC", "")
-    duot = targets.duotransit(t_tic) if t_tic else None
+    duot = targets.duotransit_raw(t_tic) if t_tic else None
     discovery_max = max(duot["sectors"]) if (duot and duot.get("sectors")) else None
     if not hb_sectors and duot:
         hb_sectors = set(duot.get("later_sectors") or [])
@@ -124,6 +128,9 @@ def classify_dv_report(report: dict, state: dict) -> dict:
     elif not hb and s1 is not None and s2 is not None and s2 > s1:
         is_spoiler = True
         reason = f"Multi-sector {pipeline} DV report ({label}) may include later sectors not yet predicted."
+    elif (s1 is None or s2 is None) and state.get("phase") != "revealed":
+        is_spoiler = True
+        reason = f"{pipeline} DV report ({label}) has an unknown sector range that may include held-back sectors."
 
     return {
         "is_spoiler": is_spoiler,
@@ -253,6 +260,22 @@ def guard_exofop(raw: dict, state: dict, *, hold: bool = True) -> dict:
             guarded_tois.append({**t, "spoiler_guard": "released" if cls["is_spoiler"] else "clear"})
     out["tois"] = guarded_tois
 
+    # Guard CTOI notes/ephemeris
+    guarded_ctois = []
+    for c in out.get("ctois") or []:
+        cls = classify_exofop_entry({"kind": "ctoi", "notes": c.get("notes", ""), "observer": c.get("observer", ""), "date": c.get("date", "")})
+        if hold and _should_hold(state, cls):
+            warning = f"Held by spoiler guard ({state['phase']}): CTOI {c.get('ctoi')} notes withheld until reveal."
+            warnings.append(warning)
+            held_items.append({"category": cls["category"], "source_label": f"CTOI {c.get('ctoi')}", "reason": cls["reason"]})
+            guarded_ctois.append({**c, "notes": "[held by spoiler guard until reveal]", "spoiler_guard": "held"})
+        else:
+            if cls["is_spoiler"]:
+                released_count += 1
+            guarded_ctois.append({**c, "spoiler_guard": "released" if cls["is_spoiler"] else "clear"})
+    if "ctois" in out:
+        out["ctois"] = guarded_ctois
+
     # Guard planet parameters (period / epoch)
     guarded_params = []
     for p in out.get("planet_parameters") or []:
@@ -295,6 +318,24 @@ def guard_exofop(raw: dict, state: dict, *, hold: bool = True) -> dict:
                 released_count += 1
             guarded_entries.append({**entry, "spoiler_guard": "released" if cls["is_spoiler"] else "clear"})
     out["entries"] = guarded_entries
+
+    if held_items:
+        # Ensure raw TOI/CTOI/follow-up notes cannot leak through top-level summary strings.
+        summary_bits = []
+        if guarded_tois:
+            summary_bits.append(f"{len(guarded_tois)} TOI(s)")
+        if guarded_ctois:
+            summary_bits.append(f"{len(guarded_ctois)} CTOI(s)")
+        if guarded_entries:
+            summary_bits.append(f"{len(guarded_entries)} follow-up entry/entries")
+        redacted_summary = (
+            (", ".join(summary_bits) if summary_bits else "ExoFOP record")
+            + f" ({len(held_items)} spoiler item(s) held until reveal)"
+        )
+        if "detail" in out:
+            out["detail"] = redacted_summary
+        if "words" in out:
+            out["words"] = redacted_summary
 
     out["spoiler_guard"] = {
         "phase": state["phase"],
@@ -381,9 +422,21 @@ def guard_dossier(dossier_result: dict, state: dict, *, hold: bool = True) -> di
 
 
 def check_source_url(url: str, state: dict) -> dict | None:
-    """Check whether opening `url` with `read_source` would open a held-back DV report spoiler."""
+    """Check whether opening `url` with `read_source` or `view_source_page` would open a held-back spoiler."""
     if state.get("phase") == "revealed":
         return None
+    if _SPOILER_WEB_RE.search(url):
+        return {
+            "url": url,
+            "spoiler_guard": "held",
+            "phase": state["phase"],
+            "warning": f"Held by spoiler guard ({state['phase']}): ExoFOP/TOI target pages can expose solved periods and follow-up ephemerides. Save and reveal a prediction first, or use the guarded `whats_known` / `exofop_target` tools.",
+            "characters": 0,
+            "start": 0,
+            "text": "",
+            "more_from": None,
+            "recorded": False,
+        }
     if not _DV_URL_RE.search(url):
         return None
     s1, s2, label = moretools._dv_sectors(url)

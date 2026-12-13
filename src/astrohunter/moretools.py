@@ -126,14 +126,19 @@ def bls(files: list[tuple[str, str]], min_period_days: float = 0.5, max_period_d
         return _answer("empty", "Too few opened cadences for a periodogram.")
     t, y = np.asarray(times), np.asarray(fluxes) / 1000
     span = float(t.max() - t.min())
+    min_period_days = max(float(min_period_days), 0.05)
     longest = min(max_period_days or span / 2, span / 2)
+    if longest <= min_period_days:
+        return _answer("empty", f"Opened baseline ({span:.2f} d) is too short for min_period_days={min_period_days:.2f}.")
     # Each point's uncertainty is the light curve's robust scatter, so the signal-to-noise is in real units.
     scatter = 1.4826 * float(np.median(np.abs(y - np.median(y))))
     model = BoxLeastSquares(t, y, dy=np.full_like(y, max(scatter, 1e-6)))
-    durations = [d for d in (0.04, 0.08, 0.12, 0.2, 0.3) if d < min_period_days]
+    durations = [d for d in (0.04, 0.08, 0.12, 0.2, 0.3) if d < min_period_days] or [round(min_period_days * 0.5, 4)]
     periods = np.exp(np.linspace(np.log(min_period_days), np.log(longest), 6000))
     result = model.power(periods, durations, objective="snr")
-    best = int(np.argmax(result.power))
+    if not np.any(np.isfinite(result.power)):
+        return _answer("empty", "Periodogram produced no finite power values.")
+    best = int(np.nanargmax(result.power))
     step = max(1, len(periods) // 500)
     return _answer("found", f"Strongest period {result.period[best]:.4f} days, depth {1000 * result.depth[best]:.2f} ppt, "
                             f"signal-to-noise {result.depth_snr[best]:.1f}",
@@ -169,9 +174,19 @@ def dv_reports(tic: str) -> dict:
                                              "filters": [{"paramName": "target_name", "values": [str(tic)]},
                                                          {"paramName": "obs_collection", "values": ["TESS", "HLSP"]},
                                                          {"paramName": "dataproduct_type", "values": ["timeseries"]}]}})
-            prov_by_obsid = {str(r["obsid"]): (r.get("obs_collection", ""), r.get("provenance_name", "")) for r in rows}
-            products = _mast(client, {"service": "Mast.Caom.Products", "format": "json",
-                                      "params": {"obsid": ",".join(str(r["obsid"]) for r in rows)}}) if rows else []
+            # Keep only SPOC / QLP / TESS-SPOC rows before querying product lists, and batch obsids to avoid URL/POST bloat.
+            dv_rows = [
+                r for r in rows
+                if str(r.get("obs_collection") or "").upper() == "TESS"
+                or str(r.get("provenance_name") or "").upper() in {"SPOC", "QLP", "TESS-SPOC"}
+            ] or rows
+            prov_by_obsid = {str(r["obsid"]): (r.get("obs_collection", ""), r.get("provenance_name", "")) for r in dv_rows}
+            products: list[dict] = []
+            obsids = [str(r["obsid"]) for r in dv_rows if r.get("obsid") is not None]
+            for i in range(0, len(obsids), 40):
+                batch = obsids[i : i + 40]
+                products.extend(_mast(client, {"service": "Mast.Caom.Products", "format": "json",
+                                               "params": {"obsid": ",".join(batch)}}))
     except (httpx.HTTPError, ValueError) as exc:
         return (
             _failed("MAST", exc)

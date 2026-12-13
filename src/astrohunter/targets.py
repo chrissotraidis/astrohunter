@@ -7,6 +7,7 @@ years later, so many orbits fit. Each later TESS sector is a chance to test one 
 from __future__ import annotations
 
 import csv
+import functools
 import io
 from pathlib import Path
 
@@ -16,7 +17,8 @@ DUOTRANSITS = Path(__file__).with_name("catalogues") / "hawthorn2024_duotransits
 SOURCE = "Hawthorn et al. 2024, MNRAS (arXiv:2310.17268), Table A2"
 
 
-def duotransits() -> list[dict]:
+@functools.lru_cache(maxsize=1)
+def _duotransits_cached() -> tuple[dict, ...]:
     text = "".join(line for line in DUOTRANSITS.read_text(encoding="utf-8").splitlines(keepends=True) if not line.startswith("#"))
     rows = []
     for r in csv.DictReader(io.StringIO(text)):
@@ -24,7 +26,38 @@ def duotransits() -> list[dict]:
                      "sectors": [int(r["sector1"]), int(r["sector2"])], "depth_ppt": float(r["depth1_ppt"]),
                      "duration_hours": float(r["duration_hours"]),
                      "later_sectors": [int(s) for s in r["later_sectors"].split()], "known_planet_host": r["known_planet_host"] == "True"})
-    return rows
+    return tuple(rows)
+
+
+@functools.lru_cache(maxsize=1)
+def _duotransits_by_tic() -> dict[str, dict]:
+    return {r["tic"]: r for r in _duotransits_cached()}
+
+
+def duotransits() -> list[dict]:
+    return [
+        {
+            **r,
+            "dips_btjd": list(r["dips_btjd"]),
+            "sectors": list(r["sectors"]),
+            "later_sectors": list(r["later_sectors"]),
+        }
+        for r in _duotransits_cached()
+    ]
+
+
+def duotransit_raw(tic: str) -> dict | None:
+    """Lightweight Hawthorn 2024 duotransit lookup without running full orbit evaluation."""
+    clean = str(tic).removeprefix("TIC").strip()
+    row = _duotransits_by_tic().get(clean)
+    if row is None:
+        return None
+    return {
+        **row,
+        "dips_btjd": list(row["dips_btjd"]),
+        "sectors": list(row["sectors"]),
+        "later_sectors": list(row["later_sectors"]),
+    }
 
 
 def reveal_worth_summary(
@@ -84,7 +117,7 @@ def reveal_worth_summary(
 
 def duotransit(tic: str) -> dict | None:
     from . import dossier
-    row = next((r for r in duotransits() if r["tic"] == str(tic).removeprefix("TIC").strip()), None)
+    row = duotransit_raw(tic)
     if row is None:
         return None
     worth = reveal_worth_summary(row)
@@ -95,12 +128,24 @@ def duotransit(tic: str) -> dict | None:
 
 def _enrich_suggestion(item: dict) -> dict:
     """Enrich one two-dip suggestion with live MAST coverage (incl. S61–S69) and Item 3/5 dossier & spoiler info."""
+    import concurrent.futures
     from . import dossier, orbits
 
     tic = item["tic"]
     out = dict(item)
 
-    cov = orbits.fetch_star_coverage(tic)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        f_cov = pool.submit(orbits.fetch_star_coverage, tic)
+        f_known = pool.submit(dossier.whats_known, f"TIC {tic}", apply_spoiler_guard=True)
+        try:
+            cov = f_cov.result()
+        except Exception:
+            cov = {"status": "failed"}
+        try:
+            known = f_known.result()
+        except Exception:
+            known = {"status": "failed"}
+
     if cov.get("status") == "found":
         worth = reveal_worth_summary(
             item,
@@ -112,7 +157,6 @@ def _enrich_suggestion(item: dict) -> dict:
         out["existing_sectors_count"] = len(cov["existing"])
         out["coverage_source"] = "mast_live"
 
-    known = dossier.whats_known(f"TIC {tic}", apply_spoiler_guard=True)
     if known.get("status") == "found":
         cks = known.get("checks") or {}
         dv = cks.get("dv_reports") or {}
