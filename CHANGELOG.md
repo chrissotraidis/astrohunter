@@ -4,6 +4,8 @@ What changed in each version of AstroHunter, newest first. Versions follow [Sema
 
 ## 0.5.0, 11 December 2026
 
+- The Mac installer looks for full Xcode when the standalone tools are selected. The app bundles LICENSE and NOTICE. The release script checks for a Developer ID Application signature and writes a SHA-256 checksum for the disk image.
+
 Verification as the product (`WAVE_LOOP`, `W1`–`W10`): G1–G8 stage gates, paired control queries, statistical nulls, Roman WFI, second-epoch archival precovery, Gaia DR4, SPHEREx DR1, DESI, LoTSS/RACS radio, human-gated Skydex/ADES/SARC/TNS writers, and Mac Verification UI.
 
 - **Verification gate engine (G1–G8).** Added `verify.py` with three-state gate outcomes (`passed`, `failed`, `untested`), TAI-vs-UTC 37 s calibration guard (G1), dated corrections (`case/corrections.json`), exclusions (`case/excluded.json`), egress & query logging with per-run candidate cap (default 25, `case/egress.json`), and single-source-of-truth Markdown verification reports separating measured from inferred quantities.

@@ -14,7 +14,11 @@ say "Checking this Mac"
 major=$(sw_vers -productVersion | cut -d. -f1)
 [ "$major" -ge 14 ] || fail "AstroHunter needs macOS 14 or later; this Mac has $(sw_vers -productVersion)."
 [ "$(uname -m)" = arm64 ] || echo "This Mac is not Apple silicon. AstroHunter is built and tested on Apple silicon."
-xcrun --find swift >/dev/null 2>&1 || fail "Xcode's command line tools are needed. Run: xcode-select --install, then run this again."
+# The standalone Command Line Tools can include Swift without the SwiftUI macros.
+if ! xcrun --find xcodebuild >/dev/null 2>&1 && [ -d /Applications/Xcode.app/Contents/Developer ]; then
+  export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+fi
+xcodebuild -version >/dev/null 2>&1 || fail "Install Xcode from the App Store and open it once to finish setup. Then run ./install.sh again."
 UV=$(command -v uv || true)
 [ -n "$UV" ] || [ ! -x "$HOME/.local/bin/uv" ] || UV="$HOME/.local/bin/uv"
 if [ -z "$UV" ]; then

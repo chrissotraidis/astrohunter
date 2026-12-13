@@ -511,3 +511,13 @@ Added bounded partition samples for NEOWISE and ZTF DR24. Corrected Roman and SP
 ### 2026-12-11 · Portable Windows preview
 
 [P27](PARITY_LOOP.md) adds a private x64 ZIP with Python, Tk and locked packages. The offline check exercises project startup and exports. Windows launch remains open.
+
+### 2026-12-12 · Mac release check
+
+The standalone Command Line Tools reported a missing SwiftUIMacros plugin. The installer now checks for Xcode and uses the app in Applications if the standalone tools are selected. The Mac bundle includes LICENSE and NOTICE. The release script checks the signing identity and writes a SHA-256 file after signing and any stapling.
+
+On this Mac, 186 offline tests, 19 live tests and 45 Swift tests passed with the desktop and render checks enabled. The tool server listed 79 tools. The separate NEOWISE TAP probe timed out once and returned three rows on retry. Lasair lacked a token. The dependency audit found no known issues in the packages it could check. Four history scan hits were settings names.
+
+Blind run 2026-12-12-1936 found 7/8, missed 0/8, falsely promoted 0/3 and abstained on 4/12. The saved baseline was 8/8, 0/8, 1/3 and 2/12. The 500 ppm injection and quiet control stayed within the noise. No failed cases, human reviews or changes to the screen or baseline.
+
+A fresh home reached sign-in. Separately, an isolated copy opened Home, all five project tabs, the WISE viewer, Toolbox, New project, Settings and the blind test sheet at 1440 × 900 and 1280 × 800. A direct local model request returned a reply. Still open are a signed-in first search, the full manual press-through, Developer ID signing, notarization, a downloaded update and native Windows checks. The Windows ZIP passed checksum and archive integrity checks on macOS.

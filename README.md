@@ -46,11 +46,11 @@ AstroHunter puts an AI agent to work on that data, on your own ChatGPT or Claude
 
 ## Install
 
-You need a Mac with **macOS 14 or later on Apple silicon**, and three free things:
+The app targets **macOS 14 or later on Apple silicon**. Building from source also requires a Mac that can run the build tools. We tested with Xcode 27.2.
 
 | What | How to get it |
 |---|---|
-| Xcode's command line tools | `xcode-select --install` |
+| Xcode | Install the full app from the Mac App Store and open it once. The standalone Command Line Tools can lack the SwiftUI macros needed to build AstroHunter. |
 | uv, which runs AstroHunter's tools | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
 | An AI model | A ChatGPT account (any plan with Codex), an OpenAI API key, or Claude Code |
 
@@ -144,6 +144,8 @@ These rules live in the tools, so they hold whichever model is running.
 AstroHunter cannot confirm a planet or a brown dwarf. That takes telescope time and spectra. It can show that a find is worth a closer look, with the evidence to back it. Its accuracy on stars nobody has studied is not measured. The blind tests report what it finds and misses on known cases.
 
 **Test it blind** shows which counts fell below the saved baseline after review or when you choose to see the score. [Run the same comparison from the command line](docs/QA.md#compare-a-fresh-blind-run). It keeps separate runs even when they finish in the same minute. A case takes one signed answer. A partial run or a failed archive check cannot replace the baseline. Only the desktop connection offers scorecard review, baseline changes, practice, second opinions and target decisions.
+
+In the 0.5.0 check on 12 December 2026, the screen found 7 of 8 signals and promoted none of the 3 negative controls. It abstained on 4 of 12 cases, including the faintest injected dip (500 parts per million). The [saved baseline](docs/loops/BUILD_LOOP.md#2026-12-12--mac-release-check) found all 8 signals and abstained twice. Treat a weak signal marked **within the noise** as unresolved.
 
 **Data → Report follow-up** keeps a local history of past submissions, replies and observations. Choose a report version and write a note. The app saves the report name and SHA-256 with your name and the time. If a report changes, choose the earlier version to log a reply to it. Enter a reason to undo your own latest entry on that version. These notes travel with a handover. Nothing is sent.
 
@@ -260,7 +262,7 @@ Yes. Send the project folder, or Data, Export project for a zip with the archive
 
 | What you see | What to do |
 |---|---|
-| The installer says uv or Xcode's tools are missing | Install them as shown under Install, then run `./install.sh` again |
+| The installer cannot find uv or Xcode, or Swift reports a missing SwiftUIMacros plugin | Follow [Install](#install) and run `./install.sh` again. The installer can use Xcode in Applications without changing your system settings. |
 | "Engine not running" in the sidebar | Settings, Account and models, Restart. The first start downloads the Codex engine, which needs the internet |
 | A check says "could not check" | The archive did not answer. It stays open, never counts as nothing found, and Run the checks tries again |
 | The sky map stays blank | It loads its images from CDS over the internet. The Where TESS looked map works offline |
@@ -304,7 +306,7 @@ flowchart LR
 ~~~sh
 uv sync
 uv run pytest -q                 # the tools, offline
-cd app && swift test             # the app
+swift test --package-path app    # the app
 app/scripts/bundle.sh            # build app/build/AstroHunter.app
 app/scripts/test-copy.sh         # a copy with its own settings and projects, to run beside the real one
 app/scripts/qa.sh                # every check in one command
