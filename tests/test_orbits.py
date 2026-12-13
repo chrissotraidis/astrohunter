@@ -121,3 +121,29 @@ def test_sector_test_plan_includes_cycle5_and_explains_exclusions():
     assert by_sec[90]["included"] is False and by_sec[90]["orbits_blocked_count"] == 1
     assert by_sec[90]["orbits_blocked"][0]["window_status"] == "quality_flagged"
 
+
+def test_orbit_timeline_builds_rows_bands_and_respects_held_back():
+    cov = [
+        {"sector": 12, "start_btjd": 1620.0, "stop_btjd": 1645.0, "role": "existing"},
+        {"sector": 65, "start_btjd": 3068.7, "stop_btjd": 3096.6, "role": "later", "has_light_curve": True},
+    ]
+    tl = server.orbit_timeline(
+        first_dip_btjd=1402.3,
+        second_dip_btjd=2077.3,
+        min_period_days=200.0,
+        coverage_json=json.dumps(cov),
+    )
+    assert tl["status"] == "found"
+    assert len(tl["sectors"]) == 2
+    by_n = {r["cycles"]: r for r in tl["rows"]}
+    assert by_n[2]["state"] == "testable_now"
+    assert by_n[1]["state"] == "not_testable_yet"
+    assert by_n[3]["state"] == "ruled_out"
+    # Held-back S65 dot must NOT be openable before reveal
+    s65_dots = [d for d in by_n[2]["dots"] if d["sector"] == 65]
+    assert len(s65_dots) == 1 and s65_dots[0]["state"] == "testable_now" and s65_dots[0]["openable"] is False
+    # Known discovery dips are always openable
+    known_dots = [d for d in by_n[2]["dots"] if d["state"] == "known_dip"]
+    assert len(known_dots) == 2 and all(d["openable"] for d in known_dots)
+
+

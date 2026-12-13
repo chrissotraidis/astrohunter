@@ -175,8 +175,17 @@ Branch: `codex/useful-and-interactive`
     - TIC 25194908: S3 (142 pts, 5.60 ppt, offset 0.18 px) and S28 (220 pts, 6.13 ppt, offset 0.54 px).
 
 ### 12. Orbit timeline view
-- Status: `[ ]` Pending
+- Status: `[x]` Done
 - Requirement: One row per orbit; dots for predicted dips; shading for when TESS was or will be watching; colours for ruled out / testable now / not testable yet. Clicking a dot opens that window's light curve.
+- Plan:
+  - Files: `src/astrohunter/orbits.py`, `src/astrohunter/server.py`, `app/Sources/AstroHunter/OrbitTimelineView.swift`, `app/Sources/AstroHunter/Star.swift`, `app/Sources/AstroHunter/ToolGuide.swift`, `tests/test_fake_engine.py`, `tests/test_orbits.py`, `app/Tests/AstroHunterTests/BasicsTests.swift`.
+  - Add `orbits.orbit_timeline(...)` + MCP tool `orbit_timeline` returning TESS watching bands (`existing`/`later`/`planned`), per-orbit rows (`ruled_out`, `testable_now`, `not_testable_yet`), and predicted dip dots with `openable` flags honoring predict-then-reveal.
+  - Create `OrbitTimelineView.swift` rendering one row per orbit with shaded TESS coverage bands, colour+icon-coded dots, surviving/all filter, and click-to-open-window callback wired into `StarView` (`chosen = btjd`).
+  - Verify: Python + Swift unit tests, `test_app_spacing.py`, `swift build`, and live `orbit_timeline` calls against TIC 349091983 and TIC 25194908.
+- Done:
+  - Added `orbits.orbit_timeline(...)` and exposed `orbit_timeline` MCP tool in `server.py` and `ToolGuide.swift` (88 shared tools).
+  - Created `app/Sources/AstroHunter/OrbitTimelineView.swift` (`OrbitTimelineData` + `OrbitTimelineView`) and wired it into `StarView` (`Star.swift`) so clicking an openable dot sets `chosen = btjd` to open that window's light curve, while held-back unrevealed dots stay closed with an explanation.
+  - Verified: Python tests (`tests/test_orbits.py`, `test_app_spacing.py`, `test_fake_engine.py`: 9 passed), Swift test (`testOrbitTimelineDataParsesRowsBandsAndStates` passed), and live `orbit_timeline` on TIC 349091983 (44 sectors, 0 testable_now / 1 not_testable_yet / 53 ruled_out) and TIC 25194908 (43 sectors, 1 testable_now / 1 not_testable_yet / 65 ruled_out).
 
 ### 13. Sky image of nearby stars
 - Status: `[ ]` Pending

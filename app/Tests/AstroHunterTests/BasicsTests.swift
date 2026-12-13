@@ -666,4 +666,34 @@ extension BasicsTests {
         XCTAssertEqual(AppState.ArchiveProbe.reason(error: URLError(.notConnectedToInternet)), "This Mac is offline")
         XCTAssertTrue(ToolGuide.allSources.contains(where: { $0.name == "Skydex" }))
     }
+
+    func testOrbitTimelineDataParsesRowsBandsAndStates() throws {
+        let json: JSON = [
+            "time_range_btjd": [1380.0, 3900.0],
+            "sectors": [
+                ["sector": 3, "start_btjd": 1382.0, "stop_btjd": 1409.4, "role": "existing"],
+                ["sector": 65, "start_btjd": 3068.7, "stop_btjd": 3096.6, "role": "later"],
+            ],
+            "counts": ["testable_now": 1, "not_testable_yet": 1, "ruled_out": 1],
+            "rows": [
+                [
+                    "cycles": 2,
+                    "period_days": 337.49,
+                    "state": "testable_now",
+                    "reason": "Testable in S65",
+                    "dots": [
+                        ["time_btjd": 1402.3, "sector": 3, "state": "known_dip", "openable": true],
+                        ["time_btjd": 3089.8, "sector": 65, "state": "testable_now", "openable": false],
+                    ],
+                ]
+            ],
+        ]
+        let parsed = try XCTUnwrap(OrbitTimelineData.parse(json))
+        XCTAssertEqual(parsed.sectors.count, 2)
+        XCTAssertEqual(parsed.rows.count, 1)
+        XCTAssertEqual(parsed.testableNowCount, 1)
+        XCTAssertEqual(parsed.rows[0].dots.count, 2)
+        XCTAssertTrue(parsed.rows[0].dots[0].openable)
+        XCTAssertFalse(parsed.rows[0].dots[1].openable)
+    }
 }

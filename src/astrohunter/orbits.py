@@ -623,3 +623,133 @@ def sector_orbit_plan(
         "sectors": sector_rows,
         "surviving_orbits": surviving,
     }
+
+
+def orbit_timeline(
+    first_dip_btjd: float,
+    second_dip_btjd: float,
+    *,
+    min_period_days: float = 10.0,
+    max_period_days: float = 0.0,
+    duration_hours: float = 4.0,
+    existing_coverage: list[dict] | None = None,
+    later_coverage: list[dict] | None = None,
+    opened_sectors: set[int] | None = None,
+    max_orbits: int = 24,
+) -> dict:
+    """Structured data for the interactive Orbit Timeline view:
+    one row per orbit, dots for predicted dips, shaded TESS watching bands, and three colours
+    (`ruled_out`, `testable_now`, `not_testable_yet`). Clicking a dot opens its light curve only
+    when `openable` is True (respecting predict-then-reveal for held-back sectors)."""
+    ev = evaluate_orbits(
+        first_dip_btjd,
+        second_dip_btjd,
+        min_period_days=min_period_days,
+        max_period_days=max_period_days,
+        duration_hours=duration_hours,
+        existing_coverage=existing_coverage,
+        later_coverage=later_coverage or [],
+    )
+
+    all_sectors: list[dict] = []
+    for s in existing_coverage or []:
+        all_sectors.append({
+            "sector": int(s["sector"]),
+            "start_btjd": round(float(s["start_btjd"]), 3),
+            "stop_btjd": round(float(s["stop_btjd"]), 3),
+            "role": "existing",
+            "has_light_curve": bool(s.get("has_light_curve", True)),
+        })
+    for s in later_coverage or []:
+        all_sectors.append({
+            "sector": int(s["sector"]),
+            "start_btjd": round(float(s["start_btjd"]), 3),
+            "stop_btjd": round(float(s["stop_btjd"]), 3),
+            "role": "later",
+            "has_light_curve": bool(s.get("has_light_curve", True)),
+        })
+    all_sectors.sort(key=lambda x: x["start_btjd"])
+
+    t_min = min([first_dip_btjd - 20.0] + [s["start_btjd"] for s in all_sectors])
+    t_max = max([second_dip_btjd + 60.0] + [s["stop_btjd"] for s in all_sectors])
+    # Extend timeline slightly into future TESS window (~200 d beyond last observed sector) for "will be watching" context.
+    t_end = t_max + 120.0
+
+    opened = set(opened_sectors or ())
+    if not opened:
+        # Discovery dip sectors are always openable
+        for s in all_sectors:
+            if s["role"] == "existing" and (
+                s["start_btjd"] <= first_dip_btjd <= s["stop_btjd"]
+                or s["start_btjd"] <= second_dip_btjd <= s["stop_btjd"]
+            ):
+                opened.add(s["sector"])
+
+    status_rank = {"possible": 0, "untestable": 1, "ruled_out": 2}
+    ordered = sorted(ev["orbits"], key=lambda o: (status_rank.get(o["status"], 9), o["cycles"]))
+
+    def _find_sector(t: float) -> dict | None:
+        for s in all_sectors:
+            if s["start_btjd"] <= t <= s["stop_btjd"]:
+                return s
+        return None
+
+    rows: list[dict] = []
+    for orb in ordered[:max_orbits]:
+        cycles = int(orb["cycles"])
+        period = float(orb["period_days"])
+        row_state = {
+            "possible": "testable_now",
+            "untestable": "not_testable_yet",
+            "ruled_out": "ruled_out",
+        }[orb["status"]]
+        ruled_times = {round(h["time_btjd"], 2) for h in orb.get("ruled_out_by") or []}
+        later_by_time = {round(w["time_btjd"], 2): w for w in orb.get("later_windows") or []}
+
+        dots: list[dict] = []
+        for t_pred in lightcurves.windows_in(first_dip_btjd, second_dip_btjd, cycles, t_min, t_end):
+            is_known = abs(t_pred - first_dip_btjd) <= 0.5 or abs(t_pred - second_dip_btjd) <= 0.5
+            sec_obj = _find_sector(t_pred)
+            sec_num = sec_obj["sector"] if sec_obj else None
+            t_key = round(t_pred, 2)
+            if is_known:
+                dot_state = "known_dip"
+                openable = True
+            elif t_key in ruled_times:
+                dot_state = "ruled_out"
+                openable = sec_num in opened
+            elif t_key in later_by_time:
+                lw = later_by_time[t_key]
+                dot_state = "testable_now" if lw["testable"] else "not_testable_yet"
+                openable = sec_num in opened
+            else:
+                dot_state = "not_testable_yet"
+                openable = False
+            dots.append({
+                "time_btjd": round(t_pred, 5),
+                "sector": sec_num,
+                "state": dot_state,
+                "openable": openable,
+            })
+
+        rows.append({
+            "cycles": cycles,
+            "period_days": period,
+            "state": row_state,
+            "reason": orb["reason"],
+            "testable_sectors": orb["testable_sectors"],
+            "dots": dots,
+        })
+
+    return {
+        "time_range_btjd": [round(t_min, 2), round(t_end, 2)],
+        "known_dips_btjd": [round(first_dip_btjd, 5), round(second_dip_btjd, 5)],
+        "sectors": all_sectors,
+        "counts": {
+            "total": ev["count"],
+            "testable_now": ev["possible_count"],
+            "not_testable_yet": ev["untestable_count"],
+            "ruled_out": ev["ruled_out_count"],
+        },
+        "rows": rows,
+    }

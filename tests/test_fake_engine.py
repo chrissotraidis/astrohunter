@@ -63,7 +63,7 @@ def test_the_apps_own_tool_calls_reach_the_real_tools(engine):
     """Listing the tools and calling one go to the tool server itself, started as the engine starts it."""
     servers = engine.ask("mcpServerStatus/list", wait=120)["data"]
     assert [s["name"] for s in servers] == ["astrohunter"]
-    assert len(servers[0]["tools"]) == 87 and "find_target" in servers[0]["tools"]   # the astronomy tools, and no others
+    assert len(servers[0]["tools"]) == 88 and "find_target" in servers[0]["tools"]   # the astronomy tools, and no others
     thread = engine.ask("thread/start", {"ephemeral": True, "approvalPolicy": "never"})["thread"]["id"]
     out = engine.ask("mcpServer/tool/call", {"threadId": thread, "server": "astrohunter", "tool": "two_dip_orbits", "arguments": {"first_dip_btjd": 2261.124, "second_dip_btjd": 2993.842}}, wait=120)
     assert not out.get("isError") and "732.718" in out["content"][0]["text"]

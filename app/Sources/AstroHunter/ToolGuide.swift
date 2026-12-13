@@ -99,6 +99,7 @@ enum ToolGuide {
              image: nil, flow: "screen",
              tools: [Tool(name: "two_dip_orbits", title: "List the orbits", does: "Lists every orbit that fits a whole number of cycles between two dips, marking ruled-out, possible, and untestable orbits against TESS coverage."),
                      Tool(name: "sector_test_plan", title: "What each sector can test", does: "Lists every later TESS sector (including 61–69), which surviving orbits it tests, gap/flag hits, and why any sector is excluded."),
+                     Tool(name: "orbit_timeline", title: "Orbit timeline", does: "Builds one row per orbit with predicted dip dots, TESS watching shading, and ruled-out / testable-now / not-testable-yet status."),
                      Tool(name: "save_transit_prediction", title: "Save a dip prediction", does: "Saves the windows an orbit predicts in the held-back sectors, sealed before they are opened."),
                      Tool(name: "save_motion_prediction", title: "Save a motion prediction", does: "Fits a straight track through earlier seasons and saves where the point should be in a held-back one.")]),
         Pack(title: "Reveal and measure", short: "Reveal", icon: "eye",

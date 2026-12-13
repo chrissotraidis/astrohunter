@@ -318,6 +318,88 @@ def sector_test_plan(
     return {"status": "found", "tic": clean_tic, **plan}
 
 
+@tool
+def orbit_timeline(
+    tic: str = "",
+    first_dip_btjd: float | None = None,
+    second_dip_btjd: float | None = None,
+    duration_hours: float | None = None,
+    min_period_days: float = 10.0,
+    max_orbits: int = 24,
+    project: str = "",
+    coverage_json: str = "",
+) -> dict:
+    """Data for the interactive Orbit Timeline view: one row per orbit with predicted dip dots, TESS watching
+    sector shading, and colours for ruled_out / testable_now / not_testable_yet. Respects held-back sectors."""
+    from . import orbits
+
+    clean_tic = tic.removeprefix("TIC").strip()
+    p = Project(project).check() if project.strip() else None
+    opened_sectors: set[int] = set()
+    if p is not None:
+        t = case.target(p) or {}
+        clean_tic = clean_tic or str((t.get("ids") or {}).get("TIC") or "")
+        opened_ids = {oid for r in case.reveals(p) for oid in r.get("opened") or []}
+        for o in case.observations(p):
+            if o.get("instrument") == "TESS" and o.get("sector") is not None:
+                if (not o.get("held_back")) or (o["id"] in opened_ids):
+                    opened_sectors.add(int(o["sector"]))
+        if first_dip_btjd is None or second_dip_btjd is None:
+            for pred in case.predictions(p):
+                dips = (pred.get("basis") or {}).get("dips_btjd")
+                if isinstance(dips, list) and len(dips) == 2:
+                    first_dip_btjd, second_dip_btjd = float(dips[0]), float(dips[1])
+                    if duration_hours is None:
+                        duration_hours = float((pred.get("basis") or {}).get("duration_hours") or 4.0)
+                    break
+
+    duot = targets.duotransit(clean_tic) if clean_tic else None
+    if first_dip_btjd is None or second_dip_btjd is None:
+        if duot:
+            first_dip_btjd, second_dip_btjd = duot["dips_btjd"]
+            if duration_hours is None:
+                duration_hours = duot["duration_hours"]
+        else:
+            raise ValueError("Provide first_dip_btjd and second_dip_btjd, a duotransit TIC, or a transit project.")
+    dur = float(duration_hours if duration_hours is not None else 4.0)
+
+    existing_cov: list[dict] = []
+    later_cov: list[dict] = []
+    if coverage_json.strip():
+        raw_cov = json.loads(coverage_json)
+        existing_cov = [c for c in raw_cov if c.get("role", "existing") == "existing"]
+        later_cov = [c for c in raw_cov if c.get("role") == "later"]
+    elif p is not None:
+        pcov = orbits.project_coverage(p)
+        existing_cov = list(pcov["existing"])
+        later_cov = list(pcov["later"])
+        if clean_tic:
+            t = case.target(p) or {}
+            mcov = orbits.fetch_star_coverage(clean_tic, t.get("ra_deg"), t.get("dec_deg"))
+            if mcov["status"] == "found":
+                known_ex = {c["sector"] for c in existing_cov}
+                known_la = {c["sector"] for c in later_cov}
+                existing_cov += [c for c in mcov["existing"] if c["sector"] not in known_ex]
+                later_cov += [c for c in mcov["later"] if c["sector"] not in known_la]
+    elif clean_tic:
+        mcov = orbits.fetch_star_coverage(clean_tic)
+        if mcov["status"] == "found":
+            existing_cov = mcov["existing"]
+            later_cov = mcov["later"]
+
+    tl = orbits.orbit_timeline(
+        float(first_dip_btjd),
+        float(second_dip_btjd),
+        min_period_days=min_period_days,
+        duration_hours=dur,
+        existing_coverage=existing_cov,
+        later_coverage=later_cov,
+        opened_sectors=opened_sectors,
+        max_orbits=max_orbits,
+    )
+    return {"status": "found", "tic": clean_tic, **tl}
+
+
 def _archive_file(p: Project, observation: dict):
     return p.path("data", "archive", observation["product"])
 
