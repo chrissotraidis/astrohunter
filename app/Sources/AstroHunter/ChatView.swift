@@ -206,8 +206,332 @@ private enum Block: Identifiable {
     }
 }
 
+/// Pure scroll-following state machine for the streaming chat view.
+/// Auto-scrolls only while pinned near the bottom (within 40 pt); any upward scroll pauses immediately
+/// and preserves top-anchored position as new output streams in, showing a "Jump to latest" button.
+struct ChatScrollState: Equatable {
+    static let bottomThreshold: CGFloat = 40
+
+    var isPaused = false
+    var lastTopOffset: CGFloat = 0
+    var lastContentHeight: CGFloat = 0
+    var lastViewportHeight: CGFloat = 0
+    var isProgrammaticScroll = false
+
+    var shouldAutoScroll: Bool { !isPaused }
+    var showJumpToLatest: Bool { isPaused }
+
+    /// Update state from the current scroll viewport geometry.
+    /// `topOffset` is distance from the top of the document (0 at top, `max(0, contentHeight - viewportHeight)` at bottom).
+    mutating func updateViewport(
+        topOffset: CGFloat,
+        contentHeight: CGFloat,
+        viewportHeight: CGFloat,
+        userInitiated: Bool
+    ) {
+        let maxOffset = max(0, contentHeight - viewportHeight)
+        let clampedTop = min(max(0, topOffset), maxOffset)
+        let distanceFromBottom = max(0, maxOffset - clampedTop)
+
+        if maxOffset <= 1 {
+            isPaused = false
+            isProgrammaticScroll = false
+            lastTopOffset = 0
+            lastContentHeight = contentHeight
+            lastViewportHeight = viewportHeight
+            return
+        }
+
+        let scrolledUp = clampedTop < lastTopOffset - 1.0
+        let scrolledDown = clampedTop > lastTopOffset + 1.0
+        let contentGrew = contentHeight > lastContentHeight + 0.5
+
+        if isProgrammaticScroll {
+            if distanceFromBottom <= Self.bottomThreshold {
+                isProgrammaticScroll = false
+                isPaused = false
+            } else if userInitiated && (scrolledUp || (!contentGrew && !scrolledDown)) {
+                // User scrolled up or jumped away from bottom during a programmatic scroll: pause immediately.
+                isProgrammaticScroll = false
+                isPaused = true
+            }
+            lastTopOffset = clampedTop
+            lastContentHeight = contentHeight
+            lastViewportHeight = viewportHeight
+            return
+        }
+
+        if scrolledUp && distanceFromBottom > 1.0 {
+            // Immediate pause on any upward scroll (wheel, trackpad, keyboard, scrollbar drag).
+            isPaused = true
+        } else if userInitiated && distanceFromBottom > Self.bottomThreshold {
+            // User moved viewport away from bottom (e.g. scrollbar thumb drag or keyboard jump).
+            isPaused = true
+        } else if !contentGrew && distanceFromBottom > Self.bottomThreshold {
+            // Viewport sits away from bottom without content growth driving it.
+            isPaused = true
+        } else if distanceFromBottom <= Self.bottomThreshold {
+            if scrolledDown || !isPaused || distanceFromBottom <= 1.0 {
+                isPaused = false
+            }
+        }
+
+        lastTopOffset = clampedTop
+        lastContentHeight = contentHeight
+        lastViewportHeight = viewportHeight
+    }
+
+    /// Called when new streaming text or items arrive. Returns true if the view should scroll to the latest item.
+    mutating func onContentStreamed() -> Bool {
+        guard shouldAutoScroll else { return false }
+        isProgrammaticScroll = true
+        return true
+    }
+
+    /// Resume auto-scroll and jump to the bottom.
+    mutating func jumpToLatest() {
+        isPaused = false
+        isProgrammaticScroll = true
+    }
+
+    /// Reset scroll state when switching to another thread.
+    mutating func resetForThread() {
+        isPaused = false
+        isProgrammaticScroll = true
+        lastTopOffset = 0
+        lastContentHeight = 0
+        lastViewportHeight = 0
+    }
+}
+
+/// Bridges an enclosing AppKit `NSScrollView` to `ChatScrollState` so wheel, trackpad, keyboard,
+/// and scrollbar drags are all tracked accurately without SwiftUI preference feedback loops.
+@MainActor
+final class ChatScrollController: ObservableObject {
+    var state = ChatScrollState()
+    @Published private(set) var showJumpToLatest = false
+    var isAttached: Bool { scrollView != nil }
+
+    private weak var scrollView: NSScrollView?
+    private var observers: [NSObjectProtocol] = []
+    private var programmaticDepth = 0
+
+    deinit {
+        for token in observers { NotificationCenter.default.removeObserver(token) }
+    }
+
+    private func syncPublished() {
+        let next = state.showJumpToLatest
+        guard next != showJumpToLatest else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.showJumpToLatest = self.state.showJumpToLatest
+        }
+    }
+
+    func attach(to scrollView: NSScrollView) {
+        if self.scrollView === scrollView { return }
+        detach()
+        self.scrollView = scrollView
+
+        let clipView = scrollView.contentView
+        clipView.postsBoundsChangedNotifications = true
+        scrollView.documentView?.postsFrameChangedNotifications = true
+
+        let nc = NotificationCenter.default
+        observers.append(nc.addObserver(forName: NSView.boundsDidChangeNotification, object: clipView, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.handleBoundsChange() }
+        })
+        if let doc = scrollView.documentView {
+            observers.append(nc.addObserver(forName: NSView.frameDidChangeNotification, object: doc, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.handleDocumentFrameChange() }
+            })
+        }
+        observers.append(nc.addObserver(forName: NSScrollView.willStartLiveScrollNotification, object: scrollView, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.handleBoundsChange(forceUser: true) }
+        })
+        observers.append(nc.addObserver(forName: NSScrollView.didLiveScrollNotification, object: scrollView, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.handleBoundsChange(forceUser: true) }
+        })
+
+        if state.isProgrammaticScroll {
+            scrollToBottomNow()
+            state.isProgrammaticScroll = false
+        } else {
+            handleBoundsChange(forceUser: false)
+        }
+    }
+
+    func detach() {
+        for token in observers { NotificationCenter.default.removeObserver(token) }
+        observers.removeAll()
+        scrollView = nil
+    }
+
+    /// Current top-anchored offset, content height, and viewport height from the attached `NSScrollView`.
+    func metrics() -> (topOffset: CGFloat, contentHeight: CGFloat, viewportHeight: CGFloat, isFlipped: Bool)? {
+        guard let scrollView, let docView = scrollView.documentView else { return nil }
+        let visible = scrollView.documentVisibleRect
+        let contentHeight = docView.bounds.height
+        let viewportHeight = visible.height
+        let isFlipped = docView.isFlipped
+        let topOffset: CGFloat = isFlipped ? visible.minY : max(0, contentHeight - visible.maxY)
+        return (topOffset, contentHeight, viewportHeight, isFlipped)
+    }
+
+    func handleBoundsChange(forceUser: Bool = false) {
+        guard let m = metrics() else { return }
+        let userInitiated = forceUser || programmaticDepth == 0
+        state.updateViewport(
+            topOffset: m.topOffset,
+            contentHeight: m.contentHeight,
+            viewportHeight: m.viewportHeight,
+            userInitiated: userInitiated
+        )
+        syncPublished()
+    }
+
+    func handleDocumentFrameChange() {
+        guard let scrollView, let m = metrics() else { return }
+        // Keep the top reading position stable in non-flipped coordinates if content grows while paused.
+        if state.isPaused && !m.isFlipped && m.contentHeight > state.lastContentHeight + 0.5 {
+            let maxOffset = max(0, m.contentHeight - m.viewportHeight)
+            let desiredTop = min(state.lastTopOffset, maxOffset)
+            let desiredMinY = max(0, m.contentHeight - desiredTop - m.viewportHeight)
+            programmaticDepth += 1
+            scrollView.contentView.setBoundsOrigin(NSPoint(x: scrollView.documentVisibleRect.minX, y: desiredMinY))
+            scrollView.reflectScrolledClipView(scrollView.contentView)
+            programmaticDepth -= 1
+            state.lastContentHeight = m.contentHeight
+            state.lastViewportHeight = m.viewportHeight
+            return
+        }
+        state.updateViewport(
+            topOffset: m.topOffset,
+            contentHeight: m.contentHeight,
+            viewportHeight: m.viewportHeight,
+            userInitiated: false
+        )
+        syncPublished()
+        // Ensure flipped document views stay pinned to the bottom while following live output.
+        if state.shouldAutoScroll && m.contentHeight > m.viewportHeight {
+            let maxOffset = max(0, m.contentHeight - m.viewportHeight)
+            if maxOffset - m.topOffset > 1 {
+                scrollToBottomNow()
+            }
+        }
+    }
+
+    /// Scroll the attached `NSScrollView` synchronously to the bottom.
+    func scrollToBottomNow() {
+        guard let scrollView, let docView = scrollView.documentView else { return }
+        let visible = scrollView.documentVisibleRect
+        let docHeight = docView.bounds.height
+        let targetY: CGFloat = docView.isFlipped ? max(0, docHeight - visible.height) : 0
+        programmaticDepth += 1
+        scrollView.contentView.setBoundsOrigin(NSPoint(x: visible.minX, y: targetY))
+        scrollView.reflectScrolledClipView(scrollView.contentView)
+        programmaticDepth -= 1
+        handleBoundsChange()
+    }
+
+    func followIfActive(proxy: ScrollViewProxy) {
+        guard state.onContentStreamed() else { return }
+        scrollToBottom(proxy: proxy)
+    }
+
+    func jumpToLatest(proxy: ScrollViewProxy) {
+        state.jumpToLatest()
+        showJumpToLatest = false
+        scrollToBottom(proxy: proxy)
+    }
+
+    func resetForThread(proxy: ScrollViewProxy) {
+        state.resetForThread()
+        showJumpToLatest = false
+        scrollToBottom(proxy: proxy)
+    }
+
+    private func scrollToBottom(proxy: ScrollViewProxy) {
+        programmaticDepth += 1
+        proxy.scrollTo("end", anchor: .bottom)
+        programmaticDepth -= 1
+        scrollToBottomNow()
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            if self.state.shouldAutoScroll {
+                self.scrollToBottomNow()
+            }
+            self.state.isProgrammaticScroll = false
+        }
+    }
+}
+
+/// Zero-size AppKit helper placed inside the chat `ScrollView` to locate and observe its `NSScrollView`.
+private struct ChatScrollObserver: NSViewRepresentable {
+    let controller: ChatScrollController
+
+    func makeNSView(context: Context) -> ObserverView {
+        let view = ObserverView()
+        view.onAttach = { [weak controller] scrollView in
+            MainActor.assumeIsolated { controller?.attach(to: scrollView) }
+        }
+        return view
+    }
+
+    func updateNSView(_ nsView: ObserverView, context: Context) {
+        nsView.attachIfPossible()
+    }
+
+    final class ObserverView: NSView {
+        var onAttach: ((NSScrollView) -> Void)?
+        private weak var attached: NSScrollView?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            attachIfPossible()
+        }
+
+        override func viewDidMoveToSuperview() {
+            super.viewDidMoveToSuperview()
+            attachIfPossible()
+        }
+
+        func attachIfPossible() {
+            // Walk up to find an enclosing NSScrollView first.
+            var cursor: NSView? = self
+            while let current = cursor {
+                if let sv = current as? NSScrollView {
+                    if attached !== sv {
+                        attached = sv
+                        onAttach?(sv)
+                    }
+                    return
+                }
+                cursor = current.superview
+            }
+            // Fallback: if placed as a sibling/background of ScrollView, inspect the nearest superview's subtree.
+            if let root = superview, let sv = Self.findScrollView(in: root) {
+                if attached !== sv {
+                    attached = sv
+                    onAttach?(sv)
+                }
+            }
+        }
+
+        private static func findScrollView(in view: NSView) -> NSScrollView? {
+            if let sv = view as? NSScrollView, sv.documentView != nil { return sv }
+            for sub in view.subviews {
+                if let found = findScrollView(in: sub) { return found }
+            }
+            return nil
+        }
+    }
+}
+
 private struct Messages: View {
     @EnvironmentObject var chat: ChatModel
+    @StateObject private var scroller = ChatScrollController()
 
     /// What the agent is on now: the step running, or else the step its plan marks in progress.
     private var working: String {
@@ -219,31 +543,57 @@ private struct Messages: View {
 
     var body: some View {
         ScrollViewReader { scroll in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 12) {
-                    ForEach(Block.group(chat.items, live: chat.running)) { block in
-                        switch block {
-                        case .item(let item): ChatRow(item: item)
-                        case .steps(_, let steps): StepGroup(steps: steps)
+            ZStack(alignment: .bottom) {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 12) {
+                        ForEach(Block.group(chat.items, live: chat.running)) { block in
+                            switch block {
+                            case .item(let item): ChatRow(item: item)
+                            case .steps(_, let steps): StepGroup(steps: steps)
+                            }
                         }
-                    }
-                    if chat.running {
-                        HStack(spacing: 8) {
-                            TransitIndicator()
-                            Text(working).font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.faint).lineLimit(1)
+                        if chat.running {
+                            HStack(spacing: 8) {
+                                TransitIndicator()
+                                Text(working).font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.faint).lineLimit(1)
+                            }
+                            .padding(.top, 2)
                         }
-                        .padding(.top, 2)
+                        Color.clear.frame(height: 10).id("end")
                     }
-                    Color.clear.frame(height: 10).id("end")
+                    .frame(maxWidth: 760, alignment: .leading)
+                    .padding(.horizontal, 20).padding(.top, 16)
+                    .frame(maxWidth: .infinity)
+                    .background(ChatScrollObserver(controller: scroller))
                 }
-                .frame(maxWidth: 760, alignment: .leading)
-                .padding(.horizontal, 20).padding(.top, 16)
-                .frame(maxWidth: .infinity)
+                .onChange(of: chat.active) { scroller.resetForThread(proxy: scroll) }
+                .onChange(of: chat.items.count) {
+                    if chat.items.last?.kind == .user {
+                        scroller.jumpToLatest(proxy: scroll)
+                    } else {
+                        scroller.followIfActive(proxy: scroll)
+                    }
+                }
+                .onChange(of: chat.items.last?.text) { scroller.followIfActive(proxy: scroll) }
+                .onChange(of: chat.running) { _, isRunning in
+                    if isRunning { scroller.followIfActive(proxy: scroll) }
+                }
+                .onAppear { scroller.resetForThread(proxy: scroll) }
+
+                if scroller.showJumpToLatest {
+                    Button { scroller.jumpToLatest(proxy: scroll) } label: {
+                        Label("Jump to latest", systemImage: "arrow.down")
+                    }
+                    .buttonStyle(SecondaryButton())
+                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.raised))
+                    .shadow(color: .black.opacity(0.28), radius: 6, y: 2)
+                    .padding(.bottom, 12)
+                    .help("Scroll to the latest output and resume auto-scroll")
+                    .accessibilityLabel("Jump to latest")
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+                }
             }
-            .defaultScrollAnchor(.bottom)
-            .onChange(of: chat.items.count) { scroll.scrollTo("end", anchor: .bottom) }
-            .onChange(of: chat.items.last?.text) { scroll.scrollTo("end", anchor: .bottom) }
-            .onAppear { scroll.scrollTo("end", anchor: .bottom) }
+            .animation(Motion.ease(0.14), value: scroller.showJumpToLatest)
         }
     }
 }
