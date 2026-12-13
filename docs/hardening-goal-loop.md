@@ -52,9 +52,17 @@ For each item H1–H7:
   - **Windows packaging & desktop offline checks (`uv run pytest -v tests/test_windows_package.py tests/test_desktop.py`)**: `6 passed, 1 skipped` in `0.93s` (`test_desktop_workflow` skipped because it requires a desktop Tk display; native Windows x64 `AstroHunter.cmd --check` requires a Windows host).
 
 ### H7 — Fresh `.app` bundles, full soak verification & final report
-- Status: `[ ]` Pending
+- Status: `[x]` Done
 - Goal: Rebuild `app/build/AstroHunter.app` and `app/build/AstroHunterTest.app` with all H1–H6 fixes, background smoke-launch `AstroHunterTest.app` cleanly, run `scripts/harness_soak.py --standard`, `app/scripts/qa.sh`, and `scripts/check_human_authors.sh`, and update `CHANGELOG.md` + this file's final report.
-- Done when: Fresh bundles pass smoke launch, every automated check passes, and all commits are clean on `codex/useful-and-interactive`.
+- Done: Rebuilt fresh release `app/build/AstroHunter.app` (`app/scripts/bundle.sh`) and `app/build/AstroHunterTest.app` (`app/scripts/test-copy.sh`); background smoke-launched `AstroHunterTest.app` (`open -g -n`), confirmed running and cleanly quit via AppleScript with zero crash; passed `uv run python scripts/harness_soak.py --standard` (4/4 stages, 75.1s; 202 MCP calls across 40 cycles, `p50=7.3 ms`, `p95=8.5 ms`, `rss_delta=+0.81 MB`; 10 fake-engine turns), `app/scripts/qa.sh` (`213 passed, 2 skipped, 19 deselected` Python; `69 executed, 2 skipped, 0 failures` Swift), and `scripts/check_human_authors.sh` (`Only people are credited.`).
+
+---
+
+## Final Summary
+All seven hardening & verification items (**H1–H7**) are complete and committed cleanly on `codex/useful-and-interactive` (not pushed; no PR opened):
+- **Performance & hygiene (H1–H3):** Shared keep-alive HTTP connection pool (`src/astrohunter/http_pool.py`), FITS single-open batching (`lightcurves.points_many`) + `PREVIEW_CACHE` 500 MB / 7-day auto-pruning, Swift `ChatModel` send-scope snapshotting + cancellable `refreshThreads()` + 30 ms streaming delta batching + `Media.cleanupTemporaryFrames()` + bounded `Setup.detect()` shell probes.
+- **Visual & live harness verification (H4–H6):** Rendered and inspected 2× Night-theme PNGs of all 5 new SwiftUI views (fixing `NearbySkyData.parse`, `.task` guards, and `ProjectProgressView` Stages 5–6); verified real live Codex (`gpt-6.1-terra` + macOS Seatbelt sandbox) and Claude Code (`2.1.281` `stream-json` + MCP) turns; ran isolated 12-case live blind scorecard (`found 7/8`, `missed 0/8`, `false_promotions 0/3`, `abstentions 4/12`, 0 failed checks), live survey probes (`8/10`; Lasair needs token, NEOWISE TAP timed out at 40s), optional science probe (optional envs not installed), and Windows/desktop offline tests (`6 passed, 1 skipped`).
+- **Fresh bundles & full QA (H7):** Fresh `AstroHunter.app` and `AstroHunterTest.app` built, smoke-launched cleanly, and verified with `harness_soak.py --standard`, `app/scripts/qa.sh`, and `scripts/check_human_authors.sh`.
 
 ---
 

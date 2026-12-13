@@ -293,7 +293,7 @@ Branch: `codex/useful-and-interactive`
 - **Authorship check:** `scripts/check_human_authors.sh` passed (`Only people are credited.`).
 
 ### Still Open / Follow-ups
-- **Manual interactive feel & visual check:** Interactive mouse-wheel/trackpad/scrollbar drag feel during live streaming and visual spacing inspection of `SuggestedStarsView`, `DipPreviewView`, `OrbitTimelineView`, `NearbyStarsSkyView`, and `ProjectProgressView` at 1280×800 / 1440×900 in the foreground app (not run headlessly to avoid hijacking cursor/focus).
-- **Live pytest marker & scorecard baseline:** Offline suite passed cleanly; `uv run pytest -m live` (19 live tests) and a fresh blind scorecard run (`src/astrohunter/scorecard.py`) were not re-run since scoring/prompts were unchanged, and can be run before opening a PR if desired.
+- **Hardening & verification follow-up (H1–H7):** Completed in `docs/hardening-goal-loop.md` (shared HTTP pool, FITS read grouping + preview cache pruning, Swift delta batching/send snapshot/Setup timeouts, 2× Night-theme offscreen PNG inspection & fixes for all 5 new views, real live Codex + Claude Code smoke turns, isolated 12-case live blind scorecard `found 7/8` / `missed 0/8` / `false_promotions 0/3`, live survey probes, fresh `AstroHunter.app` & `AstroHunterTest.app` rebuild + smoke launch, and full `harness_soak.py --standard` + `qa.sh` pass).
+- **Manual interactive feel check:** Interactive mouse-wheel/trackpad/scrollbar drag feel during live streaming in the foreground app (not driven headlessly to avoid hijacking cursor/focus).
 - **Optional opt-in null-result sharing:** Item 17 stays strictly local (`local_only=True`) until a sharing protocol/repository is explicitly approved by the user.
 - **Branch status:** All work is committed cleanly on `codex/useful-and-interactive` and has **not** been pushed or opened as a PR.
