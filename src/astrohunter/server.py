@@ -172,11 +172,75 @@ def tess_ffi(project: str, sector: int, year: int, day: int, filename: str = "")
 
 
 @tool
-def two_dip_orbits(first_dip_btjd: float, second_dip_btjd: float, min_period_days: float = 1.0, max_period_days: float = 0.0) -> dict:
-    """List every orbit that fits a whole number of cycles between two dips, in BTJD. A star with two dips allows many
-    orbits; each makes its own prediction. Needs no project."""
-    found = lightcurves.orbits(first_dip_btjd, second_dip_btjd, min_period_days, max_period_days)
-    return {"orbits": found, "count": len(found), "gap_days": second_dip_btjd - first_dip_btjd}
+def two_dip_orbits(
+    first_dip_btjd: float,
+    second_dip_btjd: float,
+    min_period_days: float = 1.0,
+    max_period_days: float = 0.0,
+    duration_hours: float = 4.0,
+    tic: str = "",
+    project: str = "",
+    coverage_json: str = "",
+    discovery_max_sector: int | None = None,
+) -> dict:
+    """List every orbit that fits a whole number of cycles between two dips, in BTJD.
+    When `tic`, `project`, or `coverage_json` is provided, checks the star's existing coverage (sector spans plus
+    data/quality-flag gaps on opened files) and marks each orbit as `ruled_out` (with the sector and time where
+    a dip should have appeared), `possible`, or `untestable`. Held-back files are never opened for flux.
+    Needs no project."""
+    from . import orbits
+
+    existing_cov: list[dict] | None = None
+    later_cov: list[dict] | None = None
+    cov_meta: dict | None = None
+
+    if coverage_json.strip():
+        raw_cov = json.loads(coverage_json)
+        if not isinstance(raw_cov, list):
+            raise ValueError("coverage_json must be a JSON list of sector coverage objects.")
+        existing_cov = [c for c in raw_cov if c.get("role", "existing") == "existing"]
+        later_list = [c for c in raw_cov if c.get("role") == "later"]
+        later_cov = later_list if later_list else None
+        cov_meta = {"source": "coverage_json", "existing_sectors": [c.get("sector") for c in existing_cov],
+                    "later_sectors": [c.get("sector") for c in (later_cov or [])]}
+    elif project.strip():
+        p = Project(project).check()
+        pcov = orbits.project_coverage(p, discovery_max_sector=discovery_max_sector)
+        existing_cov = pcov["existing"]
+        later_cov = pcov["later"] if pcov["later"] else None
+        t = case.target(p) or {}
+        proj_tic = tic.strip() or str((t.get("ids") or {}).get("TIC") or "")
+        # If the project has not fetched earlier sectors locally, enrich with MAST coverage spans if TIC is known.
+        if proj_tic and not existing_cov:
+            mcov = orbits.fetch_star_coverage(proj_tic, t.get("ra_deg"), t.get("dec_deg"), discovery_max_sector=discovery_max_sector)
+            if mcov["status"] == "found":
+                existing_cov = mcov["existing"]
+                if later_cov is None:
+                    later_cov = mcov["later"]
+        cov_meta = {"source": "project", "detail": pcov["detail"],
+                    "existing_sectors": [c.get("sector") for c in (existing_cov or [])],
+                    "later_sectors": [c.get("sector") for c in (later_cov or [])]}
+    elif tic.strip():
+        mcov = orbits.fetch_star_coverage(tic.strip(), discovery_max_sector=discovery_max_sector)
+        if mcov["status"] == "found":
+            existing_cov = mcov["existing"]
+            later_cov = mcov["later"]
+        cov_meta = {"source": "mast", "status": mcov["status"], "detail": mcov["detail"],
+                    "existing_sectors": [c.get("sector") for c in (existing_cov or [])],
+                    "later_sectors": [c.get("sector") for c in (later_cov or [])]}
+
+    res = orbits.evaluate_orbits(
+        first_dip_btjd,
+        second_dip_btjd,
+        min_period_days=min_period_days,
+        max_period_days=max_period_days,
+        duration_hours=duration_hours,
+        existing_coverage=existing_cov,
+        later_coverage=later_cov,
+    )
+    if cov_meta is not None:
+        res["coverage_summary"] = cov_meta
+    return res
 
 
 def _archive_file(p: Project, observation: dict):

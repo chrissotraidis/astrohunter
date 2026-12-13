@@ -105,8 +105,18 @@ Branch: `codex/useful-and-interactive`
 ## P2 A meaningful orbit test
 
 ### 7. Remove orbits already ruled out
-- Status: `[ ]` Pending
+- Status: `[x]` Done
 - Requirement: `two_dip_orbits` takes the star's existing coverage (sector times plus quality-flag gaps) and marks each orbit as ruled out (with the sector and time where a dip should have appeared), still possible, or untestable.
+- Plan:
+  - Files: `src/astrohunter/orbits.py`, `src/astrohunter/server.py`, `tests/test_orbits.py`.
+  - Create `orbits.py` with observed TESS sector BTJD anchors, FITS good-cadence / quality-flag gap extraction (opened files only, never opening held-back flux), live MAST sector-span lookup (filtering out multi-sector DV rows), and `evaluate_orbits(...)` classifying every two-dip orbit as `ruled_out` (with sector + time), `possible`, or `untestable`.
+  - Extend `server.two_dip_orbits` with optional `duration_hours`, `tic`, `project`, `coverage_json`, and `discovery_max_sector` while keeping all legacy fields (`orbits`, `count`, `gap_days`).
+  - Verify: offline unit tests covering clean rule-out, mid-sector data/quality-flag gap protection, FITS quality-flag extraction, and untestable long periods; live calls against TIC 349091983 and TIC 25194908.
+- Done:
+  - Created `src/astrohunter/orbits.py` (`extract_fits_coverage`, `fetch_star_coverage`, `project_coverage`, `window_coverage_status`, `evaluate_orbits`) and extended `server.two_dip_orbits` with coverage-aware classification while preserving legacy keys and predict-then-reveal header-only discipline for held-back files.
+  - Verified offline (`tests/test_orbits.py`, `test_lightcurves.py`, `test_fake_engine.py`: 20 passed, 1 skipped) and live:
+    - TIC 349091983 (P >= 10 d): 54 total -> 53 ruled out by 26 existing sectors (e.g. n=2 ruled out in S1 at BTJD 1328.57), 0 possible, 1 untestable (n=1, P=549.065 d).
+    - TIC 25194908 (P >= 10 d): 67 total -> 65 ruled out by 25 existing sectors, 1 possible (n=2, P=337.494 d, testable in S65 and S90), 1 untestable (n=1, P=674.989 d).
 
 ### 8. What each sector can test
 - Status: `[ ]` Pending
