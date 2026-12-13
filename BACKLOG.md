@@ -261,4 +261,39 @@ Branch: `codex/useful-and-interactive`
 ---
 
 ## Final Report
-(To be completed when all items are done.)
+
+### Summary of Changes (Items 1–17, all Done)
+- **P0 — Streaming chat scroll fix (Item 1):** Replaced `.defaultScrollAnchor(.bottom)` and unconditional `scrollTo("end")` in `app/Sources/AstroHunter/ChatView.swift` with `ChatScrollState`, `ChatScrollController`, and `ChatScrollObserver`. Auto-scrolls only within 40 pt of bottom; upward scrolls pause immediately and preserve top reading position; "Jump to latest" overlay resumes following; eliminated a SwiftUI `ScrollViewProxy.scrollTo` multi-frame race on initial attach and scoped the overlay animation so toggling the button never animates `ScrollView` layout.
+- **P1 — Pre-project checks, dossier, ExoFOP detail, spoiler guard, Skydex & archive health (Items 2–6):**
+  - Made `search_literature`, `read_source`, and `run_prior_art_sweep` work read-only without a project and added standalone `check_simbad`, `check_vsx` (paired G5 controls), and `check_arxiv`.
+  - Upgraded `exofop_target` with per-entry follow-up details (observer, group, date, telescope, instrument, observation type, notes) plus CTOIs and planet parameters.
+  - Added unified `whats_known` dossier (`src/astrohunter/dossier.py`) querying TOI, ExoFOP, SPOC/QLP DV reports (with searched sectors), SIMBAD, VSX, IJspeert EB, TIC/2MASS/Gaia ID papers, and Gaia DR3 neighbours within 42″ in three-state form with timestamps.
+  - Added `spoilers.py` + `check_spoiler_guard` holding pre-reveal spoiler sources (DV reports overlapping held-back sectors, TOI periods/epochs, ExoFOP ephemeris notes, and `read_source` spoiler DV PDFs) and releasing them after reveal.
+  - Fixed `skydex_search` HTTP 401 via unauthenticated cached `macrogrants/skydex` contents index + `skydex.org/sitemap.xml` fallback; added `archive_status` MCP tool, fixed uppercase Harvard SIMBAD TAP probes, and added a non-blocking launch-time `ArchiveStatusBanner` in `MainView.swift`.
+- **P2 — Coverage-aware orbit filtering, sector plans, reveal worth & ranked suggestions (Items 7–10):**
+  - Added `src/astrohunter/orbits.py` filtering `two_dip_orbits` against existing TESS coverage + quality-flag gaps (`ruled_out` with sector/time, `possible`, `untestable`).
+  - Added `sector_test_plan` covering every later sector including Cycle 5 (61–69) with gap/flag window status and explicit `excluded_reason`.
+  - Added plain-words `"Flat data at the predicted times would rule out N of M possible orbits."` reveal-worth summaries (`targets.reveal_worth_summary`) and upgraded `suggest_two_dip_targets` to rank by surviving testable orbits with pipeline search flags, spoiler risk, and Item 3 archive counts.
+- **P3 — Visual previews, orbit timelines, nearby-star sky view & comparison cards (Items 11–14):**
+  - Added `previews.py` + `dip_previews` + `DipPreviewView.swift` (published dip light-curve snippets with 3×3 TPF fallback + 11×11 TESScut cutouts available pre-project).
+  - Added `orbit_timeline` + `OrbitTimelineView.swift` (one row per orbit, shaded TESS bands, colour-coded clickable dip dots respecting held-back sectors).
+  - Added `nearby_stars_sky_image` + `NearbyStarsSkyView.swift` (126″ DSS2 colour cutout overlaid with 21″ TESS pixel grid, 42″ ring, Gaia DR3 neighbours, and compass).
+  - Added `SuggestedStarsView.swift` comparison cards wired into `HomeView.swift` with one-click `"Start this one"` project creation and pre-filled scientific questions.
+- **P4 — Progress view, contribution line & local-only null index (Items 15–17):**
+  - Added `ProjectProgressView.swift` showing all 10 workflow stages and gates G1–G8 (`Done` / `Open` / `Failed`) with the next step.
+  - Added plain-words `what_youd_contribute` (`dossier.contribution_line`) across `whats_known`, `duotransit`, `two_dip_targets`, `SuggestedStarsView`, and `SkyNewProject.swift`.
+  - Added `null_index.py` + `local_null_index` maintaining a strictly local `.astrohunter-null-index.json` index of tested stars/orbits auto-refreshed on `reveal_prediction` and surfaced on suggestions (`local_only=True`, `sharing_requires_approval=True`).
+  - Shared MCP tool count grew from 79 to **90** shared tools, with full parity in `ToolGuide.swift` and `README.md` / `CHANGELOG.md` / `docs/PARITY.md`.
+
+### Verification
+- **Python offline suite:** `uv run pytest -q` — **206 passed, 2 skipped, 19 deselected** (includes spacing lint, MCP/Toolbox parity, and all new test modules: `test_readonly_checks.py`, `test_exofop_detail.py`, `test_dossier.py`, `test_spoilers.py`, `test_skydex_and_status.py`, `test_orbits.py`, `test_previews.py`, `test_null_index.py`, updated `test_targets.py`).
+- **Swift test suite:** `cd app && swift test` — **59 executed, 1 skipped (`RenderIndicatorTests` gated on `RENDER_OUT`), 0 failures** (`ChatScrollTests` additionally verified 5/5 consecutive runs).
+- **Live archive checks (TIC 349091983 & TIC 25194908):** Verified `check_simbad`, `check_vsx`, `check_arxiv`, `search_literature`, `run_prior_art_sweep`, `exofop_target`, `whats_known` (`could_not_check: 0`), `check_spoiler_guard` (held 1 item on TIC 349091983 and 6 items on TIC 25194908 pre-prediction), `skydex_search` (804 entries, zero 401), `two_dip_orbits` (53/54 ruled out on TIC 349091983; 65/67 ruled out + 1 testable `n=2` 337.494 d orbit on TIC 25194908), `sector_test_plan` (18 later sectors including S61–S69), `suggest_two_dip_targets`, `dip_previews` (4/4 discovery dips with light curves + 11×11 pixel cutouts), `orbit_timeline`, `nearby_stars_sky_image`, `contribution_line`, and `local_null_index` against `/Users/chrissotraidis/AstroHunter`.
+- **Mac app bundle & smoke launch:** `app/scripts/bundle.sh` built `app/build/AstroHunter.app` (release); `app/scripts/test-copy.sh` built `app/build/AstroHunterTest.app`; background smoke launch (`open -g -n`) verified clean startup and clean quit via `com.chrissotraidis.astrohunter.test`.
+- **Authorship check:** `scripts/check_human_authors.sh` passed (`Only people are credited.`).
+
+### Still Open / Follow-ups
+- **Manual interactive feel & visual check:** Interactive mouse-wheel/trackpad/scrollbar drag feel during live streaming and visual spacing inspection of `SuggestedStarsView`, `DipPreviewView`, `OrbitTimelineView`, `NearbyStarsSkyView`, and `ProjectProgressView` at 1280×800 / 1440×900 in the foreground app (not run headlessly to avoid hijacking cursor/focus).
+- **Live pytest marker & scorecard baseline:** Offline suite passed cleanly; `uv run pytest -m live` (19 live tests) and a fresh blind scorecard run (`src/astrohunter/scorecard.py`) were not re-run since scoring/prompts were unchanged, and can be run before opening a PR if desired.
+- **Optional opt-in null-result sharing:** Item 17 stays strictly local (`local_only=True`) until a sharing protocol/repository is explicitly approved by the user.
+- **Branch status:** All work is committed cleanly on `codex/useful-and-interactive` and has **not** been pushed or opened as a PR.

@@ -431,8 +431,8 @@ final class ChatScrollController: ObservableObject {
         programmaticDepth += 1
         scrollView.contentView.setBoundsOrigin(NSPoint(x: visible.minX, y: targetY))
         scrollView.reflectScrolledClipView(scrollView.contentView)
-        programmaticDepth -= 1
         handleBoundsChange()
+        programmaticDepth -= 1
     }
 
     func followIfActive(proxy: ScrollViewProxy) {
@@ -443,7 +443,7 @@ final class ChatScrollController: ObservableObject {
     func jumpToLatest(proxy: ScrollViewProxy) {
         state.jumpToLatest()
         showJumpToLatest = false
-        scrollToBottom(proxy: proxy)
+        scrollToBottom(proxy: proxy, allowProxyFallback: true)
     }
 
     func resetForThread(proxy: ScrollViewProxy) {
@@ -452,17 +452,19 @@ final class ChatScrollController: ObservableObject {
         scrollToBottom(proxy: proxy)
     }
 
-    private func scrollToBottom(proxy: ScrollViewProxy) {
-        programmaticDepth += 1
-        proxy.scrollTo("end", anchor: .bottom)
-        programmaticDepth -= 1
-        scrollToBottomNow()
-        DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            if self.state.shouldAutoScroll {
-                self.scrollToBottomNow()
-            }
-            self.state.isProgrammaticScroll = false
+    private func scrollToBottom(proxy: ScrollViewProxy, allowProxyFallback: Bool = false) {
+        if scrollView != nil {
+            scrollToBottomNow()
+            state.isProgrammaticScroll = false
+            return
+        }
+        // Before the AppKit NSScrollView attaches, leave `isProgrammaticScroll = true` so
+        // `attach(to:)` scrolls synchronously to the bottom without triggering SwiftUI's
+        // multi-frame `ScrollViewProxy.scrollTo` animation that can override an early upward scroll.
+        if allowProxyFallback {
+            programmaticDepth += 1
+            proxy.scrollTo("end", anchor: .bottom)
+            programmaticDepth -= 1
         }
     }
 }
@@ -543,57 +545,58 @@ private struct Messages: View {
 
     var body: some View {
         ScrollViewReader { scroll in
-            ZStack(alignment: .bottom) {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 12) {
-                        ForEach(Block.group(chat.items, live: chat.running)) { block in
-                            switch block {
-                            case .item(let item): ChatRow(item: item)
-                            case .steps(_, let steps): StepGroup(steps: steps)
-                            }
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 12) {
+                    ForEach(Block.group(chat.items, live: chat.running)) { block in
+                        switch block {
+                        case .item(let item): ChatRow(item: item)
+                        case .steps(_, let steps): StepGroup(steps: steps)
                         }
-                        if chat.running {
-                            HStack(spacing: 8) {
-                                TransitIndicator()
-                                Text(working).font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.faint).lineLimit(1)
-                            }
-                            .padding(.top, 2)
+                    }
+                    if chat.running {
+                        HStack(spacing: 8) {
+                            TransitIndicator()
+                            Text(working).font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.faint).lineLimit(1)
                         }
-                        Color.clear.frame(height: 10).id("end")
+                        .padding(.top, 2)
                     }
-                    .frame(maxWidth: 760, alignment: .leading)
-                    .padding(.horizontal, 20).padding(.top, 16)
-                    .frame(maxWidth: .infinity)
-                    .background(ChatScrollObserver(controller: scroller))
+                    Color.clear.frame(height: 10).id("end")
                 }
-                .onChange(of: chat.active) { scroller.resetForThread(proxy: scroll) }
-                .onChange(of: chat.items.count) {
-                    if chat.items.last?.kind == .user {
-                        scroller.jumpToLatest(proxy: scroll)
-                    } else {
-                        scroller.followIfActive(proxy: scroll)
-                    }
-                }
-                .onChange(of: chat.items.last?.text) { scroller.followIfActive(proxy: scroll) }
-                .onChange(of: chat.running) { _, isRunning in
-                    if isRunning { scroller.followIfActive(proxy: scroll) }
-                }
-                .onAppear { scroller.resetForThread(proxy: scroll) }
-
-                if scroller.showJumpToLatest {
-                    Button { scroller.jumpToLatest(proxy: scroll) } label: {
-                        Label("Jump to latest", systemImage: "arrow.down")
-                    }
-                    .buttonStyle(SecondaryButton())
-                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.raised))
-                    .shadow(color: .black.opacity(0.28), radius: 6, y: 2)
-                    .padding(.bottom, 12)
-                    .help("Scroll to the latest output and resume auto-scroll")
-                    .accessibilityLabel("Jump to latest")
-                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+                .frame(maxWidth: 760, alignment: .leading)
+                .padding(.horizontal, 20).padding(.top, 16)
+                .frame(maxWidth: .infinity)
+                .background(ChatScrollObserver(controller: scroller))
+            }
+            .onChange(of: chat.active) { scroller.resetForThread(proxy: scroll) }
+            .onChange(of: chat.items.count) {
+                if chat.items.last?.kind == .user {
+                    scroller.jumpToLatest(proxy: scroll)
+                } else {
+                    scroller.followIfActive(proxy: scroll)
                 }
             }
-            .animation(Motion.ease(0.14), value: scroller.showJumpToLatest)
+            .onChange(of: chat.items.last?.text) { scroller.followIfActive(proxy: scroll) }
+            .onChange(of: chat.running) { _, isRunning in
+                if isRunning { scroller.followIfActive(proxy: scroll) }
+            }
+            .onAppear { scroller.resetForThread(proxy: scroll) }
+            .overlay(alignment: .bottom) {
+                Group {
+                    if scroller.showJumpToLatest {
+                        Button { scroller.jumpToLatest(proxy: scroll) } label: {
+                            Label("Jump to latest", systemImage: "arrow.down")
+                        }
+                        .buttonStyle(SecondaryButton())
+                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.raised))
+                        .shadow(color: .black.opacity(0.28), radius: 6, y: 2)
+                        .padding(.bottom, 12)
+                        .help("Scroll to the latest output and resume auto-scroll")
+                        .accessibilityLabel("Jump to latest")
+                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                    }
+                }
+                .animation(Motion.ease(0.14), value: scroller.showJumpToLatest)
+            }
         }
     }
 }
