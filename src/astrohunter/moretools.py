@@ -143,34 +143,98 @@ def bls(files: list[tuple[str, str]], min_period_days: float = 0.5, max_period_d
                    periodogram=[[round(float(p), 5), round(float(w), 3)] for p, w in zip(result.period[::step], result.power[::step])])
 
 
+_DV_RANGE = re.compile(r"[-_]s(\d{4})[-_]s(\d{4})(?:[-_.]|$)")
+_DV_SINGLE = re.compile(r"[-_]s(\d{4})(?:[-_.]|$)")
+
+
+def _dv_sectors(filename: str) -> tuple[int | None, int | None, str]:
+    m = _DV_RANGE.search(filename)
+    if m:
+        s1, s2 = int(m.group(1)), int(m.group(2))
+        return s1, s2, f"S{s1}" if s1 == s2 else f"S{s1}–S{s2}"
+    m = _DV_SINGLE.search(filename)
+    if m:
+        s1 = int(m.group(1))
+        return s1, s1, f"S{s1}"
+    return None, None, "unknown sectors"
+
+
 def dv_reports(tic: str) -> dict:
-    """SPOC's data validation reports for a TIC star: the PDFs MAST files with its multi-sector searches."""
+    """SPOC and QLP data validation reports for a TIC star: the PDFs MAST files with the sectors each searched."""
+    checked = _now_utc()
     try:
         with _client() as client:
             rows = _mast(client, {"service": "Mast.Caom.Filtered", "format": "json",
                                   "params": {"columns": "obsid,obs_id,obs_collection,provenance_name",
                                              "filters": [{"paramName": "target_name", "values": [str(tic)]},
-                                                         {"paramName": "obs_collection", "values": ["TESS"]},
+                                                         {"paramName": "obs_collection", "values": ["TESS", "HLSP"]},
                                                          {"paramName": "dataproduct_type", "values": ["timeseries"]}]}})
+            prov_by_obsid = {str(r["obsid"]): (r.get("obs_collection", ""), r.get("provenance_name", "")) for r in rows}
             products = _mast(client, {"service": "Mast.Caom.Products", "format": "json",
                                       "params": {"obsid": ",".join(str(r["obsid"]) for r in rows)}}) if rows else []
     except (httpx.HTTPError, ValueError) as exc:
-        return _failed("MAST", exc) | {"reports": []}
+        return (
+            _failed("MAST", exc)
+            | {"three_state": "could_not_check", "checked": checked, "reports": [], "sectors_searched": [],
+               "untrusted": True, "untrusted_note": UNTRUSTED_NOTE}
+        )
     reports = []
+    seen_names: set[str] = set()
     for prod in products:
         name = prod.get("productFilename", "")
-        kind = next((k for suffix, k in DV_KINDS.items() if name.endswith(suffix)), None)
-        if kind:
-            reports.append({"name": name, "kind": kind, "url": MAST_FILE + prod["dataURI"]})
-    # File names carry the sectors searched, as -s0001-s0069-; the widest searches come first, then the newest.
-    def searched(r: dict) -> tuple[int, str]:
-        first, last = (int(s[1:]) for s in r["name"].split("-")[1:3])
-        return (last - first, r["name"])
+        if not name or name in seen_names:
+            continue
+        low = name.lower()
+        kind = next((k for suffix, k in DV_KINDS.items() if low.endswith(suffix)), None)
+        if kind is None and low.endswith(".pdf") and ("qlp" in low or "vetting" in low or "_dv" in low):
+            kind = "QLP report" if "qlp" in low else "DV report"
+        if not kind:
+            continue
+        seen_names.add(name)
+        coll, prov = prov_by_obsid.get(str(prod.get("obsID", prod.get("obsid", ""))), ("", ""))
+        pipeline = "QLP" if ("qlp" in low or prov.upper() == "QLP") else "SPOC"
+        s1, s2, label = _dv_sectors(name)
+        reports.append({
+            "name": name,
+            "kind": kind,
+            "pipeline": pipeline,
+            "sector_start": s1,
+            "sector_end": s2,
+            "sectors_label": label,
+            "url": MAST_FILE + prod["dataURI"],
+        })
+
+    # Widest sector span first, then newest sector_end, then filename.
+    def searched(r: dict) -> tuple[int, int, str]:
+        s1, s2 = r.get("sector_start"), r.get("sector_end")
+        span = (s2 - s1) if (s1 is not None and s2 is not None) else -1
+        return (span, s2 or -1, r["name"])
+
     reports.sort(key=searched, reverse=True)
+    ranges = sorted({r["sectors_label"] for r in reports if r.get("sectors_label")})
     if not reports:
-        return _answer("empty", f"SPOC has filed no data validation report for TIC {tic}.", reports=[])
-    return _answer("found", f"{len(reports)} data validation report(s) for TIC {tic}; the widest search first.",
-                   total=len(reports), reports=reports[:9])
+        return _answer(
+            "empty",
+            f"SPOC/QLP has filed no data validation report for TIC {tic}.",
+            three_state="no_match",
+            checked=checked,
+            total=0,
+            reports=[],
+            sectors_searched=[],
+            untrusted=True,
+            untrusted_note=UNTRUSTED_NOTE,
+        )
+    return _answer(
+        "found",
+        f"{len(reports)} data validation report(s) for TIC {tic} ({', '.join(ranges[:4])}); widest search first.",
+        three_state="matched",
+        checked=checked,
+        total=len(reports),
+        reports=reports[:12],
+        sectors_searched=ranges,
+        untrusted=True,
+        untrusted_note=UNTRUSTED_NOTE,
+    )
 
 
 def exofop(tic: str) -> dict:

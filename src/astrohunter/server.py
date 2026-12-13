@@ -558,6 +558,16 @@ def record_scorecard_baseline(run: str) -> dict:
 
 
 @tool
+def whats_known(query: str, radius_arcsec: float = 15.0, neighbour_radius_arcsec: float = 42.0) -> dict:
+    """One read-only 'what is already known' check for a star before starting a project: TOI status, ExoFOP
+    follow-up entries, SPOC/QLP data-validation reports (with sectors searched), SIMBAD, VSX, IJspeert 2024 EBs,
+    papers mentioning TIC/2MASS/Gaia IDs, and Gaia DR3 neighbours within 42″. Every answer is three-state
+    (matched / no_match / could_not_check) with a checked timestamp. Needs no project."""
+    from . import dossier
+    return dossier.whats_known(query, radius_arcsec=radius_arcsec, neighbour_radius_arcsec=neighbour_radius_arcsec)
+
+
+@tool
 def target_coverage(query: str) -> dict:
     """Find a star or position and say which surveys cover it, without making a project: the TESS sectors whose images
     include it, and how many NEOWISE W2 exposures and seasons do. Each survey answers found, off_coverage, empty or failed."""

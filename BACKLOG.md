@@ -49,8 +49,17 @@ Branch: `codex/useful-and-interactive`
   - Live-checked without a project on TIC 349091983 (SIMBAD `no_match`, VSX `no_match`, arXiv `no_match`, lit 1, prior-art `recorded=False`, G7 `passed`) and TIC 25194908 (SIMBAD `matched UCAC4 119-003691`, VSX `no_match`, arXiv `no_match`, lit 1, prior-art `recorded=False`, G7 `passed`).
 
 ### 3. One "what's already known" call per star
-- Status: `[ ]` Pending
+- Status: `[x]` Done
 - Requirement: TOI status, ExoFOP follow-up, SPOC/QLP data-validation reports (with which sectors they searched), catalogue entries (SIMBAD, VSX, IJspeert EB), papers mentioning the TIC/2MASS/Gaia IDs, and Gaia neighbours within 42″ that could share the star's light. Each answer is three-state, with a checked-at timestamp.
+- Plan:
+  - Files: `src/astrohunter/moretools.py`, `src/astrohunter/dossier.py`, `src/astrohunter/server.py`, `app/Sources/AstroHunter/ToolGuide.swift`, `tests/test_fake_engine.py`, `tests/test_dossier.py`.
+  - Upgrade `moretools.dv_reports` to include both SPOC and HLSP/QLP DV reports, parse searched sector ranges (`sector_start`, `sector_end`, `sectors_label`, `pipeline`), and return `three_state` + `checked`.
+  - Add `dossier.whats_known(query)` + MCP tool `whats_known` running TOI (paired control), ExoFOP follow-up, DV reports, SIMBAD (paired), VSX (paired), IJspeert EB (paired), TIC/2MASS/Gaia ID paper search, and Gaia neighbours within 42″ concurrently, every section strictly three-state with `checked` timestamp and `untrusted: True`.
+  - Verify: offline unit tests (including `could_not_check` failure isolation and paired controls), `pytest -q`, `swift build`, and live calls against TIC 349091983 and TIC 25194908.
+- Done:
+  - Upgraded `moretools.dv_reports` to scan SPOC and HLSP/QLP products, parse `sector_start`/`sector_end`/`sectors_label`/`pipeline`, and include `three_state` + `checked`.
+  - Created `src/astrohunter/dossier.py` and exposed `whats_known` in `server.py` and `ToolGuide.swift` (83 shared tools), querying all 8 sections concurrently with paired G5 controls and `checked` timestamps.
+  - Verified offline (`tests/test_dossier.py` + `tests/test_fake_engine.py`: 7 passed) and live: TIC 349091983 returned `could_not_check: 0` (2 matched: ExoFOP 1 CTOI + 1 Gaia neighbour at 27.5″; 0 DV reports); TIC 25194908 returned `could_not_check: 0` (4 matched: ExoFOP 2 CTOIs + 3 entries, 3 SPOC DV reports covering S1–S96, SIMBAD, 2 Gaia neighbours nearest 9.9″).
 
 ### 4. ExoFOP detail (promoted before Item 3 so the unified star summary reuses full follow-up entries)
 - Status: `[x]` Done
