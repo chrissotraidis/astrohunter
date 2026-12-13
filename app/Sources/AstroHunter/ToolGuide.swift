@@ -114,7 +114,7 @@ enum ToolGuide {
              tools: [Tool(name: "check_target", title: "Run the checks", does: "SIMBAD, the variable star index, the TESS eclipsing binaries, TESS Objects of Interest and arXiv, then the pixels and quality flags of each window or known asteroids for a mover."),
                      Tool(name: "bls_periodogram", title: "Box least squares periodogram", does: "Searches the opened TESS light curves for a repeating box-shaped dip and gives the strongest period, its depth and signal-to-noise."),
                      Tool(name: "tess_dv_reports", title: "TESS data validation reports", does: "Lists SPOC's validation reports for the star at MAST, the widest search first."),
-                     Tool(name: "exofop_target", title: "ExoFOP", does: "Gives each TESS Object of Interest with its disposition, and how much follow-up is filed."),
+                     Tool(name: "exofop_target", title: "ExoFOP", does: "Gives each TOI/CTOI with disposition and per-entry follow-up details (observer, date, instrument, type, notes)."),
                      Tool(name: "gaia_neighbours", title: "Gaia neighbours", does: "Lists the Gaia DR3 stars near a position, nearest first: a neighbour within a TESS pixel or two can share the light curve."),
                      Tool(name: "gaia_dr4_tap", title: "Gaia DR4 TAP", does: "Queries ESA Gaia DR4 TAP around a position while enforcing the MPC Gaia DR3 astCat guard."),
                      Tool(name: "evaluate_verification_gates", title: "Verification gates (G1–G8)", does: "Evaluates all eight three-state verification gates (passed, failed, untested) with coverage limits, corrections, and egress."),

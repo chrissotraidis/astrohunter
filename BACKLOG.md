@@ -52,9 +52,17 @@ Branch: `codex/useful-and-interactive`
 - Status: `[ ]` Pending
 - Requirement: TOI status, ExoFOP follow-up, SPOC/QLP data-validation reports (with which sectors they searched), catalogue entries (SIMBAD, VSX, IJspeert EB), papers mentioning the TIC/2MASS/Gaia IDs, and Gaia neighbours within 42″ that could share the star's light. Each answer is three-state, with a checked-at timestamp.
 
-### 4. ExoFOP detail
-- Status: `[ ]` Pending
+### 4. ExoFOP detail (promoted before Item 3 so the unified star summary reuses full follow-up entries)
+- Status: `[x]` Done
 - Requirement: Return who observed, the date, the instrument, the observation type and the notes for each follow-up entry, not just counts.
+- Plan:
+  - Files: `src/astrohunter/moretools.py`, `src/astrohunter/server.py`, `app/Sources/AstroHunter/ToolGuide.swift`, `tests/test_exofop_detail.py`.
+  - Extend `moretools.exofop` to parse `imaging`, `spectroscopy`, `time_series`, `stellar_companions`, `files`, and `ctois` into structured `entries` (each with `kind`, `observer`, `group`, `date`, `telescope`, `instrument`, `observation_type`, `notes`) while keeping existing `tois`, `follow_up` counts, `status`, `detail`, and `url`.
+  - Add `three_state` (`matched`/`no_match`/`could_not_check`), `checked` timestamp, and `untrusted: True` tags (ExoFOP notes are untrusted external text).
+  - Verify: offline unit tests on realistic ExoFOP JSON + error cases; live calls against TIC 349091983 and TIC 25194908.
+- Done:
+  - Extended `moretools.exofop` to parse `entries` (observer, group, date, telescope, instrument, observation_type, filter/wavelength/coverage, notes) across imaging, spectroscopy, time_series, stellar_companions, and files, plus `ctois` and `planet_parameters`, with `three_state`, `checked` timestamp, and `untrusted: True`.
+  - Verified offline (`tests/test_exofop_detail.py`: 2 passed) and live: TIC 349091983 returns 1 CTOI (`matched`), TIC 25194908 returns 2 CTOIs and 3 follow-up entries (2 Gemini/Zorro speckle entries by `deveny` on 2025-12-04 and 1 PEST-CDK14/QHY268M continuous time-series entry by `tan` on 2026-03-02 with notes).
 
 ### 5. Spoiler guard
 - Status: `[ ]` Pending
