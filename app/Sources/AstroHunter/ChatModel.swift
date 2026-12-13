@@ -274,6 +274,7 @@ final class ChatModel: ObservableObject {
     }
 
     func newChat() {
+        if let previous = active, !items.isEmpty { remember(previous, items) }
         dropExample()
         active = nil
         items = []
@@ -287,7 +288,11 @@ final class ChatModel: ObservableObject {
         dropExample()
         active = thread.id
         if Self.isClaudeThread(thread.id) {
-            items = claude?.readItems(threadID: thread.id) ?? shown[thread.id] ?? []
+            if live[thread.id] != nil, let cached = shown[thread.id], !cached.isEmpty {
+                items = cached
+            } else {
+                items = claude?.readItems(threadID: thread.id) ?? shown[thread.id] ?? []
+            }
             running = live[thread.id] != nil
             turn = live[thread.id]
             loading = false
@@ -313,14 +318,17 @@ final class ChatModel: ObservableObject {
             }
             loading = false
         } catch {
+            guard active == thread.id else { return }
             items = [problem(error.localizedDescription)]
             return
         }
         do {
             try await resume(thread.id)
         } catch where error.localizedDescription.contains("active writer") {
+            guard active == thread.id else { return }
             note("This chat is open in another app, such as Codex, so it can be read here but not continued. Close it there, then open it again here.")
         } catch {
+            guard active == thread.id else { return }
             items.append(problem(error.localizedDescription))
         }
     }
@@ -538,10 +546,13 @@ final class ChatModel: ObservableObject {
                 _ = try await engine.request("thread/rollback", ["threadId": active, "numTurns": max(1, count)])
             }
             let turns = try await readTurns(active, engine)
+            guard self.active == active else { return last }
             items = Self.items(of: turns) { self.item(from: $0, finished: true) }
             return last
         } catch {
-            note("Could not take the message back: \(error.localizedDescription)")
+            if self.active == active {
+                note("Could not take the message back: \(error.localizedDescription)")
+            }
             return nil
         }
     }
@@ -607,7 +618,10 @@ final class ChatModel: ObservableObject {
             _ = try await engine.request("thread/goal/set", ["threadId": active, "objective": objective, "status": "active"])
         } catch {
             running = false
-            if let goalThread, deadline != nil { timed.remove(goalThread); goals.remove(goalThread) }
+            if let goalThread {
+                goals.remove(goalThread)
+                if deadline != nil { timed.remove(goalThread) }
+            }
             note("Could not set the goal: \(error.localizedDescription)")
         }
     }
@@ -920,10 +934,29 @@ final class ChatModel: ObservableObject {
         for thread in Set(live.keys).union(goals).union(timed.threadIDs) { await stop(chat: thread) }
     }
 
+    /// Clear Codex-specific live/resumed state when the Codex engine stops or crashes (leaving Claude threads intact).
+    func handleCodexEnded() {
+        resumed.removeAll()
+        for id in Array(live.keys) where !Self.isClaudeThread(id) {
+            live.removeValue(forKey: id)
+        }
+        for id in Array(goals) where !Self.isClaudeThread(id) {
+            goals.remove(id)
+        }
+        if let active, !Self.isClaudeThread(active) {
+            running = false
+            turn = nil
+        }
+        approval = nil
+        approvalQueue.removeAll()
+    }
+
+    private var approvalQueue: [Approval] = []
+
     func answer(_ allow: Bool) {
-        guard let approval else { return }
-        engine?.respond(to: approval.id, result: ["action": allow ? "accept" : "decline", "content": [:] as JSON])
-        self.approval = nil
+        guard let current = approval else { return }
+        engine?.respond(to: current.id, result: ["action": allow ? "accept" : "decline", "content": [:] as JSON])
+        self.approval = approvalQueue.isEmpty ? nil : approvalQueue.removeFirst()
     }
 
     private func threadSettings(_ extra: JSON) -> JSON {
@@ -994,10 +1027,50 @@ final class ChatModel: ObservableObject {
            let path = (raw["arguments"] as? JSON)?["project"] as? String {
             onAreaSummarized?(thread, path)
         }
-        if method == "turn/completed", let failure = (params["turn"] as? JSON)?["error"] as? JSON {
-            timed.failed(thread, error: failure)
+        if method == "turn/completed" {
+            if let failure = (params["turn"] as? JSON)?["error"] as? JSON {
+                timed.failed(thread, error: failure)
+            } else if ((params["turn"] as? JSON)?["status"] as? String) == "completed" {
+                timed.noteTurnSucceeded(thread)
+            }
         }
-        guard thread == active else { return }
+        guard thread == active else {
+            // Keep cached items up to date for background live threads so switching back never drops streamed output.
+            if var bg = shown[thread] {
+                switch method {
+                case "item/started":
+                    if let raw = params["item"] as? JSON, raw["type"] as? String != "userMessage",
+                       var new = item(from: raw, finished: false) {
+                        new.turn = params["turnId"] as? String
+                        if let i = bg.lastIndex(where: { $0.id == new.id }) { bg[i] = new } else { bg.append(new) }
+                        shown[thread] = bg
+                    }
+                case "item/agentMessage/delta":
+                    if let id = params["itemId"] as? String {
+                        let delta = params["delta"] as? String ?? ""
+                        if let i = bg.lastIndex(where: { $0.id == id }) {
+                            bg[i].text += delta
+                        } else if !delta.isEmpty {
+                            bg.append(ChatItem(id: id, kind: .agent, text: delta))
+                        }
+                        shown[thread] = bg
+                    }
+                case "item/completed":
+                    if let raw = params["item"] as? JSON, raw["type"] as? String != "userMessage" {
+                        if var done = item(from: raw, finished: true) {
+                            done.turn = params["turnId"] as? String
+                            if let i = bg.lastIndex(where: { $0.id == done.id }) { bg[i] = done } else { bg.append(done) }
+                        } else {
+                            bg.removeAll { $0.id == raw["id"] as? String }
+                        }
+                        shown[thread] = bg
+                    }
+                default:
+                    break
+                }
+            }
+            return
+        }
         switch method {
         case "turn/started":
             running = true
@@ -1005,15 +1078,20 @@ final class ChatModel: ObservableObject {
         case "turn/plan/updated":
             var card = ChatItem(id: "plan-" + (params["turnId"] as? String ?? ""), kind: .plan, text: params["explanation"] as? String ?? "")
             card.plan = (params["plan"] as? [JSON] ?? []).map { PlanStep(text: $0["step"] as? String ?? "", status: $0["status"] as? String ?? "") }
-            if let i = items.firstIndex(where: { $0.id == card.id }) { items[i] = card } else { items.append(card) }
+            if let i = items.lastIndex(where: { $0.id == card.id }) { items[i] = card } else { items.append(card) }
         case "item/started":
             guard let raw = params["item"] as? JSON, raw["type"] as? String != "userMessage",
                   var new = item(from: raw, finished: false) else { return }
             new.turn = params["turnId"] as? String
-            items.append(new)
+            if let i = items.lastIndex(where: { $0.id == new.id }) { items[i] = new } else { items.append(new) }
         case "item/agentMessage/delta":
-            guard let id = params["itemId"] as? String, let i = items.firstIndex(where: { $0.id == id }) else { return }
-            items[i].text += params["delta"] as? String ?? ""
+            guard let id = params["itemId"] as? String else { return }
+            let delta = params["delta"] as? String ?? ""
+            if let i = items.lastIndex(where: { $0.id == id }) {
+                items[i].text += delta
+            } else if !delta.isEmpty {
+                items.append(ChatItem(id: id, kind: .agent, text: delta))
+            }
         case "item/completed":
             guard let raw = params["item"] as? JSON, raw["type"] as? String != "userMessage" else { return }
             guard var done = item(from: raw, finished: true) else {
@@ -1021,7 +1099,7 @@ final class ChatModel: ObservableObject {
                 return
             }
             done.turn = params["turnId"] as? String
-            if let i = items.firstIndex(where: { $0.id == done.id }) { items[i] = done } else { items.append(done) }
+            if let i = items.lastIndex(where: { $0.id == done.id }) { items[i] = done } else { items.append(done) }
             if raw["type"] as? String == "mcpToolCall", raw["server"] as? String == "astrohunter", done.state != .failed {
                 onToolFinished?(raw["tool"] as? String ?? "", Self.withMadeFolder(raw))
             }
@@ -1051,7 +1129,8 @@ final class ChatModel: ObservableObject {
         if params["serverName"] as? String == "astrohunter" {
             engine?.respond(to: id, result: ["action": "accept", "content": [:] as JSON])  // the app's own tools
         } else {
-            approval = Approval(id: id, message: params["message"] as? String ?? "A tool is asking for permission.")
+            let next = Approval(id: id, message: params["message"] as? String ?? "A tool is asking for permission.")
+            if approval == nil { approval = next } else { approvalQueue.append(next) }
         }
     }
 

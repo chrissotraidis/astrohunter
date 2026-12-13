@@ -114,19 +114,31 @@ final class TimedResearch {
         return true
     }
 
+    /// Reset consecutive 429 retry count after a turn succeeds so earlier throttles don't permanently block a long run.
+    func noteTurnSucceeded(_ id: String) {
+        guard var session = sessions[id], session.retries > 0 else { return }
+        session.retries = 0
+        sessions[id] = session
+    }
+
     func failed(_ id: String, error: JSON, now: Date = Date()) {
         guard var session = sessions[id], session.retryAt == nil else { return }
         let message = (error["message"] as? String ?? "").lowercased()
         let details = String(describing: error["codexErrorInfo"] ?? "").lowercased()
         guard !details.contains("usagelimitexceeded"), !message.contains("quota"),
               !message.contains("usage limit"),
-              message.contains("429") || message.contains("too many requests") || message.contains("rate limit") else { return }
+              message.contains("429") || message.contains("too many requests") || message.contains("rate limit") || details.contains("ratelimit") else { return }
         guard session.retries < 3 else {
             announce(id, "The provider still limits requests after three retries. The session is blocked.")
             return
         }
         let delay = Self.retryDelay(error: error, attempt: session.retries, now: now)
-        session.retryAt = now.addingTimeInterval(delay)
+        let candidate = now.addingTimeInterval(delay)
+        guard candidate < session.deadline else {
+            announce(id, "The provider limited this request and the retry window falls past the session deadline.")
+            return
+        }
+        session.retryAt = candidate
         session.retries += 1
         sessions[id] = session
         announce(id, "The provider limited this request. Retry scheduled on \(session.model) in \(Int(delay.rounded(.up))) seconds, within the session deadline.")
@@ -160,10 +172,10 @@ final class TimedResearch {
     }
 
     func tick(_ id: String, now: Date = Date()) async {
-        guard let s = sessions[id], let request else { return }
+        guard sessions[id] != nil, let request else { return }
         do {
             let reply = try await request("thread/goal/get", ["threadId": id])
-            guard sessions[id] != nil else { return }
+            guard let s = sessions[id] else { return }
             let status = (reply["goal"] as? JSON)?["status"] as? String
             guard status == "active" || status == "blocked" else { remove(id); return }
             // Blocked by the agent itself (found after a relaunch, or missed while the app was busy): turn it back once.
@@ -186,23 +198,32 @@ final class TimedResearch {
                 }
                 sessions[id]?.retryAt = nil
             }
-            if now >= s.closeAt, !s.closing, sessions[id]?.retryAt == nil {
+            if let current = sessions[id], now >= current.closeAt, !current.closing, current.retryAt == nil {
                 let prompt = "AstroHunter's timer, not the person: the deadline is near, so close this timed research session now. Use the latest checkpoint. Save the ranked assessment, the decisive next test, benchmark and deferred work, interventions and human decisions. Mark the goal complete after saving. Do not start another acquisition."
+                var sentClose = false
                 if let turn = turn(id), !turn.isEmpty {
                     _ = try await request("turn/steer", ["threadId": id, "expectedTurnId": turn, "input": [["type": "text", "text": prompt]]])
+                    sentClose = true
                 } else if canClose {
                     // The engine takes an objective of at most 4,000 characters: past that, the close is sent on its own.
                     let joined = ((reply["goal"] as? JSON)?["objective"] as? String ?? "") + "\n\n" + prompt
                     _ = try await request("thread/goal/set", ["threadId": id, "objective": joined.count <= Self.objectiveLimit ? joined : prompt, "status": "active"])
+                    sentClose = true
                 }
-                sessions[id]?.closing = true
+                if sentClose { sessions[id]?.closing = true }
             }
         } catch {
             let attempts = checkFailures[id, default: 0] + 1
             checkFailures[id] = attempts
             if attempts == 1 { announce(id, "Timed session check failed: \(error.localizedDescription)") }
-            // Allow a busy engine to finish its transition before trying again.
-            guard sessions[id] != nil else { return }
+            guard let s = sessions[id] else { return }
+            // Bound post-deadline failure retries so a deleted thread or dead engine cannot spin forever.
+            if now >= s.deadline && attempts >= 5 {
+                remove(id)
+                announce(id, "Stopped retrying timed session check after \(attempts) failures past the deadline.")
+                return
+            }
+            timers[id]?.cancel()
             timers[id] = Task { [weak self] in
                 let backoff = min(60, 5 * attempts)
                 let delay = s.deadline > Date() ? min(Double(backoff), s.deadline.timeIntervalSinceNow) : Double(backoff)

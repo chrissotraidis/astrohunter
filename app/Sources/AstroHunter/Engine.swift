@@ -25,7 +25,8 @@ private final class LineParser: @unchecked Sendable {
             if let message = try? JSONSerialization.jsonObject(with: buffer) as? JSON, let light = Self.scrub(message) as? JSON {
                 out.append(light)
             }
-            buffer.removeAll(keepingCapacity: true)
+            let keep = buffer.count <= 1_048_576
+            buffer.removeAll(keepingCapacity: keep)
             rest = rest[rest.index(after: newline)...]
         }
         buffer.append(rest)
@@ -59,17 +60,35 @@ struct Connection: Identifiable {
 /// `codex app-server` for Claude-only users and keeps direct tool calls available while Codex is stopped or signed out.
 @MainActor
 final class ToolsClient {
-    private(set) var ready = false
+    private(set) var ready = false {
+        didSet { if oldValue != ready { onReadyChanged?(ready) } }
+    }
     private(set) var toolCount = 0
+    var onReadyChanged: ((Bool) -> Void)?
     private var process: Process?
     private var input: FileHandle?
+    private var outputHandle: FileHandle?
     private var nextID = 0
     private var waiting: [Int: CheckedContinuation<JSON, Error>] = [:]
     private var lastBinary: String?
     private var lastPath: String?
     private var lastEnv: [String: String] = [:]
+    private var startingTask: Task<Void, Never>?
 
-    func start(toolsBinary: String, path: String, envOverrides: [String: String] = [:]) async {
+    func start(toolsBinary: String, path: String, envOverrides: [String: String] = [:], handshakeTimeout: TimeInterval = 30) async {
+        if let existing = startingTask, lastBinary == toolsBinary, lastPath == path, lastEnv == envOverrides {
+            await existing.value
+            return
+        }
+        let task = Task { @MainActor in
+            await self.startNow(toolsBinary: toolsBinary, path: path, envOverrides: envOverrides, handshakeTimeout: handshakeTimeout)
+        }
+        startingTask = task
+        await task.value
+        if startingTask == task { startingTask = nil }
+    }
+
+    private func startNow(toolsBinary: String, path: String, envOverrides: [String: String], handshakeTimeout: TimeInterval) async {
         stop()
         lastBinary = toolsBinary
         lastPath = path
@@ -89,29 +108,49 @@ final class ToolsClient {
         p.standardOutput = stdout
         p.standardError = FileHandle.nullDevice
         let parser = LineParser()
-        stdout.fileHandleForReading.readabilityHandler = { [weak self] handle in
+        let reader = stdout.fileHandleForReading
+        reader.readabilityHandler = { [weak self, weak p] handle in
             let data = handle.availableData
-            guard !data.isEmpty else { return }
+            guard !data.isEmpty else {
+                handle.readabilityHandler = nil
+                return
+            }
             let messages = parser.feed(data)
             guard !messages.isEmpty else { return }
-            DispatchQueue.main.async { MainActor.assumeIsolated { messages.forEach { self?.dispatch($0) } } }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self, let p, self.process === p else { return }
+                    messages.forEach { self.dispatch($0) }
+                }
+            }
         }
-        p.terminationHandler = { [weak self] _ in
-            DispatchQueue.main.async { MainActor.assumeIsolated { self?.ended() } }
+        p.terminationHandler = { [weak self, weak p] _ in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self, let p else { return }
+                    self.ended(p)
+                }
+            }
         }
-        do { try p.run() } catch { return }
+        do { try p.run() } catch {
+            reader.readabilityHandler = nil
+            try? reader.close()
+            try? stdin.fileHandleForWriting.close()
+            return
+        }
         process = p
         input = stdin.fileHandleForWriting
+        outputHandle = reader
         do {
             let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.5.0"
             _ = try await request("initialize", [
                 "protocolVersion": "2024-11-05",
                 "capabilities": [:] as JSON,
                 "clientInfo": ["name": "astrohunter", "version": version],
-            ])
-            send(["jsonrpc": "2.0", "method": "notifications/initialized"])
+            ], timeout: handshakeTimeout)
+            _ = send(["jsonrpc": "2.0", "method": "notifications/initialized"])
             ready = true
-            if let listed = try? await request("tools/list", [:]),
+            if let listed = try? await request("tools/list", [:], timeout: handshakeTimeout),
                let tools = listed["tools"] as? [JSON] {
                 toolCount = tools.count
             }
@@ -121,50 +160,91 @@ final class ToolsClient {
     }
 
     func stop() {
-        process?.terminationHandler = nil
-        process?.terminate()
-        process = nil
+        outputHandle?.readabilityHandler = nil
+        try? outputHandle?.close()
+        outputHandle = nil
+        try? input?.close()
         input = nil
+        process?.terminationHandler = nil
+        if let proc = process, proc.isRunning { proc.terminate() }
+        process = nil
         ready = false
         let all = waiting
         waiting = [:]
         all.values.forEach { $0.resume(throwing: EngineError(message: "The AstroHunter tools server stopped.")) }
     }
 
-    func callTool(_ tool: String, _ arguments: JSON) async throws -> String {
+    func callTool(_ tool: String, _ arguments: JSON, timeout: TimeInterval? = nil) async throws -> String {
         if !ready, let bin = lastBinary, let path = lastPath {
             await start(toolsBinary: bin, path: path, envOverrides: lastEnv)
         }
         guard ready else { throw EngineError(message: "The AstroHunter tools server is not running.") }
-        let out = try await request("tools/call", ["name": tool, "arguments": arguments])
+        let out = try await request("tools/call", ["name": tool, "arguments": arguments], timeout: timeout)
         let texts = (out["content"] as? [JSON] ?? []).compactMap { $0["text"] as? String }
         if out["isError"] as? Bool == true { throw EngineError(message: texts.joined(separator: "\n")) }
         return texts.count > 1 ? "[" + texts.joined(separator: ",") + "]" : texts.first ?? ""
     }
 
-    private func ended() {
-        ready = false
-        process = nil
+    private func ended(_ proc: Process) {
+        guard process === proc else { return }
+        outputHandle?.readabilityHandler = nil
+        try? outputHandle?.close()
+        outputHandle = nil
+        try? input?.close()
         input = nil
+        process = nil
+        ready = false
         let all = waiting
         waiting = [:]
         all.values.forEach { $0.resume(throwing: EngineError(message: "The AstroHunter tools server stopped.")) }
     }
 
-    private func request(_ method: String, _ params: JSON = [:]) async throws -> JSON {
-        guard input != nil else { throw EngineError(message: "The AstroHunter tools server is not running.") }
-        nextID += 1
-        let id = nextID
-        return try await withCheckedThrowingContinuation { waiter in
-            waiting[id] = waiter
-            send(["jsonrpc": "2.0", "id": id, "method": method, "params": params])
+    private func cancelWaiter(_ id: Int, reason: String) {
+        if let waiter = waiting.removeValue(forKey: id) {
+            waiter.resume(throwing: EngineError(message: reason))
         }
     }
 
-    private func send(_ message: JSON) {
-        guard let input, var data = try? JSONSerialization.data(withJSONObject: message) else { return }
+    private func request(_ method: String, _ params: JSON = [:], timeout: TimeInterval? = nil) async throws -> JSON {
+        guard input != nil else { throw EngineError(message: "The AstroHunter tools server is not running.") }
+        nextID += 1
+        let id = nextID
+        var timer: Task<Void, Never>?
+        if let timeout, timeout > 0 {
+            timer = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(timeout))
+                guard !Task.isCancelled else { return }
+                self?.cancelWaiter(id, reason: "The AstroHunter tools server timed out on \(method).")
+            }
+        }
+        defer { timer?.cancel() }
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { waiter in
+                waiting[id] = waiter
+                if !send(["jsonrpc": "2.0", "id": id, "method": method, "params": params]) {
+                    if let removed = waiting.removeValue(forKey: id) {
+                        removed.resume(throwing: EngineError(message: "Could not write \(method) to the AstroHunter tools server."))
+                    }
+                }
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in
+                self?.cancelWaiter(id, reason: "The tools request \(method) was cancelled.")
+            }
+        }
+    }
+
+    @discardableResult
+    private func send(_ message: JSON) -> Bool {
+        guard let input, JSONSerialization.isValidJSONObject(message),
+              var data = try? JSONSerialization.data(withJSONObject: message) else { return false }
         data.append(0x0A)
-        try? input.write(contentsOf: data)
+        do {
+            try input.write(contentsOf: data)
+            return true
+        } catch {
+            return false
+        }
     }
 
     private func dispatch(_ message: JSON) {
@@ -201,18 +281,26 @@ final class Engine: ObservableObject {
 
     var onNotification: ((String, JSON) -> Void)?
     var onServerRequest: ((Any, String, JSON) -> Void)?
+    var onEnded: (() -> Void)?
 
     private var process: Process?
     private let toolsClient = ToolsClient()
     /// Whether the engine process is up, so it can be asked to sign in before its models are listed.
     var running: Bool { process?.isRunning == true }
     private var input: FileHandle?
+    private var outputHandle: FileHandle?
     private var nextID = 0
     private var waiting: [Int: CheckedContinuation<JSON, Error>] = [:]
     private var serviceThread: String?
     private var connectionsLoaded = false
     /// True once the engine has said what else is connected, so a page can tell "none" from "not read yet".
     @Published private(set) var connectionsRead = false
+
+    init() {
+        toolsClient.onReadyChanged = { [weak self] isReady in
+            self?.directToolsReady = isReady
+        }
+    }
 
     /// Start the direct local MCP tools server so Sky, Reveal, Pixels, Blink, New project, Batch, Practice,
     /// Test it blind, Records and Data work without Codex.
@@ -227,7 +315,7 @@ final class Engine: ObservableObject {
         directToolsReady = false
     }
 
-    func start(codex: String, toolsBinary: String, path: String, extraServers: [ToolServer]) async {
+    func start(codex: String, toolsBinary: String, path: String, extraServers: [ToolServer], handshakeTimeout: TimeInterval = 45) async {
         stop()
         problem = nil
         connectionsLoaded = false
@@ -270,28 +358,46 @@ final class Engine: ObservableObject {
         p.standardOutput = stdout
         p.standardError = FileHandle.nullDevice
         let parser = LineParser()
-        stdout.fileHandleForReading.readabilityHandler = { [weak self] handle in
+        let reader = stdout.fileHandleForReading
+        reader.readabilityHandler = { [weak self, weak p] handle in
             let data = handle.availableData
-            guard !data.isEmpty else { return }
+            guard !data.isEmpty else {
+                handle.readabilityHandler = nil
+                return
+            }
             let messages = parser.feed(data)
             guard !messages.isEmpty else { return }
-            DispatchQueue.main.async { MainActor.assumeIsolated { messages.forEach { self?.dispatch($0) } } }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self, let p, self.process === p else { return }
+                    messages.forEach { self.dispatch($0) }
+                }
+            }
         }
-        p.terminationHandler = { [weak self] _ in
-            DispatchQueue.main.async { MainActor.assumeIsolated { self?.ended() } }
+        p.terminationHandler = { [weak self, weak p] _ in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self, let p else { return }
+                    self.ended(p)
+                }
+            }
         }
         do { try p.run() } catch {
+            reader.readabilityHandler = nil
+            try? reader.close()
+            try? stdin.fileHandleForWriting.close()
             problem = "Could not start the Codex engine: \(error.localizedDescription)"
             return
         }
         process = p
         input = stdin.fileHandleForWriting
+        outputHandle = reader
         do {
             // The experimental API is needed to read chats the engine stores page by page.
             _ = try await request("initialize", ["clientInfo": ["name": "astrohunter", "title": "AstroHunter", "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.5.0"],
-                                                 "capabilities": ["experimentalApi": true]])
-            send(["method": "initialized"])
-            let who = try await request("account/read")
+                                                 "capabilities": ["experimentalApi": true]], timeout: handshakeTimeout)
+            _ = send(["method": "initialized"])
+            let who = try await request("account/read", [:], timeout: handshakeTimeout)
             if let acct = who["account"] as? JSON {
                 account = Self.who(acct)
                 accountType = acct["type"] as? String
@@ -301,40 +407,59 @@ final class Engine: ObservableObject {
                 accountType = nil
                 plan = nil
             }
-            try await loadModels()
-            let service = try await request("thread/start", ["cwd": Paths.support.path, "ephemeral": true, "approvalPolicy": "never"])
+            try await loadModels(timeout: handshakeTimeout)
+            let service = try await request("thread/start", ["cwd": Paths.support.path, "ephemeral": true, "approvalPolicy": "never"], timeout: handshakeTimeout)
             serviceThread = (service["thread"] as? JSON)?["id"] as? String
             defaultModel = service["model"] as? String
             ready = true
         } catch {
             problem = "The Codex engine did not answer: \(error.localizedDescription)"
+            stop()
         }
     }
 
     func stop() {
-        process?.terminationHandler = nil
-        process?.terminate()
-        process = nil
+        outputHandle?.readabilityHandler = nil
+        try? outputHandle?.close()
+        outputHandle = nil
+        try? input?.close()
         input = nil
+        process?.terminationHandler = nil
+        if let proc = process, proc.isRunning { proc.terminate() }
+        process = nil
+        let wasActive = ready || !waiting.isEmpty
         ready = false
         serviceThread = nil
+        let all = waiting
+        waiting = [:]
+        all.values.forEach { $0.resume(throwing: EngineError(message: "The Codex engine stopped.")) }
+        if wasActive { onEnded?() }
     }
 
-    private func ended() {
+    private func ended(_ proc: Process) {
+        guard process === proc else { return }
+        outputHandle?.readabilityHandler = nil
+        try? outputHandle?.close()
+        outputHandle = nil
+        try? input?.close()
+        input = nil
+        process = nil
         ready = false
+        serviceThread = nil
         problem = "The Codex engine stopped."
         let all = waiting
         waiting = [:]
         all.values.forEach { $0.resume(throwing: EngineError(message: "The Codex engine stopped.")) }
+        onEnded?()
     }
 
-    private func loadModels() async throws {
+    private func loadModels(timeout: TimeInterval? = nil) async throws {
         var found: [ModelInfo] = []
         var cursor: String?
         repeat {
             var params: JSON = ["limit": 100]
             if let cursor { params["cursor"] = cursor }
-            let page = try await request("model/list", params)
+            let page = try await request("model/list", params, timeout: timeout)
             for m in page["data"] as? [JSON] ?? [] where (m["hidden"] as? Bool) != true && !ModelInfo.unsupported(m["id"] as? String ?? "") {
                 let inputs = m["inputModalities"] as? [String] ?? []
                 found.append(ModelInfo(
@@ -438,19 +563,44 @@ final class Engine: ObservableObject {
         }
     }
 
-    func request(_ method: String, _ params: JSON = [:]) async throws -> JSON {
-        guard input != nil else { throw EngineError(message: "The Codex engine is not running.") }
-        nextID += 1
-        let id = nextID
-        return try await withCheckedThrowingContinuation { waiter in
-            waiting[id] = waiter
-            send(["id": id, "method": method, "params": params])
+    private func cancelWaiter(_ id: Int, reason: String) {
+        if let waiter = waiting.removeValue(forKey: id) {
+            waiter.resume(throwing: EngineError(message: reason))
         }
     }
 
-    func respond(to id: Any, result: JSON) { send(["id": id, "result": result]) }
+    func request(_ method: String, _ params: JSON = [:], timeout: TimeInterval? = nil) async throws -> JSON {
+        guard input != nil else { throw EngineError(message: "The Codex engine is not running.") }
+        nextID += 1
+        let id = nextID
+        var timer: Task<Void, Never>?
+        if let timeout, timeout > 0 {
+            timer = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(timeout))
+                guard !Task.isCancelled else { return }
+                self?.cancelWaiter(id, reason: "The Codex engine timed out on \(method).")
+            }
+        }
+        defer { timer?.cancel() }
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { waiter in
+                waiting[id] = waiter
+                if !send(["id": id, "method": method, "params": params]) {
+                    if let removed = waiting.removeValue(forKey: id) {
+                        removed.resume(throwing: EngineError(message: "Could not write \(method) to the Codex engine."))
+                    }
+                }
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in
+                self?.cancelWaiter(id, reason: "The engine request \(method) was cancelled.")
+            }
+        }
+    }
 
-    func refuse(_ id: Any, _ why: String) { send(["id": id, "error": ["code": -32601, "message": why]]) }
+    func respond(to id: Any, result: JSON) { _ = send(["id": id, "result": result]) }
+
+    func refuse(_ id: Any, _ why: String) { _ = send(["id": id, "error": ["code": -32601, "message": why]]) }
 
     /// Call one AstroHunter tool directly, without an agent, and return its text.
     /// Prefers the direct local `astrohunter-tools` MCP process (so Claude-only users need zero Codex),
@@ -481,10 +631,17 @@ final class Engine: ObservableObject {
         return []
     }
 
-    private func send(_ message: JSON) {
-        guard let input, var data = try? JSONSerialization.data(withJSONObject: message) else { return }
+    @discardableResult
+    private func send(_ message: JSON) -> Bool {
+        guard let input, JSONSerialization.isValidJSONObject(message),
+              var data = try? JSONSerialization.data(withJSONObject: message) else { return false }
         data.append(0x0A)
-        try? input.write(contentsOf: data)
+        do {
+            try input.write(contentsOf: data)
+            return true
+        } catch {
+            return false
+        }
     }
 
     private func dispatch(_ message: JSON) {
