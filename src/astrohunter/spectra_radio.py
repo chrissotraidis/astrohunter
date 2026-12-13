@@ -27,8 +27,9 @@ SPHEREX_HORIZONS_CENTER = "500@-288"
 SPHEREX_DOIS = ("10.26131/IRSA678", "10.26131/IRSA679")
 
 
-def _client(timeout: float = 40.0) -> httpx.Client:
-    return httpx.Client(timeout=timeout, follow_redirects=True, headers={"User-Agent": "AstroHunter/0.5"})
+def _client(timeout: float = 40.0):
+    from . import http_pool
+    return http_pool.pooled_client(timeout=timeout, headers={"User-Agent": "AstroHunter/0.5"})
 
 
 def spherex_spectral_image(

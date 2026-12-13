@@ -16,8 +16,9 @@ PS1_FILENAMES_URL = "https://ps1images.stsci.edu/cgi-bin/ps1filenames.py"
 PS1_FITSCUT_URL = "https://ps1images.stsci.edu/cgi-bin/fitscut.cgi"
 
 
-def _client(timeout: float = 30.0) -> httpx.Client:
-    return httpx.Client(timeout=timeout, follow_redirects=True, headers={"User-Agent": "AstroHunter/0.5"})
+def _client(timeout: float = 30.0):
+    from . import http_pool
+    return http_pool.pooled_client(timeout=timeout, headers={"User-Agent": "AstroHunter/0.5"})
 
 
 def propagate_short_arc(

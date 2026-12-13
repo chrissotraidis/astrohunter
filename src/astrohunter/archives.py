@@ -33,8 +33,9 @@ NEOWISE_FILES = "https://nasa-irsa-wise.s3.us-west-2.amazonaws.com/wise/neowiser
 SEASON_GAP_DAYS = 60
 
 
-def _client() -> httpx.Client:
-    return httpx.Client(timeout=60, follow_redirects=True, headers={"User-Agent": "AstroHunter"})
+def _client():
+    from . import http_pool
+    return http_pool.pooled_client(timeout=60.0, headers={"User-Agent": "AstroHunter"})
 
 
 def _answer(status: str, detail: str, **more) -> dict:

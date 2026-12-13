@@ -84,8 +84,9 @@ RECOMMENDED_DATASETS: dict[str, dict] = {
 }
 
 
-def _client(timeout: float = 45.0) -> httpx.Client:
-    return httpx.Client(timeout=timeout, follow_redirects=True, headers={"User-Agent": "AstroHunter/0.5"})
+def _client(timeout: float = 45.0):
+    from . import http_pool
+    return http_pool.pooled_client(timeout=timeout, headers={"User-Agent": "AstroHunter/0.5"})
 
 
 def roman_visits(dataset_or_pid: str) -> dict:

@@ -21,6 +21,7 @@ from typing import Callable
 import httpx
 
 from . import case, skychecks, verify
+from .http_pool import pooled_client as http_pool_client
 from .project import Project
 from . import tap
 
@@ -70,8 +71,9 @@ def _now() -> str:
     return dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat()
 
 
-def _client(timeout: float = 30.0) -> httpx.Client:
-    return httpx.Client(timeout=timeout, follow_redirects=True, headers={"User-Agent": "AstroHunter/0.5"})
+def _client(timeout: float = 30.0):
+    from . import http_pool
+    return http_pool.pooled_client(timeout=timeout, headers={"User-Agent": "AstroHunter/0.5"})
 
 
 def _result(check: str, status: str, words: str, source: str, **more) -> dict:
@@ -213,7 +215,7 @@ def _fetch_public_skydex_index() -> tuple[list[dict], str, str]:
 
     errors: list[str] = []
     try:
-        with httpx.Client(timeout=20, follow_redirects=True, headers=headers) as client:
+        with http_pool_client(timeout=20.0, headers=headers) as client:
             r = client.get(SKYDEX_CONTENTS_URL)
             if r.status_code == 200 and isinstance(r.json(), list):
                 entries = []
@@ -239,7 +241,7 @@ def _fetch_public_skydex_index() -> tuple[list[dict], str, str]:
 
     # Fallback: skydex.org/sitemap.xml (unauthenticated, no GitHub API rate limit)
     try:
-        with httpx.Client(timeout=20, follow_redirects=True, headers={"User-Agent": "AstroHunter/0.5"}) as client:
+        with http_pool_client(timeout=20.0, headers={"User-Agent": "AstroHunter/0.5"}) as client:
             r = client.get(SKYDEX_SITEMAP_URL)
             if r.status_code == 200:
                 locs = re.findall(r"<loc>([^<]+)</loc>", r.text)
@@ -342,7 +344,7 @@ def skydex_search(
             "Authorization": f"Bearer {token}",
         }
         try:
-            with httpx.Client(timeout=20, follow_redirects=True, headers=headers) as client:
+            with http_pool_client(timeout=20.0, headers=headers) as client:
                 r = client.get(GITHUB_SEARCH_CODE, params={"q": q_str, "per_page": 10})
                 if r.status_code == 200:
                     items = r.json().get("items") or []

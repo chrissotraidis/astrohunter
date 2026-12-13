@@ -29,8 +29,9 @@ TESS_PIXEL_ARCSEC = 21.0
 MOMENTUM_DUMP = 32          # TESS QUALITY bit 6: reaction wheel desaturation
 
 
-def _client() -> httpx.Client:
-    return httpx.Client(timeout=30, follow_redirects=True, headers={"User-Agent": "AstroHunter"})
+def _client():
+    from . import http_pool
+    return http_pool.pooled_client(timeout=30.0, headers={"User-Agent": "AstroHunter"})
 
 
 def _result(check: str, status: str, words: str, source: str, **more) -> dict:

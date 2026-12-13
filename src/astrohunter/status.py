@@ -117,7 +117,8 @@ def _probe_one(spec: dict, timeout: float = 8.0) -> dict:
     if token := os.environ.get("GITHUB_TOKEN", "").strip():
         if any("api.github.com" in u for u in urls):
             headers["Authorization"] = f"Bearer {token}"
-    with httpx.Client(timeout=timeout, follow_redirects=True, headers=headers) as client:
+    from . import http_pool
+    with http_pool.pooled_client(timeout=timeout, headers=headers) as client:
         for idx, url in enumerate(urls):
             try:
                 r = client.get(url)
