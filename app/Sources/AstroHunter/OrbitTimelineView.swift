@@ -87,8 +87,16 @@ struct OrbitTimelineView: View {
 
     @State private var data: OrbitTimelineData?
     @State private var loading = false
-    @State private var showRuledOut = false
+    @State private var showRuledOut: Bool
     @State private var note = ""
+
+    init(projectPath: String, tic: String, initialData: OrbitTimelineData? = nil, showRuledOut: Bool = false, onSelectWindow: @escaping (Double) -> Void) {
+        self.projectPath = projectPath
+        self.tic = tic
+        self.onSelectWindow = onSelectWindow
+        _data = State(initialValue: initialData)
+        _showRuledOut = State(initialValue: showRuledOut)
+    }
 
     private var visibleRows: [OrbitTimelineData.Row] {
         guard let data else { return [] }
@@ -132,7 +140,7 @@ struct OrbitTimelineView: View {
             .padding(14).panel()
         }
         .task(id: projectPath + tic) {
-            if !tic.isEmpty { await load() }
+            if !tic.isEmpty && data == nil { await load() }
         }
     }
 

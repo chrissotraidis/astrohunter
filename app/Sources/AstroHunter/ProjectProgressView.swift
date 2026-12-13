@@ -101,15 +101,16 @@ struct ProjectProgress: Equatable {
         let ctrlGates = ["G1", "G2", "G3", "G4"].compactMap { gateByID[$0] }
         let s5: State
         let s5Detail: String
+        let ctrlDone = ctrlGates.filter { $0.state == .done }.count
         if let failed = ctrlGates.first(where: { $0.state == .failed }) {
             s5 = .failed
             s5Detail = "\(failed.id) failed: \(failed.summary)"
-        } else if ctrlGates.filter({ $0.state == .done }).count >= 2 {
+        } else if ctrlDone == ctrlGates.count && ctrlDone > 0 {
             s5 = .done
-            s5Detail = "\(ctrlGates.filter { $0.state == .done }.count) of 4 control gates passed"
+            s5Detail = "\(ctrlDone) of 4 control gates passed"
         } else {
             s5 = .open
-            s5Detail = "\(ctrlGates.filter { $0.state == .done }.count) of 4 control gates passed"
+            s5Detail = "\(ctrlDone) of 4 control gates passed"
         }
 
         // 6. Clear (G5 catalogues & G7 prior art)
@@ -123,7 +124,11 @@ struct ProjectProgress: Equatable {
             s6Detail = g5?.state == .failed ? "Known object / catalogue match (G5 failed)" : "Prior art overlap found (G7 failed)"
         } else if g5?.state == .done || (catChecks.count >= 2 && catChecks.allSatisfy { ($0["status"] as? String) != "could_not_check" }) {
             s6 = .done
-            s6Detail = "\(catChecks.count) catalogue / prior-art check\(catChecks.count == 1 ? "" : "s") recorded"
+            if catChecks.isEmpty {
+                s6Detail = g7?.state == .done ? "G5 & G7 gates passed" : "G5 catalogue gate passed"
+            } else {
+                s6Detail = "\(catChecks.count) catalogue / prior-art check\(catChecks.count == 1 ? "" : "s") recorded"
+            }
         } else {
             s6 = .open
             s6Detail = catChecks.isEmpty ? "Run catalogue and prior-art sweep" : "\(catChecks.count) check(s); some still open"

@@ -115,11 +115,15 @@ struct SuggestedStarsSection: View {
     @EnvironmentObject var app: AppState
     @EnvironmentObject var store: ProjectStore
 
-    @State private var cards: [SuggestedStarCard] = []
+    @State private var cards: [SuggestedStarCard]
     @State private var loading = false
     @State private var checkingArchives = false
     @State private var startingTIC: String?
     @State private var problem = ""
+
+    init(initialCards: [SuggestedStarCard] = []) {
+        _cards = State(initialValue: initialCards)
+    }
 
     private let grid = [GridItem(.adaptive(minimum: 270), spacing: 12, alignment: .top)]
 

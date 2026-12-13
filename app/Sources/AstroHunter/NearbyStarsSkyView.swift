@@ -31,7 +31,7 @@ struct NearbySkyData: Equatable {
         let sky = json["sky_image"] as? JSON ?? [:]
         let gaia = json["gaia"] as? JSON ?? [:]
         let stars: [Star] = (gaia["stars"] as? [JSON] ?? []).compactMap { s in
-            guard let src = s["source"] as? String,
+            guard let src = (s["source"] as? String) ?? (s["id"] as? String),
                   let u = s["u"] as? Double,
                   let v = s["v"] as? Double else { return nil }
             return Star(
@@ -69,6 +69,14 @@ struct NearbyStarsSkyView: View {
     @State private var data: NearbySkyData?
     @State private var loading = false
     @State private var problem = ""
+
+    init(query: String, ra: Double, dec: Double, compact: Bool = false, initialData: NearbySkyData? = nil) {
+        self.query = query
+        self.ra = ra
+        self.dec = dec
+        self.compact = compact
+        _data = State(initialValue: initialData)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -115,7 +123,7 @@ struct NearbyStarsSkyView: View {
             problem = ""
         }
         .task(id: query + "\(ra)\(dec)") {
-            if !compact { await load() }
+            if !compact && data == nil { await load() }
         }
     }
 

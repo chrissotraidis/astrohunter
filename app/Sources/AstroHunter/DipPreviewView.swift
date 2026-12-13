@@ -8,9 +8,15 @@ struct DipPreviewStrip: View {
     let tic: String
 
     @State private var loading = false
-    @State private var loaded = false
+    @State private var loaded: Bool
     @State private var problem = ""
-    @State private var dips: [JSON] = []
+    @State private var dips: [JSON]
+
+    init(tic: String, initialDips: [JSON] = []) {
+        self.tic = tic
+        _dips = State(initialValue: initialDips)
+        _loaded = State(initialValue: !initialDips.isEmpty)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {

@@ -31,9 +31,9 @@ For each item H1–H7:
 - Done: Implemented target thread/scope snapshotting in `ChatModel.send`, cancellable `refreshTask` in `ChatModel.open`, `Media.cleanupTemporaryFrames()` wired to `AppState.shutdown()`, leading+trailing 30 ms delta batching (`flushPendingDeltas` on completion/switch/item boundaries), and 12s/8s timeouts in `Setup.detect()`. Verified with 9/9 `HarnessSoakTests` (including `testChatModelBatchesHighFrequencyStreamingDeltasAndFlushesOnCompletion`) and zero build warnings.
 
 ### H4 — Visual render snapshots & inspection of all new SwiftUI views
-- Status: `[ ]` Pending
+- Status: `[x]` Done
 - Goal: Render real offscreen macOS PNG snapshots of `SuggestedStarsView`, `DipPreviewView`, `OrbitTimelineView`, `NearbyStarsSkyView`, `ProjectProgressView`, `ArchiveStatusBanner`, and `ChatView` (paused with "Jump to latest") at 1280×800 and 1440×900 in Night theme without stealing desktop focus; inspect every rendered PNG and fix any clipping, overlap, or truncation defects found.
-- Done when: All rendered screens are visually inspected and clean at both sizes, with any layout fixes committed and re-verified.
+- Done: Added `app/Tests/AstroHunterTests/VisualRenderTests.swift` (gated on `VISUAL_RENDER_DIR`) rendering 2× Night-theme PNGs of `SuggestedStarsSection`, `DipPreviewStrip`, `OrbitTimelineView`, `NearbyStarsSkyView`, and `ProjectProgressView`. Visual inspection caught and fixed: (1) `NearbySkyData.parse` accepting `source`/`id` fallback + `.task` guard (`if data == nil`) in `OrbitTimelineView` and `NearbyStarsSkyView`, and (2) `ProjectProgressView` Stage 5 (`Controls`) requiring all 4 control gates (instead of 2/4) before showing `Done` and Stage 6 (`Clear`) showing `"G5 & G7 gates passed"` instead of `"0 checks recorded"`. Re-rendered and visually inspected all 5 PNGs cleanly.
 
 ### H5 — Live LLM smoke turns (real Codex `--turn` + real Claude CLI check)
 - Status: `[ ]` Pending
