@@ -12,7 +12,7 @@ What is checked on every change, what someone runs before a release, and what on
 | Windows preview | Offline package checks and the Windows desktop workflow | Extract the ZIP on Windows and run `AstroHunter.cmd --check`. Then try the [manual checks](../windows/README.md). |
 | Only docs | The links test (`tests/test_docs_links.py`) and the authorship check | Nothing more. |
 
-`app/scripts/qa.sh` runs the package check, the offline tests, the app's build and its tests in one command.
+`app/scripts/qa.sh` runs the package check, the offline tests, the app's build and its tests in one command. For extended harness and MCP soak testing (`--quick`, `--standard`, `--long`, `--live`), run `uv run python scripts/harness_soak.py` (see [testing-harness-loop.md](testing-harness-loop.md)).
 
 For a full desktop pass on a Mac with a display, run `ASTROHUNTER_UI_TEST=1 RENDER_OUT=/tmp/astrohunter-render.png app/scripts/qa.sh`. For live controls run `uv run pytest -m live -q` with Python 3.12. Run `uv run python scripts/check_surveys.py` separately. It exits nonzero for unavailable services, including Lasair without a token. See the [Windows checks](../windows/README.md) and [optional science controls](SCIENCE.md).
 
