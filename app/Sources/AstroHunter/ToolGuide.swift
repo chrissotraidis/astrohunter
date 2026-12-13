@@ -65,6 +65,7 @@ enum ToolGuide {
                      Tool(name: "check_spoiler_guard", title: "Spoiler guard", does: "Classifies DV reports covering held-back sectors, TOI periods/epochs, and follow-up ephemeris notes as held before reveal or released after reveal."),
                      Tool(name: "archive_status", title: "Archive status", does: "Probes every public astronomy archive and lists any that cannot be reached and why."),
                      Tool(name: "target_coverage", title: "Which surveys cover it", does: "Lists the TESS sectors whose images hold a position, and NEOWISE's exposures and seasons there."),
+                     Tool(name: "dip_previews", title: "Published dip previews", does: "Fetches a light-curve snippet and TESS pixel cutout for each published discovery dip before a project exists."),
                      Tool(name: "start_target", title: "Start a project on a star", does: "Makes a project for a star, with the target in its case record."),
                      Tool(name: "start_example", title: "Set up a star to start with", does: "Sets up TIC 1504460 or WISE 0855−0714 with the later data held back and the prediction saved."),
                      Tool(name: "name_project", title: "Rename a project", does: "Changes the title and question while keeping the folder name."),

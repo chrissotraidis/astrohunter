@@ -765,6 +765,29 @@ def check_spoiler_guard(project: str = "", query: str = "", held_back_sectors: s
 
 
 @tool
+def dip_previews(
+    tic: str,
+    sectors: str = "",
+    dip_times_btjd: str = "",
+    duration_hours: float = 0.0,
+    size_px: int = 11,
+) -> dict:
+    """Small light-curve snippet and TESS pixel cutout (TESScut) around each published discovery dip of a star,
+    available before a project exists. Never opens held-back later sectors. For Hawthorn 2024 duotransit stars,
+    pass only `tic`; otherwise pass comma-separated `sectors` and `dip_times_btjd`."""
+    from . import previews
+    sec_list = [int(s.strip()) for s in sectors.split(",") if s.strip()]
+    dip_list = [float(x.strip()) for x in dip_times_btjd.split(",") if x.strip()]
+    return previews.dip_previews(
+        tic,
+        sectors=sec_list or None,
+        dip_times_btjd=dip_list or None,
+        duration_hours=duration_hours or None,
+        size_px=size_px,
+    )
+
+
+@tool
 def target_coverage(query: str) -> dict:
     """Find a star or position and say which surveys cover it, without making a project: the TESS sectors whose images
     include it, and how many NEOWISE W2 exposures and seasons do. Each survey answers found, off_coverage, empty or failed."""

@@ -160,8 +160,19 @@ Branch: `codex/useful-and-interactive`
 ## P3 Seeing, not just reading
 
 ### 11. Dip previews
-- Status: `[ ]` Pending
+- Status: `[x]` Done
 - Requirement: A small light-curve snippet of each published dip plus a pixel image (TESS cutout) at the same time, available before a project exists.
+- Plan:
+  - Files: `src/astrohunter/previews.py`, `src/astrohunter/server.py`, `app/Sources/AstroHunter/DipPreviewView.swift`, `app/Sources/AstroHunter/SkyNewProject.swift`, `app/Sources/AstroHunter/ToolGuide.swift`, `tests/test_fake_engine.py`, `tests/test_previews.py`.
+  - Add `previews.dip_previews(tic, ...)` fetching ONLY published discovery-sector light curves and TESScut pixel cutouts (never held-back sectors) into an ephemeral cache, returning per-dip light-curve points (`[hours, ppt]`), measured depth, 11×11 median & light-lost pixel grids, target/dimmest XY, and Gaia neighbour positions.
+  - Expose `dip_previews` MCP tool (87 shared tools) and add `DipPreviewSection` in SwiftUI (`DipPreviewView.swift`) wired into `NewSkyProjectView` ("What is this star?" / "New project") before any project exists.
+  - Verify: offline unit tests on synthetic FITS + TESScut ZIP, `pytest`, `swift build`, `test_app_spacing.py`, and live calls against TIC 349091983 and TIC 25194908.
+- Done:
+  - Added `src/astrohunter/previews.py` (`dip_previews`, `extract_cutout_at_dip`, `extract_tpf_light_curve` 3×3 background-subtracted fallback) and exposed `dip_previews` in `server.py` and `ToolGuide.swift` (87 shared tools).
+  - Created `app/Sources/AstroHunter/DipPreviewView.swift` (`DipPreviewStrip` + `DipPreviewCard`) and wired it into `SkyNewProject.swift` so published dip light curves and 11×11 TESS pixel cutouts appear before any project is created.
+  - Verified offline (`tests/test_previews.py`, `test_app_spacing.py`, `test_fake_engine.py`: 6 passed; `swift build` clean) and live:
+    - TIC 349091983: S11 (148 pts, 2.18 ppt, 11×11 px offset 0.21 px) and S31 (227 pts, 5.42 ppt, offset 0.23 px).
+    - TIC 25194908: S3 (142 pts, 5.60 ppt, offset 0.18 px) and S28 (220 pts, 6.13 ppt, offset 0.54 px).
 
 ### 12. Orbit timeline view
 - Status: `[ ]` Pending

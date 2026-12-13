@@ -204,6 +204,12 @@ struct NewSkyProjectView: View {
             if let dips = f["published_two_dips"] as? JSON, let times = dips["dips_btjd"] as? [Double], times.count == 2 {
                 Label(String(format: "Published two-dip star: dips at BTJD %.3f and %.3f (Hawthorn et al. 2024)", times[0], times[1]), systemImage: "book")
                     .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+                if let worth = dips["reveal_worth"] as? String, !worth.isEmpty {
+                    Text(worth).font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.tan).fixedSize(horizontal: false, vertical: true)
+                }
+                if let tic = (t["ids"] as? [String: String])?["TIC"], !tic.isEmpty {
+                    DipPreviewStrip(tic: tic)
+                }
             }
         }
         .padding(14).frame(maxWidth: .infinity, alignment: .leading).panel()
