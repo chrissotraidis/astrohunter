@@ -476,6 +476,11 @@ def reveal_prediction(project: str, prediction_id: str, by: str) -> dict:
     states = case.save_window_states(p, prediction_id)
     commit(p.root, f"Light curves around the windows of {prediction_id}")
     case.save_reasons(p)
+    try:
+        from . import null_index
+        null_index.rebuild_local_index(write_file=True)
+    except Exception:
+        pass
     return {"prediction": prediction_id, "revealed": done["revealed"], "results": rows, "windows": states}
 
 
@@ -740,6 +745,26 @@ def start_target(query: str, question: str, name: str = "", radius_arcsec: float
     case.set_target(p, t["name"], t["ra_deg"], t["dec_deg"], t["ids"], t["frame"], t["epoch"], t["source"], radius_arcsec)
     known = targets.duotransit(t["ids"].get("TIC", ""))
     return {"project": str(p.root), "target": t, "published_two_dips": known}
+
+
+@tool
+def local_null_index(tic: str = "", rebuild: bool = True) -> dict:
+    """Local-only index of stars and orbits already tested in AstroHunter projects on this machine, so tests
+    are not duplicated. Strictly local unless the user explicitly approves sharing."""
+    from . import null_index
+    idx = null_index.rebuild_local_index(write_file=rebuild)
+    if tic.strip():
+        clean = tic.removeprefix("TIC").strip()
+        entry = (idx.get("by_tic") or {}).get(clean)
+        return {
+            "tic": clean,
+            "tested": bool(entry),
+            "entry": entry,
+            "local_only": True,
+            "sharing_requires_approval": True,
+            "updated": idx["updated"],
+        }
+    return idx
 
 
 @tool

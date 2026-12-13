@@ -171,11 +171,15 @@ def two_dip_targets(
     else:
         usable = [r for r in all_rows if r["later_sectors"] and r["tic"] not in skip_set]
 
-    from . import dossier
+    from . import dossier, null_index
+    local_idx = null_index.rebuild_local_index(write_file=False)
+    local_by_tic = local_idx.get("by_tic") or {}
+
     base: list[dict] = []
     for r in usable:
         orbits_list = lightcurves.orbits(*r["dips_btjd"], min_period_days=10)
         worth = reveal_worth_summary(r)
+        local_rec = local_by_tic.get(r["tic"])
         entry = {
             **r,
             **worth,
@@ -192,6 +196,9 @@ def two_dip_targets(
             "spoiler_risk": "unknown",
             "spoiler_held_count": 0,
             "spoiler_warnings": [],
+            "local_tested": bool(local_rec),
+            "local_tested_orbits": list(local_rec.get("tested_orbits") or []) if local_rec else [],
+            "local_null_summary": local_rec.get("summary", "") if local_rec else "",
         }
         entry["what_youd_contribute"] = dossier.contribution_line(None, entry)
         base.append(entry)

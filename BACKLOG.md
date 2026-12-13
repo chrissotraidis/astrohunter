@@ -246,8 +246,17 @@ Branch: `codex/useful-and-interactive`
     - TIC 349091983: `"The 1 surviving orbit misses current later TESS sectors; wait for future sectors rather than revealing now."`
 
 ### 17. Shared null results
-- Status: `[ ]` Pending
+- Status: `[x]` Done
 - Requirement: A local index of stars and orbits already tested in AstroHunter projects, shown on suggestions so tests aren't duplicated. Local only unless the user approves sharing.
+- Plan:
+  - Files: `src/astrohunter/null_index.py`, `src/astrohunter/targets.py`, `src/astrohunter/server.py`, `app/Sources/AstroHunter/ToolGuide.swift`, `tests/test_fake_engine.py`, `tests/test_null_index.py`.
+  - Create `null_index.py` scanning local AstroHunter projects (`ASTROHUNTER_PROJECTS_HOME` / `~/AstroHunter`) for revealed transit predictions and outcomes (`null_result`, `dip_seen`, `inconclusive`), persisting strictly locally to `.astrohunter-null-index.json` with `local_only=True` and `sharing_requires_approval=True`.
+  - Wire `local_null_index` MCP tool (90 shared tools), auto-refresh on `reveal_prediction`, and surface `local_tested`, `local_tested_orbits`, and `local_null_summary` on every suggestion from `suggest_two_dip_targets` (displayed automatically on Item 14's `SuggestedStarsView` cards).
+  - Verify: offline unit tests with synthetic local projects (null result + dip seen + unrevealed ignored), `pytest`, `swift build`, and live calls on TIC 349091983 and TIC 25194908.
+- Done:
+  - Created `src/astrohunter/null_index.py` scanning local AstroHunter projects (`project.projects_home()`) for revealed transit predictions (`null_result`, `dip_seen`, `inconclusive`) and saving strictly locally (`local_only=True`, `sharing_requires_approval=True`).
+  - Exposed `local_null_index` in `server.py` and `ToolGuide.swift` (90 shared tools), auto-refreshed on `reveal_prediction`, and wired `local_tested`, `local_tested_orbits`, and `local_null_summary` into `targets.two_dip_targets` / `SuggestedStarsView`.
+  - Verified: `tests/test_null_index.py`, `tests/test_targets.py`, `tests/test_fake_engine.py` (9 passed), `swift build` clean, and local scan against `/Users/chrissotraidis/AstroHunter` for TIC 349091983 and TIC 25194908 (`local_only: True`).
 
 ---
 

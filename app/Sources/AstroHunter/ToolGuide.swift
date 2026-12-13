@@ -67,6 +67,7 @@ enum ToolGuide {
                      Tool(name: "target_coverage", title: "Which surveys cover it", does: "Lists the TESS sectors whose images hold a position, and NEOWISE's exposures and seasons there."),
                      Tool(name: "dip_previews", title: "Published dip previews", does: "Fetches a light-curve snippet and TESS pixel cutout for each published discovery dip before a project exists."),
                      Tool(name: "nearby_stars_sky_image", title: "Sky image with Gaia & TESS grid", does: "Fetches a DSS2 sky cutout with Gaia DR3 neighbours and the 21″ TESS pixel grid overlaid."),
+                     Tool(name: "local_null_index", title: "Local tested-orbits index", does: "Lists stars and orbits already tested in local AstroHunter projects so tests are not duplicated (local only)."),
                      Tool(name: "start_target", title: "Start a project on a star", does: "Makes a project for a star, with the target in its case record."),
                      Tool(name: "start_example", title: "Set up a star to start with", does: "Sets up TIC 1504460 or WISE 0855−0714 with the later data held back and the prediction saved."),
                      Tool(name: "name_project", title: "Rename a project", does: "Changes the title and question while keeping the folder name."),
