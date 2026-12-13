@@ -22,7 +22,55 @@ from astropy.wcs import WCS
 from . import archives, lightcurves, skychecks, targets
 
 PREVIEW_CACHE = Path(tempfile.gettempdir()) / "astrohunter-previews"
+PREVIEW_CACHE_MAX_BYTES = 500 * 1024 * 1024
+PREVIEW_CACHE_MAX_AGE_DAYS = 7.0
 TESS_PIXEL_ARCSEC = 21.0
+
+
+def prune_preview_cache(
+    cache_dir: Path | None = None,
+    *,
+    max_bytes: int = PREVIEW_CACHE_MAX_BYTES,
+    max_age_days: float = PREVIEW_CACHE_MAX_AGE_DAYS,
+) -> int:
+    """Remove expired or oldest preview cache files so ephemeral disk usage stays bounded. Returns count deleted."""
+    import time
+
+    root = cache_dir if cache_dir is not None else PREVIEW_CACHE
+    if not root.is_dir():
+        return 0
+    cutoff = time.time() - max(0.0, max_age_days) * 86400.0
+    entries: list[tuple[float, int, Path]] = []
+    removed = 0
+    for child in root.iterdir():
+        if not child.is_file() or child.name.endswith(".tmp"):
+            continue
+        try:
+            st = child.stat()
+        except OSError:
+            continue
+        if st.st_mtime < cutoff:
+            try:
+                child.unlink(missing_ok=True)
+                removed += 1
+            except OSError:
+                pass
+        else:
+            entries.append((st.st_mtime, st.st_size, child))
+
+    total = sum(sz for _, sz, _ in entries)
+    if total > max_bytes:
+        entries.sort(key=lambda item: item[0])  # oldest first
+        for _, sz, child in entries:
+            if total <= max_bytes:
+                break
+            try:
+                child.unlink(missing_ok=True)
+                total -= sz
+                removed += 1
+            except OSError:
+                pass
+    return removed
 
 
 def _now() -> str:
@@ -48,9 +96,11 @@ def _fetch_tesscut_tpf(ra: float, dec: float, sector: int, size_px: int = 11) ->
             if not fits_names:
                 return None
             data = zf.read(fits_names[0])
-    tmp = cached.with_suffix(".fits.tmp")
-    tmp.write_bytes(data)
+    with tempfile.NamedTemporaryFile(dir=PREVIEW_CACHE, prefix=cached.stem, suffix=".tmp", delete=False) as tf:
+        tf.write(data)
+        tmp = Path(tf.name)
     tmp.replace(cached)
+    prune_preview_cache()
     return cached
 
 
@@ -413,6 +463,7 @@ def nearby_stars_sky_image(
                         tf.write(r.content)
                         tmp = Path(tf.name)
                     tmp.replace(cached_png)
+                    prune_preview_cache()
                     image_path = str(cached_png)
                     sky_status = "matched"
                     sky_detail = "DSS2 colour cutout from CDS HiPS2FITS."

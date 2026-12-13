@@ -468,12 +468,24 @@ def reveal_prediction(project: str, prediction_id: str, by: str) -> dict:
         return {"prediction": prediction_id, "revealed": done["revealed"], "results": rows, "windows": states}
     duration = saved["basis"]["duration_hours"]
     known = {o["id"]: o for o in case.observations(p)}
+    # Group windows by observation ID so each FITS file is opened and read once per reveal.
+    centers_by_oid: dict[str, list[float]] = {}
+    for w in saved["windows"]:
+        for oid in w["observation_ids"]:
+            centers_by_oid.setdefault(oid, []).append(w["center"])
+    measured_by_key: dict[tuple[str, float], list[dict]] = {}
+    for oid, centers in centers_by_oid.items():
+        o = known[oid]
+        # Each center produces len(lightcurves.OFFSETS_HOURS) rows in order.
+        per_obs = lightcurves.measure(_archive_file(p, o), o["flux_field"], centers, duration)
+        stride = len(lightcurves.OFFSETS_HOURS)
+        for idx, c in enumerate(centers):
+            chunk = per_obs[idx * stride : (idx + 1) * stride]
+            measured_by_key[(oid, c)] = [{"observation_id": oid, "sector": o.get("sector"), "reduction": o.get("reduction"), **row} for row in chunk]
     rows = []
     for w in saved["windows"]:
         for oid in w["observation_ids"]:
-            o = known[oid]
-            for row in lightcurves.measure(_archive_file(p, o), o["flux_field"], [w["center"]], duration):
-                rows.append({"observation_id": oid, "sector": o.get("sector"), "reduction": o.get("reduction"), **row})
+            rows.extend(measured_by_key.get((oid, w["center"]), []))
     case.record_results(p, prediction_id, rows, method="lightcurves.measure (the research replay's window check)")
     draw_windows(p, saved)
     states = case.save_window_states(p, prediction_id)
@@ -493,14 +505,19 @@ def draw_windows(p: Project, saved: dict) -> None:
     observation alone, held only the last of them and is replaced."""
     known = {o["id"]: o for o in case.observations(p)}
     folder = p.path("case", "windows", saved["id"])
+    centers_by_oid: dict[str, list[float]] = {}
     for w in saved["windows"]:
         for oid in w["observation_ids"]:
-            o = known[oid]
-            drawn = {"observation_id": oid, "sector": o.get("sector"), "reduction": o.get("reduction"), "center": w["center"],
+            centers_by_oid.setdefault(oid, []).append(w["center"])
+    for oid, centers in centers_by_oid.items():
+        o = known[oid]
+        all_pts = lightcurves.points_many(_archive_file(p, o), o["flux_field"], centers)
+        for center, pts in zip(centers, all_pts):
+            drawn = {"observation_id": oid, "sector": o.get("sector"), "reduction": o.get("reduction"), "center": center,
                      "duration_hours": saved["basis"]["duration_hours"], "time_system": "BTJD",
-                     "points": lightcurves.points(_archive_file(p, o), o["flux_field"], w["center"])}
-            case._write(folder / f"{oid}-{w['center']:.5f}.json", drawn)
-            (folder / f"{oid}.json").unlink(missing_ok=True)
+                     "points": pts}
+            case._write(folder / f"{oid}-{center:.5f}.json", drawn)
+        (folder / f"{oid}.json").unlink(missing_ok=True)
 
 
 def _season_frames(p: Project, season: int) -> list[dict]:
@@ -1681,9 +1698,12 @@ def run_transit_null_controls(
     from . import controls, verify
 
     p = Project(project).check()
+    opened_ids = {oid for r in case.reveals(p) for oid in r.get("opened") or []}
     obs = [
         o for o in case.observations(p)
-        if o.get("instrument") == "TESS" and "PIXELS" not in o["id"] and case.openable(p, o["id"])
+        if o.get("instrument") == "TESS" and o.get("flux_field") and not o.get("full_frame")
+        and o.get("reduction") != "SPOC target pixels"
+        and (not o.get("held_back") or o["id"] in opened_ids)
     ]
     if not obs:
         raise ValueError("No opened TESS light curve found in this project.")

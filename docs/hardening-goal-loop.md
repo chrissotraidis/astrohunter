@@ -21,9 +21,9 @@ For each item H1–H7:
 - Done: Created `src/astrohunter/http_pool.py` (with `PooledClientProxy`, `atexit` cleanup, and automatic pass-through when tests monkeypatch `httpx.Client`) and wired it into `archives.py`, `skychecks.py`, `prior_art.py`, `status.py`, `surveys.py`, `precovery.py`, `spectra_radio.py`, and `roman.py`. Verified with `tests/test_http_pool.py` and archive test suites (13/13 passed).
 
 ### H2 — FITS single-open grouping & `PREVIEW_CACHE` auto-pruning
-- Status: `[ ]` Pending
+- Status: `[x]` Done
 - Goal: Group windows by observation ID in `server.py` (`reveal_prediction`, `draw_windows`, `_check_windows`) and hoist `opened_ids` in `run_transit_null_controls` so multi-window checks open each FITS file once; add size/TTL auto-pruning (`500 MB` / `7 days`) to `previews.PREVIEW_CACHE`.
-- Done when: Unit tests prove FITS files are opened once per observation across multiple windows and old/oversized preview cache files are pruned cleanly.
+- Done: Added `lightcurves.points_many`, grouped `reveal_prediction` and `draw_windows` by `oid`, hoisted `opened_ids` with standardized TESS LC filtering in `run_transit_null_controls`, and added `previews.prune_preview_cache` invoked on TESScut/sky-PNG writes. Verified with `tests/test_perf_and_cache.py` and `tests/test_previews.py` (4/4 passed).
 
 ### H3 — Remaining Swift harness & UI-responsiveness polish
 - Status: `[ ]` Pending
