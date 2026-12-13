@@ -38,7 +38,7 @@ final class Setup: ObservableObject {
 
     func detect() async {
         // A login shell knows where the person's command-line tools live; an app started from Finder does not.
-        let probe = await Shell.run("/bin/zsh", ["-lic", "echo DH_PATH=$PATH; echo DH_CODEX=$(command -v codex); echo DH_UV=$(command -v uv); echo DH_CLAUDE=$(command -v claude)"])
+        let probe = await Shell.run("/bin/zsh", ["-lic", "echo DH_PATH=$PATH; echo DH_CODEX=$(command -v codex); echo DH_UV=$(command -v uv); echo DH_CLAUDE=$(command -v claude)"], timeout: 12)
         func value(_ key: String) -> String? {
             probe.out.split(separator: "\n").last { $0.hasPrefix(key + "=") }.map { String($0.dropFirst(key.count + 1)) }
         }
@@ -55,13 +55,13 @@ final class Setup: ObservableObject {
             .compactMap { $0 }.filter { !$0.isEmpty && FileManager.default.isExecutableFile(atPath: $0) }
         var best: (path: String, version: String)?
         for copy in copies where best?.path != copy {
-            let version = await Shell.run(copy, ["--version"]).out.trimmingCharacters(in: .whitespacesAndNewlines)
+            let version = await Shell.run(copy, ["--version"], timeout: 8).out.trimmingCharacters(in: .whitespacesAndNewlines)
             if best == nil || Self.newer(version, than: best?.version ?? "") { best = (copy, version) }
         }
         codex = best?.path
         codexVersion = best?.version ?? ""
         claude = existing([value("DH_CLAUDE"), "\(home)/.local/bin/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude"])
-        claudeVersion = claude == nil ? "" : await Shell.run(claude!, ["--version"]).out.trimmingCharacters(in: .whitespacesAndNewlines)
+        claudeVersion = claude == nil ? "" : await Shell.run(claude!, ["--version"], timeout: 8).out.trimmingCharacters(in: .whitespacesAndNewlines)
         findTools()
         UserDefaults.standard.set(["path": path, "codex": codex ?? "", "version": codexVersion, "uv": uv ?? "",
                                    "claude": claude ?? "", "claudeVersion": claudeVersion], forKey: "setupFound")

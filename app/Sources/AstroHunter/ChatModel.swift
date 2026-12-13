@@ -33,6 +33,9 @@ struct Approval {
 }
 
 enum Media {
+    private static let lock = NSLock()
+    private static var createdFolders: [URL] = []
+
     /// Sample a few frames from a video so a model that reads images can see it.
     static func frames(from path: String, count: Int = 6) async -> [String] {
         let asset = AVURLAsset(url: URL(fileURLWithPath: path))
@@ -42,6 +45,7 @@ enum Media {
         generator.maximumSize = CGSize(width: 1280, height: 1280)
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("astrohunter-frames-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        lock.withLock { createdFolders.append(folder) }
         var out: [String] = []
         for i in 0..<count {
             let time = CMTime(seconds: duration.seconds * (Double(i) + 0.5) / Double(count), preferredTimescale: 600)
@@ -51,7 +55,17 @@ enum Media {
             let file = folder.appendingPathComponent("frame-\(i + 1).jpg")
             if (try? data.write(to: file)) != nil { out.append(file.path) }
         }
+        if out.isEmpty { try? FileManager.default.removeItem(at: folder) }
         return out
+    }
+
+    /// Remove temporary video-frame directories created during this session.
+    static func cleanupTemporaryFrames() {
+        lock.lock()
+        let folders = createdFolders
+        createdFolders.removeAll()
+        lock.unlock()
+        for folder in folders { try? FileManager.default.removeItem(at: folder) }
     }
 }
 
@@ -192,12 +206,66 @@ final class ChatModel: ObservableObject {
         return lists.sorted { $0.key < $1.key }.flatMap { folder, list in list.map { (folder, $0) } }
     }
 
+    private var refreshTask: Task<Void, Never>?
+    private var pendingDeltas: [String: String] = [:]
+    private var deltaFlushTask: Task<Void, Never>?
+    private var lastDeltaFlush: Date = .distantPast
+    /// Diagnostic counter incremented each time batched streaming deltas publish to `items`.
+    private(set) var deltaPublishCount = 0
+    /// Minimum interval between rapid streaming delta publishes (leading edge applies immediately).
+    var deltaBatchInterval: TimeInterval = 0.03
+
+    func flushPendingDeltas() {
+        deltaFlushTask?.cancel()
+        deltaFlushTask = nil
+        guard !pendingDeltas.isEmpty else { return }
+        let batch = pendingDeltas
+        pendingDeltas.removeAll(keepingCapacity: true)
+        for (id, chunk) in batch where !chunk.isEmpty {
+            if let i = items.lastIndex(where: { $0.id == id }) {
+                items[i].text += chunk
+            } else {
+                items.append(ChatItem(id: id, kind: .agent, text: chunk))
+            }
+        }
+        lastDeltaFlush = Date()
+        deltaPublishCount += 1
+    }
+
+    private func enqueueDelta(itemID: String, delta: String) {
+        guard !delta.isEmpty else { return }
+        let now = Date()
+        if pendingDeltas.isEmpty && now.timeIntervalSince(lastDeltaFlush) >= deltaBatchInterval {
+            if let i = items.lastIndex(where: { $0.id == itemID }) {
+                items[i].text += delta
+            } else {
+                items.append(ChatItem(id: itemID, kind: .agent, text: delta))
+            }
+            lastDeltaFlush = now
+            deltaPublishCount += 1
+            return
+        }
+        pendingDeltas[itemID, default: ""] += delta
+        if deltaFlushTask == nil {
+            let delay = max(0.005, deltaBatchInterval - now.timeIntervalSince(lastDeltaFlush))
+            deltaFlushTask = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(delay))
+                guard !Task.isCancelled else { return }
+                self?.flushPendingDeltas()
+            }
+        }
+    }
+
     func open(project path: String?) async {
         project = path
         newChat()
         generalThreads = known[Paths.general.path] ?? []
         threads = path.flatMap { known[$0] } ?? []
-        Task { @MainActor in await refreshThreads() }
+        refreshTask?.cancel()
+        refreshTask = Task { @MainActor [weak self] in
+            guard let self, !Task.isCancelled else { return }
+            await self.refreshThreads()
+        }
     }
 
     func refreshThreads() async {
@@ -274,6 +342,8 @@ final class ChatModel: ObservableObject {
     }
 
     func newChat() {
+        flushPendingDeltas()
+        lastDeltaFlush = .distantPast
         if let previous = active, !items.isEmpty { remember(previous, items) }
         dropExample()
         active = nil
@@ -284,6 +354,8 @@ final class ChatModel: ObservableObject {
     }
 
     func select(_ thread: ChatThread) async {
+        flushPendingDeltas()
+        lastDeltaFlush = .distantPast
         if let previous = active, !items.isEmpty { remember(previous, items) }
         dropExample()
         active = thread.id
@@ -789,10 +861,14 @@ final class ChatModel: ObservableObject {
     func send(_ text: String, title: String? = nil) async {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty || !attachments.isEmpty else { return }
-        let chosenModel = active.flatMap({ timed.model(for: $0) }) ?? modelID() ?? engine?.defaultModel ?? ""
-        let useClaude = active.map(Self.isClaudeThread) ?? ModelInfo.viaClaudeHarness(chosenModel)
+        guard !preparing else { return }
+        let targetThreadAtStart = active
+        let sendScope = scope
+        let sendProject = project
+        let chosenModel = targetThreadAtStart.flatMap({ timed.model(for: $0) }) ?? modelID() ?? engine?.defaultModel ?? ""
+        let useClaude = targetThreadAtStart.map(Self.isClaudeThread) ?? ModelInfo.viaClaudeHarness(chosenModel)
         if !useClaude, engine == nil { return }
-        let title = active == nil ? title.map(fresh) : title
+        let title = targetThreadAtStart == nil ? title.map(fresh) : title
         let sending = attachments
         attachments = []
         var shown = ChatItem(id: UUID().uuidString, kind: .user, text: Mentions.visible(text))
@@ -828,22 +904,26 @@ final class ChatModel: ObservableObject {
 
         if useClaude {
             guard let claude, let bin = claudeBinary(), claude.ready else {
-                items.append(problem("Claude Code is not signed in. Press Sign in with Claude in Settings, Account and models."))
+                if active == targetThreadAtStart {
+                    items.append(problem("Claude Code is not signed in. Press Sign in with Claude in Settings, Account and models."))
+                }
                 return
             }
-            let claudeModel = ModelInfo.viaClaudeHarness(chosenModel) ? chosenModel : (claude.thread(id: active ?? "")?.model ?? "claude/sonnet")
-            if active == nil {
-                let stored = claude.createThread(cwd: scope, title: title ?? String((text.isEmpty ? sending.first?.name ?? "Chat" : text).prefix(80)), named: title != nil, model: claudeModel)
-                active = stored.id
+            let claudeModel = ModelInfo.viaClaudeHarness(chosenModel) ? chosenModel : (claude.thread(id: targetThreadAtStart ?? "")?.model ?? "claude/sonnet")
+            var resolvedThreadID = targetThreadAtStart
+            if resolvedThreadID == nil {
+                let stored = claude.createThread(cwd: sendScope, title: title ?? String((text.isEmpty ? sending.first?.name ?? "Chat" : text).prefix(80)), named: title != nil, model: claudeModel)
+                resolvedThreadID = stored.id
+                if active == nil && project == sendProject { active = stored.id }
                 startedHere.insert(stored.id)
                 let new = ChatThread(id: stored.id, title: stored.title, named: stored.named)
-                if project == nil { generalThreads.insert(new, at: 0) } else { threads.insert(new, at: 0) }
+                if sendProject == nil { generalThreads.insert(new, at: 0) } else if project == sendProject { threads.insert(new, at: 0) }
                 remember()
             }
-            guard let threadID = active else { return }
-            running = true
+            guard let threadID = resolvedThreadID else { return }
+            if active == threadID { running = true }
             claude.sendTurn(
-                threadID: threadID, cwd: scope, model: claudeModel, effort: effort(),
+                threadID: threadID, cwd: sendScope, model: claudeModel, effort: effort(),
                 instructions: instructions(), text: full, imagePaths: imagePaths,
                 claudeBinary: bin, toolsBinary: toolsBinary(), pathEnv: pathEnv()
             )
@@ -851,33 +931,38 @@ final class ChatModel: ObservableObject {
         }
 
         guard let engine else { return }
+        var resolvedThreadID = targetThreadAtStart
 
         do {
-            if let active { try await resume(active) }
-            if running, let turn, let active {
-                _ = try await engine.request("turn/steer", ["threadId": active, "expectedTurnId": turn, "input": input])
+            if let existing = resolvedThreadID { try await resume(existing) }
+            if let existing = resolvedThreadID, let liveTurn = live[existing], !liveTurn.isEmpty {
+                _ = try await engine.request("turn/steer", ["threadId": existing, "expectedTurnId": liveTurn, "input": input])
                 return
             }
-            if active == nil {
-                let started = try await engine.request("thread/start", threadSettings([:]))
+            if resolvedThreadID == nil {
+                let started = try await engine.request("thread/start", threadSettings(["cwd": sendScope]))
                 guard let id = (started["thread"] as? JSON)?["id"] as? String else { throw EngineError(message: "No chat was created.") }
-                active = id
+                resolvedThreadID = id
+                if active == nil && project == sendProject { active = id }
                 resumed.insert(id)
                 startedHere.insert(id)
                 let new = ChatThread(id: id, title: title ?? String((text.isEmpty ? sending.first?.name ?? "Chat" : text).prefix(80)), named: title != nil)
-                if project == nil { generalThreads.insert(new, at: 0) } else { threads.insert(new, at: 0) }
+                if sendProject == nil { generalThreads.insert(new, at: 0) } else if project == sendProject { threads.insert(new, at: 0) }
                 remember()
                 if let title { _ = try? await engine.request("thread/name/set", ["threadId": id, "name": title]) }
                 else if !text.isEmpty { onUntitled?(id, Mentions.visible(text)) }
             }
-            running = true
-            var params: JSON = ["threadId": active ?? "", "input": input]
-            if let model = active.flatMap({ timed.model(for: $0) }) ?? modelID() { params["model"] = model }
+            guard let threadID = resolvedThreadID else { return }
+            if active == threadID { running = true }
+            var params: JSON = ["threadId": threadID, "input": input]
+            if let model = timed.model(for: threadID) ?? modelID() { params["model"] = model }
             if let effort = effort() { params["effort"] = effort }
             _ = try await engine.request("turn/start", params)
         } catch {
-            running = false
-            items.append(problem(error.localizedDescription))
+            if active == resolvedThreadID {
+                running = false
+                items.append(problem(error.localizedDescription))
+            }
         }
     }
 
@@ -936,6 +1021,7 @@ final class ChatModel: ObservableObject {
 
     /// Clear Codex-specific live/resumed state when the Codex engine stops or crashes (leaving Claude threads intact).
     func handleCodexEnded() {
+        flushPendingDeltas()
         resumed.removeAll()
         for id in Array(live.keys) where !Self.isClaudeThread(id) {
             live.removeValue(forKey: id)
@@ -1080,19 +1166,16 @@ final class ChatModel: ObservableObject {
             card.plan = (params["plan"] as? [JSON] ?? []).map { PlanStep(text: $0["step"] as? String ?? "", status: $0["status"] as? String ?? "") }
             if let i = items.lastIndex(where: { $0.id == card.id }) { items[i] = card } else { items.append(card) }
         case "item/started":
+            flushPendingDeltas()
             guard let raw = params["item"] as? JSON, raw["type"] as? String != "userMessage",
                   var new = item(from: raw, finished: false) else { return }
             new.turn = params["turnId"] as? String
             if let i = items.lastIndex(where: { $0.id == new.id }) { items[i] = new } else { items.append(new) }
         case "item/agentMessage/delta":
             guard let id = params["itemId"] as? String else { return }
-            let delta = params["delta"] as? String ?? ""
-            if let i = items.lastIndex(where: { $0.id == id }) {
-                items[i].text += delta
-            } else if !delta.isEmpty {
-                items.append(ChatItem(id: id, kind: .agent, text: delta))
-            }
+            enqueueDelta(itemID: id, delta: params["delta"] as? String ?? "")
         case "item/completed":
+            flushPendingDeltas()
             guard let raw = params["item"] as? JSON, raw["type"] as? String != "userMessage" else { return }
             guard var done = item(from: raw, finished: true) else {
                 items.removeAll { $0.id == raw["id"] as? String }
@@ -1104,6 +1187,7 @@ final class ChatModel: ObservableObject {
                 onToolFinished?(raw["tool"] as? String ?? "", Self.withMadeFolder(raw))
             }
         case "turn/completed":
+            flushPendingDeltas()
             running = false
             turn = nil
             // A step still open when the turn ends will not finish: say so if the person stopped it, otherwise just close it.

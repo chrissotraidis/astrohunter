@@ -1280,6 +1280,7 @@ final class AppState: ObservableObject {
         claude.stopAll()
         engine.stop()
         engine.stopTools()
+        Media.cleanupTemporaryFrames()
     }
 
     /// The first line of a model's reply, without quotes or a full stop, at most six words.

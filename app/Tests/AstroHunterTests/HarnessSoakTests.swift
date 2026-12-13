@@ -466,4 +466,25 @@ final class HarnessSoakTests: XCTestCase {
         chat.handle("item/agentMessage/delta", ["threadId": claudeThread.id, "itemId": "m-1", "delta": " + part 2"])
         XCTAssertEqual(chat.items.last?.text, "Streaming part 1 (while away) + part 2")
     }
+
+    /// High-frequency streaming deltas coalesce into batched UI publishes while flushing immediately on completion.
+    @MainActor
+    func testChatModelBatchesHighFrequencyStreamingDeltasAndFlushesOnCompletion() {
+        let chat = ChatModel()
+        chat.deltaBatchInterval = 0.05
+        chat.active = "codex-burst"
+        chat.handle("turn/started", ["threadId": "codex-burst", "turn": ["id": "t-1"]])
+        chat.handle("item/started", ["threadId": "codex-burst", "turnId": "t-1", "item": ["id": "msg-1", "type": "agentMessage", "text": ""]])
+        let before = chat.deltaPublishCount
+        for i in 0..<250 {
+            chat.handle("item/agentMessage/delta", ["threadId": "codex-burst", "itemId": "msg-1", "delta": "w\(i) "])
+        }
+        // Only the leading-edge token should have published immediately during a tight synchronous burst.
+        let duringBurst = chat.deltaPublishCount - before
+        XCTAssertLessThanOrEqual(duringBurst, 3, "250 rapid deltas must coalesce instead of publishing 250 times (got \(duringBurst))")
+        // turn/completed must flush all buffered deltas cleanly.
+        chat.handle("turn/completed", ["threadId": "codex-burst", "turn": ["id": "t-1", "status": "completed"]])
+        XCTAssertTrue(chat.items.last?.text.contains("w0 ") == true)
+        XCTAssertTrue(chat.items.last?.text.contains("w249 ") == true)
+    }
 }

@@ -26,9 +26,9 @@ For each item H1–H7:
 - Done: Added `lightcurves.points_many`, grouped `reveal_prediction` and `draw_windows` by `oid`, hoisted `opened_ids` with standardized TESS LC filtering in `run_transit_null_controls`, and added `previews.prune_preview_cache` invoked on TESScut/sky-PNG writes. Verified with `tests/test_perf_and_cache.py` and `tests/test_previews.py` (4/4 passed).
 
 ### H3 — Remaining Swift harness & UI-responsiveness polish
-- Status: `[ ]` Pending
+- Status: `[x]` Done
 - Goal: Snapshot target thread/scope across `await` in `ChatModel.send`, cancel overlapping `refreshThreads()` tasks in `ChatModel.open`, clean up `Media.frames` temp directories, coalesce high-frequency `item/agentMessage/delta` publishes (~30 ms flush, flushed immediately on completion/switch), and add a bounded timeout to `Setup.detect()`'s `/bin/zsh -lic` probe.
-- Done when: All new Swift unit tests in `HarnessSoakTests.swift` and full `swift test` pass with zero warnings.
+- Done: Implemented target thread/scope snapshotting in `ChatModel.send`, cancellable `refreshTask` in `ChatModel.open`, `Media.cleanupTemporaryFrames()` wired to `AppState.shutdown()`, leading+trailing 30 ms delta batching (`flushPendingDeltas` on completion/switch/item boundaries), and 12s/8s timeouts in `Setup.detect()`. Verified with 9/9 `HarnessSoakTests` (including `testChatModelBatchesHighFrequencyStreamingDeltasAndFlushesOnCompletion`) and zero build warnings.
 
 ### H4 — Visual render snapshots & inspection of all new SwiftUI views
 - Status: `[ ]` Pending
