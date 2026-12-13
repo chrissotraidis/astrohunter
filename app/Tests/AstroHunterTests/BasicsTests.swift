@@ -748,4 +748,24 @@ extension BasicsTests {
         XCTAssertTrue(q.contains("65, 90"))
         XCTAssertTrue(q.contains("sealed prediction"))
     }
+
+    func testProjectProgressEvaluatesTenStagesEightGatesAndNextStep() {
+        var sky = SkyCase(target: ["name": "TIC 25194908"])
+        // Fresh project: only Scout done, next step is Pre-register
+        let fresh = ProjectProgress.evaluate(sky: sky, observationCount: 0, checks: [], opinionCount: 0, reportCount: 0)
+        XCTAssertEqual(fresh.stages.count, 10)
+        XCTAssertEqual(fresh.gates.count, 8)
+        XCTAssertEqual(fresh.stages[0].state, .done)
+        XCTAssertEqual(fresh.stages[1].state, .open)
+        XCTAssertTrue(fresh.nextStepTitle.contains("Pre-register"))
+
+        // Failed G5 gate marks Clear stage failed and surfaces it as next step
+        sky.predictions = [["id": "P-001"]]
+        sky.reveals = ["P-001": ["prediction": "P-001"]]
+        sky.verification = ["gates": ["G5": ["status": "failed", "summary": "Matched known EB"]]]
+        let failed = ProjectProgress.evaluate(sky: sky, observationCount: 2, checks: [], opinionCount: 0, reportCount: 0)
+        XCTAssertEqual(failed.stages.first { $0.id == "clear" }?.state, .failed)
+        XCTAssertEqual(failed.gates.first { $0.id == "G5" }?.state, .failed)
+        XCTAssertTrue(failed.nextStepTitle.contains("Clear"))
+    }
 }

@@ -219,8 +219,17 @@ Branch: `codex/useful-and-interactive`
 ## P4 Guidance and community
 
 ### 15. Progress view for each project
-- Status: `[ ]` Pending
+- Status: `[x]` Done
 - Requirement: The ten workflow stages and gates G1–G8 as done / open / failed, with the next step.
+- Plan:
+  - Files: `app/Sources/AstroHunter/ProjectProgressView.swift`, `app/Sources/AstroHunter/ProjectOverview.swift`, `app/Sources/AstroHunter/SkyRecords.swift`, `app/Tests/AstroHunterTests/BasicsTests.swift`.
+  - Create `ProjectProgress` model evaluating all 10 gated workflow stages (`Scout`, `Pre-register`, `Fetch`, `Detect`, `Controls`, `Clear`, `Pixel`, `Adversary`, `Package`, `Human gate`) and gates `G1–G8` strictly as `done` / `open` / `failed`, plus computing the plain-language `nextStep`.
+  - Create `ProjectProgressView` displaying the 10-stage checklist, G1–G8 gate pills (with colour + icon + status word), and the next-step callout; wire into `ProjectOverview` and `SkyRecordsView`.
+  - Verify: Swift unit tests covering fresh, partially revealed, failed-gate, and completed projects; `test_app_spacing.py`; `swift test`.
+- Done:
+  - Created `app/Sources/AstroHunter/ProjectProgressView.swift` (`ProjectProgress` + `ProjectProgressView`) showing all 10 workflow stages and gates G1–G8 as `Done` / `Open` / `Failed` (colour + icon + text) with the computed next step.
+  - Wired into `ProjectOverview.swift` and `SkyRecords.swift` reading offline directly from `case/`.
+  - Verified: `test_app_spacing.py` passed; `swift test --filter testProjectProgressEvaluatesTenStagesEightGatesAndNextStep` passed with 0 warnings.
 
 ### 16. "What you'd contribute" line on each target
 - Status: `[ ]` Pending
