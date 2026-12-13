@@ -717,4 +717,35 @@ extension BasicsTests {
         XCTAssertEqual(parsed.neighbours[0].arcsec, 9.9, accuracy: 0.01)
         XCTAssertTrue(parsed.neighbours[0].within1Px)
     }
+
+    func testSuggestedStarCardParsesBadgesAndBuildsFilledQuestion() throws {
+        let json: JSON = [
+            "tic": "25194908",
+            "name": "TIC 25194908",
+            "dips_btjd": [1402.29491, 2077.28343],
+            "sectors": [3, 28],
+            "gap_days": 674.989,
+            "depth_ppt": 6.59,
+            "duration_hours": 9.16,
+            "possible_orbits_count": 2,
+            "testable_orbits_count": 1,
+            "testable_sectors": [65, 90],
+            "reveal_worth": "Flat data at the predicted times would rule out 1 of 2 possible orbits.",
+            "archives_checked": true,
+            "pipeline_search_done": true,
+            "pipeline_sectors_searched": ["S1–S96"],
+            "spoiler_risk": "high",
+            "known_counts": ["ctois": 2, "exofop_entries": 3, "papers": 0, "gaia_neighbours_42arcsec": 2],
+            "known_statuses": ["toi": "no_match"],
+        ]
+        let card = try XCTUnwrap(SuggestedStarCard.parse(json))
+        XCTAssertEqual(card.tic, "25194908")
+        XCTAssertEqual(card.neighbours42, 2)
+        XCTAssertTrue(card.badges.contains(where: { $0.label == "Spoiler guard" }))
+        XCTAssertTrue(card.badges.contains(where: { $0.label.contains("DV") }))
+        let q = card.defaultQuestion()
+        XCTAssertTrue(q.contains("TIC 25194908"))
+        XCTAssertTrue(q.contains("65, 90"))
+        XCTAssertTrue(q.contains("sealed prediction"))
+    }
 }

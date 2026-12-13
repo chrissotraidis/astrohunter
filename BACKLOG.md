@@ -201,8 +201,18 @@ Branch: `codex/useful-and-interactive`
   - Verified: Python tests (`tests/test_previews.py`, `test_app_spacing.py`, `test_fake_engine.py`: 7 passed), Swift test (`testNearbySkyDataParsesTargetAndNeighbours` passed), and live on TIC 349091983 (DSS2 PNG + 8 Gaia neighbours in 126″ / 6 TESS px) and TIC 25194908 (DSS2 PNG + 2 Gaia neighbours).
 
 ### 14. Comparison cards for suggested stars
-- Status: `[ ]` Pending
+- Status: `[x]` Done
 - Requirement: Comparison cards for suggested stars (dips, depth, neighbours, archive badges, possible orbits), each with a "Start this one" button that creates the project with a filled-in question.
+- Plan:
+  - Files: `app/Sources/AstroHunter/SuggestedStarsView.swift`, `app/Sources/AstroHunter/HomeView.swift`, `app/Tests/AstroHunterTests/BasicsTests.swift`.
+  - Create `SuggestedStarCard` model (parsing dips, depth, duration, Gaia neighbours, archive badges, pipeline/spoiler flags, possible/testable orbits, reveal worth, and filled-in project question) and `SuggestedStarsSection` grid view.
+  - Each card includes a `"Start this one"` button calling `start_target` with `query`, `name`, and a filled-in `question`, then registering and opening the created project.
+  - Wire `SuggestedStarsSection` into `HomeView.swift` (instant offline load + one-click live archive check).
+  - Verify: Swift unit tests for card parsing, archive badge extraction, and filled-in question generation; `test_app_spacing.py`; `swift test`.
+- Done:
+  - Created `app/Sources/AstroHunter/SuggestedStarsView.swift` (`SuggestedStarCard` + `SuggestedStarsSection`) showing published dips, depth/duration, possible vs testable orbits, reveal worth, Gaia 42″ neighbours, archive/pipeline/spoiler badges, and a `"Start this one"` button calling `start_target` with a filled-in research question.
+  - Wired `SuggestedStarsSection` into `HomeView.swift` (instant offline load on appear + one-click `"Check live archives & rank"`).
+  - Verified: `test_app_spacing.py` passed, `swift test --filter testSuggestedStarCardParsesBadgesAndBuildsFilledQuestion` passed with 0 warnings.
 
 ---
 
