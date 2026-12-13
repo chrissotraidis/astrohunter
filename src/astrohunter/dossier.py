@@ -261,8 +261,20 @@ def _check_papers(terms: list[str]) -> dict:
     )
 
 
-def whats_known(query: str, radius_arcsec: float = 15.0, neighbour_radius_arcsec: float = 42.0) -> dict:
-    """Single read-only 'what's already known' call for a star. No project required and nothing written to disk."""
+def whats_known(
+    query: str,
+    radius_arcsec: float = 15.0,
+    neighbour_radius_arcsec: float = 42.0,
+    *,
+    project=None,
+    held_back_sectors: set[int] | None = None,
+    apply_spoiler_guard: bool = True,
+) -> dict:
+    """Single read-only 'what's already known' call for a star. No project required and nothing written to disk.
+    When `apply_spoiler_guard` is True, sources that could give away a held-back answer (DV reports covering
+    held-back/later sectors, TOI periods/epochs, ExoFOP ephemeris notes) are warned and held before a
+    prediction is saved and revealed, and released after reveal."""
+    from . import spoilers
     checked = _now()
     found = archives.find_target(query)
     if found["status"] != "found":
@@ -318,7 +330,7 @@ def whats_known(query: str, radius_arcsec: float = 15.0, neighbour_radius_arcsec
         "bright_neighbours_5mag": int(checks_map["gaia_neighbours"].get("bright_neighbour_count") or 0),
     }
 
-    return {
+    result = {
         "status": "found",
         "checked": checked,
         "recorded": False,
@@ -330,3 +342,5 @@ def whats_known(query: str, radius_arcsec: float = 15.0, neighbour_radius_arcsec
         "untrusted": True,
         "untrusted_note": UNTRUSTED_NOTE,
     }
+    state = spoilers.project_reveal_state(project, held_back_sectors=held_back_sectors, tic=tic)
+    return spoilers.guard_dossier(result, state, hold=apply_spoiler_guard)

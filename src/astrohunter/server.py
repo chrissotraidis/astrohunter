@@ -558,13 +558,57 @@ def record_scorecard_baseline(run: str) -> dict:
 
 
 @tool
-def whats_known(query: str, radius_arcsec: float = 15.0, neighbour_radius_arcsec: float = 42.0) -> dict:
+def whats_known(
+    query: str,
+    radius_arcsec: float = 15.0,
+    neighbour_radius_arcsec: float = 42.0,
+    project: str = "",
+    held_back_sectors: str = "",
+) -> dict:
     """One read-only 'what is already known' check for a star before starting a project: TOI status, ExoFOP
     follow-up entries, SPOC/QLP data-validation reports (with sectors searched), SIMBAD, VSX, IJspeert 2024 EBs,
     papers mentioning TIC/2MASS/Gaia IDs, and Gaia DR3 neighbours within 42″. Every answer is three-state
-    (matched / no_match / could_not_check) with a checked timestamp. Needs no project."""
+    (matched / no_match / could_not_check) with a checked timestamp. Spoiler guard warns and holds sources that
+    could leak held-back answers before a prediction is saved and revealed, and releases them after reveal."""
     from . import dossier
-    return dossier.whats_known(query, radius_arcsec=radius_arcsec, neighbour_radius_arcsec=neighbour_radius_arcsec)
+    p = Project(project).check() if project.strip() else None
+    hb = {int(s.strip()) for s in held_back_sectors.split(",") if s.strip().isdigit()}
+    return dossier.whats_known(
+        query,
+        radius_arcsec=radius_arcsec,
+        neighbour_radius_arcsec=neighbour_radius_arcsec,
+        project=p,
+        held_back_sectors=hb or None,
+        apply_spoiler_guard=True,
+    )
+
+
+@tool
+def check_spoiler_guard(project: str = "", query: str = "", held_back_sectors: str = "") -> dict:
+    """Inspect the spoiler-guard status for a project or star: classifies DV reports covering held-back sectors,
+    TOI periods/epochs, and ExoFOP ephemeris notes as held (before prediction/reveal) or released (after reveal)."""
+    from . import dossier, spoilers
+    p = Project(project).check() if project.strip() else None
+    hb = {int(s.strip()) for s in held_back_sectors.split(",") if s.strip().isdigit()}
+    target_query = query.strip()
+    tic = ""
+    if p is not None:
+        t = case.target(p) or {}
+        tic = str((t.get("ids") or {}).get("TIC") or "")
+        if not target_query:
+            target_query = f"TIC {tic}" if tic else t.get("name", "")
+    state = spoilers.project_reveal_state(p, held_back_sectors=hb or None, tic=tic)
+    if not target_query:
+        return {"state": state, "spoiler_guard": {"phase": state["phase"], "status": "clear", "held_count": 0, "released_count": 0, "warnings": [], "held_items": []}}
+    res = dossier.whats_known(target_query, project=p, held_back_sectors=hb or None, apply_spoiler_guard=True)
+    return {
+        "target": res.get("target"),
+        "state": state,
+        "spoiler_guard": res.get("spoiler_guard", {}),
+        "dv_reports": (res.get("checks") or {}).get("dv_reports"),
+        "toi": (res.get("checks") or {}).get("toi"),
+        "exofop": (res.get("checks") or {}).get("exofop"),
+    }
 
 
 @tool
@@ -664,6 +708,11 @@ def read_source(project: str = "", url: str = "", start: int = 0) -> dict:
     saved = p.path("sources", "pages", url) if (p is not None and url.startswith("page-") and "/" not in url) else None
     if p is None and url.startswith("page-"):
         raise ValueError("Reading a saved Sources page requires a project folder.")
+    if p is not None:
+        from . import spoilers
+        blocked = spoilers.check_source_url(url, spoilers.project_reveal_state(p))
+        if blocked is not None:
+            return dict(blocked, untrusted=True, untrusted_note=UNTRUSTED_NOTE)
     if saved and saved.exists():
         # A page the person opened in the Sources tab and handed over. Its first line is the address it came from.
         text = saved.read_text(encoding="utf-8")
@@ -949,17 +998,32 @@ def bls_periodogram(project: str, min_period_days: float = 0.5, max_period_days:
 
 
 @tool
-def tess_dv_reports(tic: str) -> dict:
-    """SPOC's data validation reports for a TIC star (full report, one-page summary, mini report), the widest search
-    first, with links to the PDFs at MAST. A star SPOC flagged has a report; most stars have none."""
-    return moretools.dv_reports(tic.removeprefix("TIC").strip())
+def tess_dv_reports(tic: str, project: str = "") -> dict:
+    """SPOC and QLP data validation reports for a TIC star (full report, one-page summary, mini report), the widest
+    search first, with sectors searched. When `project` is passed before its prediction is revealed, reports covering
+    held-back sectors are warned and held until after reveal."""
+    from . import spoilers
+    clean_tic = tic.removeprefix("TIC").strip()
+    raw = moretools.dv_reports(clean_tic)
+    if project.strip():
+        state = spoilers.project_reveal_state(Project(project).check(), tic=clean_tic)
+        return spoilers.guard_dv_reports(raw, state, hold=True)
+    state = spoilers.project_reveal_state(None, tic=clean_tic)
+    return spoilers.guard_dv_reports(raw, state, hold=False)
 
 
 @tool
-def exofop_target(tic: str) -> dict:
-    """What ExoFOP-TESS holds for a TIC star: each TOI with its disposition (KP known planet, CP confirmed, PC
-    candidate, APC ambiguous, FP false positive, FA false alarm) and how much follow-up is filed."""
-    return moretools.exofop(tic.removeprefix("TIC").strip())
+def exofop_target(tic: str, project: str = "") -> dict:
+    """What ExoFOP-TESS holds for a TIC star: TOIs, CTOIs, and per-entry follow-up details (observer, date,
+    instrument, observation type, notes). When `project` is passed before reveal, spoiler ephemeris notes are held."""
+    from . import spoilers
+    clean_tic = tic.removeprefix("TIC").strip()
+    raw = moretools.exofop(clean_tic)
+    if project.strip():
+        state = spoilers.project_reveal_state(Project(project).check(), tic=clean_tic)
+        return spoilers.guard_exofop(raw, state, hold=True)
+    state = spoilers.project_reveal_state(None, tic=clean_tic)
+    return spoilers.guard_exofop(raw, state, hold=False)
 
 
 @tool

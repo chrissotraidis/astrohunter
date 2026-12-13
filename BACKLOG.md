@@ -74,8 +74,17 @@ Branch: `codex/useful-and-interactive`
   - Verified offline (`tests/test_exofop_detail.py`: 2 passed) and live: TIC 349091983 returns 1 CTOI (`matched`), TIC 25194908 returns 2 CTOIs and 3 follow-up entries (2 Gemini/Zorro speckle entries by `deveny` on 2025-12-04 and 1 PEST-CDK14/QHY268M continuous time-series entry by `tan` on 2026-03-02 with notes).
 
 ### 5. Spoiler guard
-- Status: `[ ]` Pending
+- Status: `[x]` Done
 - Requirement: Classify sources that could give away a held-back answer (a DV report whose sector range covers held-back sectors, a TOI period/epoch). Before any prediction is saved, warn and hold them; after the reveal, release them.
+- Plan:
+  - Files: `src/astrohunter/spoilers.py`, `src/astrohunter/dossier.py`, `src/astrohunter/server.py`, `app/Sources/AstroHunter/ToolGuide.swift`, `tests/test_fake_engine.py`, `tests/test_spoilers.py`.
+  - Add `spoilers.py` to classify DV reports overlapping held-back/later sectors, TOI periods/epochs, and ExoFOP ephemeris notes; inspect project reveal state (`pre_prediction`, `predicted_unrevealed`, `revealed`); hold & warn before reveal, and release after reveal.
+  - Wire spoiler guard into `whats_known`, `tess_dv_reports`, `exofop_target`, `read_source` (blocks spoiler DV PDFs before reveal), and a new `spoiler_guard` MCP tool.
+  - Verify: offline tests covering pre-prediction hold, predicted-unrevealed hold, post-reveal release, and `read_source` PDF block; live checks on TIC 349091983 (no DV spoiler) and TIC 25194908 (S1–S96 DV + ExoFOP period note held before prediction, released after reveal).
+- Done:
+  - Added `src/astrohunter/spoilers.py` classifying DV reports overlapping held-back/later sectors, TOI period/epoch rows, ExoFOP planet parameters, and ExoFOP ephemeris notes, holding them in `pre_prediction` / `predicted_unrevealed` and releasing them in `revealed`.
+  - Integrated into `whats_known`, `tess_dv_reports`, `exofop_target`, `read_source` (blocks spoiler DV PDFs before reveal), plus new `check_spoiler_guard` tool in `server.py` and `ToolGuide.swift` (84 shared tools).
+  - Verified offline (`tests/test_spoilers.py`, `test_dossier.py`, `test_exofop_detail.py`, `test_fake_engine.py`: 11 passed) and live: TIC 349091983 held 1 ExoFOP ephemeris item pre-prediction; TIC 25194908 held 6 items pre-prediction (3 SPOC S1–S96 DV reports covering held-back sectors [87..96] + ExoFOP period/ephemeris entries).
 
 ### 6. Fix the Skydex 401 and add launch-time archive status check
 - Status: `[ ]` Pending
