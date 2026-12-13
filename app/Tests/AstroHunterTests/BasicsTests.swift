@@ -657,4 +657,13 @@ extension BasicsTests {
         XCTAssertEqual(rows.count, 2)
         XCTAssertEqual(rows.first { $0.title == "Paper" }?.finding, "Flux · phase")
     }
+
+    @MainActor
+    func testArchiveProbeExplainsHTTPErrorsAndNetworkFailures() {
+        XCTAssertTrue(AppState.ArchiveProbe.reason(statusCode: 401).contains("401"))
+        XCTAssertTrue(AppState.ArchiveProbe.reason(statusCode: 503).contains("503"))
+        XCTAssertEqual(AppState.ArchiveProbe.reason(error: URLError(.timedOut)), "Timed out")
+        XCTAssertEqual(AppState.ArchiveProbe.reason(error: URLError(.notConnectedToInternet)), "This Mac is offline")
+        XCTAssertTrue(ToolGuide.allSources.contains(where: { $0.name == "Skydex" }))
+    }
 }

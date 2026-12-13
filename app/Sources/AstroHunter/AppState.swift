@@ -82,6 +82,101 @@ final class AppState: ObservableObject {
         }
         reconcileModels()
     }
+    /// Launch-time archive reachability issues: any public archive that could not be reached and why.
+    struct ArchiveIssue: Identifiable, Equatable {
+        let name: String
+        let reason: String
+        let degraded: Bool
+        var id: String { name }
+    }
+
+    enum ArchiveProbe {
+        static func reason(statusCode: Int) -> String {
+            switch statusCode {
+            case 401: return "HTTP 401 (sign-in required)"
+            case 403: return "HTTP 403 (access refused)"
+            case 404: return "HTTP 404 (not found)"
+            case 429: return "HTTP 429 (rate limited)"
+            case 500...599: return "HTTP \(statusCode) (archive error)"
+            default: return "HTTP \(statusCode)"
+            }
+        }
+
+        static func reason(error: Error) -> String {
+            let ns = error as NSError
+            if ns.domain == NSURLErrorDomain {
+                switch ns.code {
+                case NSURLErrorTimedOut: return "Timed out"
+                case NSURLErrorNotConnectedToInternet: return "This Mac is offline"
+                case NSURLErrorCannotFindHost, NSURLErrorDNSLookupFailed: return "Host not found"
+                case NSURLErrorCannotConnectToHost, NSURLErrorNetworkConnectionLost: return "Could not connect"
+                default: return ns.localizedDescription
+                }
+            }
+            return error.localizedDescription
+        }
+
+        static func probe(_ address: String) async -> (ok: Bool, reason: String) {
+            guard let url = URL(string: address) else { return (false, "Invalid address") }
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 8
+            request.setValue("AstroHunter/0.5 (https://github.com/chrissotraidis/astrohunter)", forHTTPHeaderField: "User-Agent")
+            do {
+                let (_, response) = try await URLSession.shared.data(for: request)
+                let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+                if (200..<400).contains(code) { return (true, "") }
+                return (false, reason(statusCode: code))
+            } catch {
+                return (false, reason(error: error))
+            }
+        }
+    }
+
+    @Published var archiveIssues: [ArchiveIssue] = []
+    @Published var checkingArchives = false
+    @Published var archiveCheckedAt: Date?
+    @Published var archiveStatusDismissed = false
+
+    func checkArchives() async {
+        guard !checkingArchives else { return }
+        checkingArchives = true
+        defer { checkingArchives = false }
+        var issues: [ArchiveIssue] = []
+        await withTaskGroup(of: ArchiveIssue?.self) { group in
+            for source in ToolGuide.allSources {
+                group.addTask {
+                    var mainOK = false
+                    var lastReason = "Did not answer"
+                    for address in [source.probe] + source.mirrors where !mainOK {
+                        let res = await ArchiveProbe.probe(address)
+                        if res.ok { mainOK = true } else { lastReason = res.reason }
+                    }
+                    if !mainOK {
+                        return ArchiveIssue(name: source.name, reason: lastReason, degraded: false)
+                    }
+                    if !source.alsoProbe.isEmpty {
+                        var secondOK = false
+                        var secondReason = source.alsoNote
+                        for address in source.alsoProbe where !secondOK {
+                            let res = await ArchiveProbe.probe(address)
+                            if res.ok { secondOK = true } else if secondReason.isEmpty { secondReason = res.reason }
+                        }
+                        if !secondOK {
+                            return ArchiveIssue(name: source.name, reason: secondReason.isEmpty ? "Secondary service unreachable" : secondReason, degraded: true)
+                        }
+                    }
+                    return nil
+                }
+            }
+            for await issue in group {
+                if let issue { issues.append(issue) }
+            }
+        }
+        archiveIssues = issues.sorted { $0.name < $1.name }
+        archiveCheckedAt = Date()
+        if issues.isEmpty { archiveStatusDismissed = false }
+    }
+
     /// Whole searches under way ("Find and report back"): the chat each runs in, and its project's folder.
     @Published var investigating: [String: String] = [:]
     /// The search report on show, as a file, or nil.
@@ -422,6 +517,7 @@ final class AppState: ObservableObject {
     /// Find the engine and the tools, then start the direct tools server and (when present) Codex.
     func boot() async {
         Task { await Updates.shared.check() }
+        Task { await checkArchives() }
         Perf.rehearseNotice()
         starting = true
         let launched = Date()

@@ -584,6 +584,14 @@ def whats_known(
 
 
 @tool
+def archive_status() -> dict:
+    """Check reachability of all public astronomy archives (MAST, IRSA, SIMBAD, VizieR, Exoplanet Archive, ExoFOP,
+    Gaia, arXiv, OpenAlex, Skydex, SkyBoT, NOIRLab, Pan-STARRS1, TNS, MPC) and list any that can't be reached and why."""
+    from . import status
+    return status.check_archive_status()
+
+
+@tool
 def check_spoiler_guard(project: str = "", query: str = "", held_back_sectors: str = "") -> dict:
     """Inspect the spoiler-guard status for a project or star: classifies DV reports covering held-back sectors,
     TOI periods/epochs, and ExoFOP ephemeris notes as held (before prediction/reveal) or released (after reveal)."""

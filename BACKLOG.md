@@ -87,8 +87,18 @@ Branch: `codex/useful-and-interactive`
   - Verified offline (`tests/test_spoilers.py`, `test_dossier.py`, `test_exofop_detail.py`, `test_fake_engine.py`: 11 passed) and live: TIC 349091983 held 1 ExoFOP ephemeris item pre-prediction; TIC 25194908 held 6 items pre-prediction (3 SPOC S1–S96 DV reports covering held-back sectors [87..96] + ExoFOP period/ephemeris entries).
 
 ### 6. Fix the Skydex 401 and add launch-time archive status check
-- Status: `[ ]` Pending
+- Status: `[x]` Done
 - Requirement: Fix the Skydex 401, and add a launch-time status check that lists any archive that can't be reached and why.
+- Plan:
+  - Files: `src/astrohunter/prior_art.py`, `src/astrohunter/status.py`, `src/astrohunter/server.py`, `app/Sources/AstroHunter/ToolGuide.swift`, `app/Sources/AstroHunter/AppState.swift`, `app/Sources/AstroHunter/MainView.swift`, `tests/test_fake_engine.py`, `tests/test_skydex_and_status.py`, `app/Tests/AstroHunterTests/BasicsTests.swift`.
+  - Fix `prior_art.skydex_search` so it only calls GitHub Code Search when `GITHUB_TOKEN` is set, and otherwise queries the public unauthenticated Skydex findings index (`api.github.com/repos/macrogrants/skydex/contents/findings` with `skydex.org/sitemap.xml` fallback, cached in memory) — zero 401 errors.
+  - Add `status.check_archive_status()` + MCP tool `archive_status`, add Skydex to `ToolGuide.moreSources`, and run a non-blocking launch-time probe in `AppState.boot()` showing a dismissible banner in `MainView` listing every unreachable archive and why.
+  - Verify: offline Python + Swift tests, `swift build`, and live calls to `search_skydex` (TIC 349091983, TIC 25194908) and `archive_status()`.
+- Done:
+  - Fixed `prior_art.skydex_search` to skip unauthenticated GitHub `/search/code` (which caused HTTP 401) and search the cached public `macrogrants/skydex` contents index with `skydex.org/sitemap.xml` fallback.
+  - Added `src/astrohunter/status.py` + `archive_status` MCP tool (85 shared tools) and fixed uppercase SIMBAD TAP query parameters on the Harvard mirror fallback in both `status.py` and `ToolGuide.swift`.
+  - Added Skydex to `ToolGuide.moreSources`, `AppState.ArchiveProbe` + non-blocking launch check in `AppState.boot()`, and a dismissible `ArchiveStatusBanner` in `MainView.swift` listing unreachable archives and reasons.
+  - Verified: Python tests (`tests/test_skydex_and_status.py`, `test_fake_engine.py`, `test_app_spacing.py`: 8 passed), Swift test (`testArchiveProbeExplainsHTTPErrorsAndNetworkFailures` passed), live `search_skydex` on TIC 349091983 and TIC 25194908 (both `no_match`, 0 HTTP 401 across 804 public entries), and live `archive_status()` reporting reachable/unreachable archives with exact reasons.
 
 ---
 

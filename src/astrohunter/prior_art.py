@@ -27,6 +27,10 @@ MPC_CHECKER_URL = "https://cgi.minorplanetcenter.net/cgi-bin/mpcheck.cgi"
 TNS_SEARCH_URL = "https://www.wis-tns.org/search"
 HORIZONS_API = "https://ssd.jpl.nasa.gov/api/horizons.api"
 GITHUB_SEARCH_CODE = "https://api.github.com/search/code"
+SKYDEX_CONTENTS_URL = "https://api.github.com/repos/macrogrants/skydex/contents/findings"
+SKYDEX_SITEMAP_URL = "https://skydex.org/sitemap.xml"
+_SKYDEX_INDEX_CACHE: dict[str, object] = {"ts": 0.0, "entries": [], "source": ""}
+_SKYDEX_CACHE_TTL_S = 600.0
 
 # Known-positive control targets used to prove a catalogue endpoint is live when a target query returns empty.
 CONTROL_SIMBAD = (279.23473, 38.78369)       # Vega
@@ -178,6 +182,82 @@ def ned_search(ra: float, dec: float, radius_arcsec: float = 15.0, with_control:
     return res
 
 
+def _fetch_public_skydex_index() -> tuple[list[dict], str, str]:
+    """Fetch public unauthenticated Skydex findings index (GitHub contents API, falling back to skydex.org sitemap).
+    Returns (entries, source_label, error_reason). Cached in memory for 10 minutes."""
+    import time
+
+    now = time.monotonic()
+    cached_entries = _SKYDEX_INDEX_CACHE.get("entries") or []
+    if cached_entries and (now - float(_SKYDEX_INDEX_CACHE.get("ts") or 0.0)) < _SKYDEX_CACHE_TTL_S:
+        return list(cached_entries), str(_SKYDEX_INDEX_CACHE.get("source") or "Skydex public index"), ""
+
+    headers = {"Accept": "application/vnd.github+json", "User-Agent": "AstroHunter/0.5"}
+    if token := os.environ.get("GITHUB_TOKEN", "").strip():
+        headers["Authorization"] = f"Bearer {token}"
+
+    errors: list[str] = []
+    try:
+        with httpx.Client(timeout=20, follow_redirects=True, headers=headers) as client:
+            r = client.get(SKYDEX_CONTENTS_URL)
+            if r.status_code == 200 and isinstance(r.json(), list):
+                entries = []
+                for item in r.json():
+                    name = str(item.get("name") or "")
+                    if not name.endswith(".md") or name.startswith("_"):
+                        continue
+                    slug = Path(name).stem
+                    entries.append({
+                        "slug": slug,
+                        "path": item.get("path") or f"findings/{name}",
+                        "url": f"https://skydex.org/{slug}",
+                        "download_url": item.get("download_url") or "",
+                    })
+                if entries:
+                    _SKYDEX_INDEX_CACHE.update({"ts": now, "entries": entries, "source": "Skydex public index (GitHub contents)"})
+                    return entries, "Skydex public index (GitHub contents)", ""
+            else:
+                errors.append(f"GitHub contents HTTP {r.status_code}")
+    except (httpx.HTTPError, ValueError) as exc:
+        errors.append(f"GitHub contents {type(exc).__name__}")
+
+    # Fallback: skydex.org/sitemap.xml (unauthenticated, no GitHub API rate limit)
+    try:
+        with httpx.Client(timeout=20, follow_redirects=True, headers={"User-Agent": "AstroHunter/0.5"}) as client:
+            r = client.get(SKYDEX_SITEMAP_URL)
+            if r.status_code == 200:
+                locs = re.findall(r"<loc>([^<]+)</loc>", r.text)
+                entries = []
+                for loc in locs:
+                    slug = loc.rstrip("/").rsplit("/", 1)[-1]
+                    if not slug or slug in ("skydex.org", "findings", "about") or "/t/" in loc:
+                        continue
+                    entries.append({"slug": slug, "path": f"findings/{slug}.md", "url": loc})
+                if entries:
+                    _SKYDEX_INDEX_CACHE.update({"ts": now, "entries": entries, "source": "Skydex sitemap (skydex.org)"})
+                    return entries, "Skydex sitemap (skydex.org)", ""
+            else:
+                errors.append(f"skydex.org sitemap HTTP {r.status_code}")
+    except httpx.HTTPError as exc:
+        errors.append(f"skydex.org sitemap {type(exc).__name__}")
+
+    return [], "Skydex", "; ".join(errors) or "no public index answered"
+
+
+def _match_slug_terms(slug: str, terms: list[str]) -> list[str]:
+    norm_slug = re.sub(r"[^a-z0-9]+", " ", slug.lower()).strip()
+    matched = []
+    for t in terms:
+        norm_t = re.sub(r"[^a-z0-9]+", " ", t.lower()).strip()
+        if not norm_t:
+            continue
+        if norm_t in norm_slug:
+            matched.append(t)
+        elif norm_t.startswith("tic ") and re.search(r"(?<!\d)" + re.escape(norm_t[4:].strip()) + r"(?!\d)", norm_slug):
+            matched.append(t)
+    return matched
+
+
 def skydex_search(
     query: str,
     *,
@@ -187,8 +267,9 @@ def skydex_search(
 ) -> dict:
     """Search Skydex (`macrogrants/skydex`) for overlapping claims, prior reports, or audits (G7).
 
-    Prefers a local git clone (`local_repo` or `ASTROHUNTER_SKYDEX_REPO`) for fast, offline-capable
-    grepping of `findings/`; falls back to GitHub's code search API when online."""
+    Order: (1) local git clone (`local_repo` or `ASTROHUNTER_SKYDEX_REPO`), (2) GitHub Code Search
+    when `GITHUB_TOKEN` is set, (3) public unauthenticated Skydex findings index (`contents/findings`
+    or `skydex.org/sitemap.xml`) so searches never fail with HTTP 401."""
     terms = [t.strip() for t in re.split(r"[,|]", query) if t.strip()]
     patterns = [(t, re.compile(r"(?<!\w)" + r"\s+".join(map(re.escape, t.split())) + r"(?!\w)", re.I))
                 for t in terms]
@@ -234,26 +315,65 @@ def skydex_search(
             control_passed=True,
         )
 
-    # Fallback: GitHub public code search on macrogrants/skydex
-    q_str = f"repo:macrogrants/skydex path:findings {query.strip()}"
-    headers = {"Accept": "application/vnd.github+json", "User-Agent": "AstroHunter/0.5"}
-    if token := os.environ.get("GITHUB_TOKEN", "").strip():
-        headers["Authorization"] = f"Bearer {token}"
-    try:
-        with httpx.Client(timeout=20, follow_redirects=True, headers=headers) as client:
-            r = client.get(GITHUB_SEARCH_CODE, params={"q": q_str, "per_page": 10})
-            if r.status_code != 200:
-                return _result("skydex", "could_not_check", f"GitHub search for Skydex answered HTTP {r.status_code} (set ASTROHUNTER_SKYDEX_REPO for local search)", "Skydex via GitHub")
-            items = r.json().get("items") or []
-    except (httpx.HTTPError, ValueError):
-        return _result("skydex", "could_not_check", "Could not reach GitHub to search Skydex", "Skydex via GitHub")
-    if not items:
-        return _result("skydex", "no_match", f"No Skydex finding matched '{query}' via GitHub search", "Skydex via GitHub")
-    hits = [
-        {"slug": Path(it.get("name", "")).stem, "path": it.get("path", ""), "url": it.get("html_url", "")}
-        for it in items
-    ]
-    return _result("skydex", "matched", f"{len(hits)} Skydex entry/entries match '{query}'", "Skydex via GitHub", hits=hits)
+    # Tier 2: GitHub Code Search (full-text), ONLY when a GITHUB_TOKEN is configured (avoids HTTP 401).
+    token = os.environ.get("GITHUB_TOKEN", "").strip()
+    if token:
+        q_str = f"repo:macrogrants/skydex path:findings {query.strip()}"
+        headers = {
+            "Accept": "application/vnd.github+json",
+            "User-Agent": "AstroHunter/0.5",
+            "Authorization": f"Bearer {token}",
+        }
+        try:
+            with httpx.Client(timeout=20, follow_redirects=True, headers=headers) as client:
+                r = client.get(GITHUB_SEARCH_CODE, params={"q": q_str, "per_page": 10})
+                if r.status_code == 200:
+                    items = r.json().get("items") or []
+                    if not items:
+                        return _result("skydex", "no_match", f"No Skydex finding matched '{query}' via GitHub search", "Skydex via GitHub", control_passed=True)
+                    hits = [
+                        {"slug": Path(it.get("name", "")).stem, "path": it.get("path", ""), "url": it.get("html_url", "")}
+                        for it in items
+                    ]
+                    return _result("skydex", "matched", f"{len(hits)} Skydex entry/entries match '{query}'", "Skydex via GitHub", hits=hits, control_passed=True)
+        except (httpx.HTTPError, ValueError):
+            pass  # Fall through to public unauthenticated index
+
+    # Tier 3: Public unauthenticated Skydex findings index (no token required, never HTTP 401).
+    entries, source_label, err = _fetch_public_skydex_index()
+    if not entries:
+        return _result("skydex", "could_not_check", f"Could not reach Skydex public index ({err}).", source_label)
+
+    hits = []
+    for entry in entries:
+        matched_terms = _match_slug_terms(entry["slug"], terms)
+        if matched_terms:
+            hits.append({**entry, "matched_terms": matched_terms})
+
+    coverage_limit = (
+        f"Searched {len(entries)} public Skydex finding slugs/filenames; "
+        "set GITHUB_TOKEN or ASTROHUNTER_SKYDEX_REPO for full-text body search."
+    )
+    if not hits:
+        return _result(
+            "skydex",
+            "no_match",
+            f"No Skydex finding slug matched '{query}' across {len(entries)} public entries.",
+            source_label,
+            control_passed=True,
+            indexed_count=len(entries),
+            coverage_limit=coverage_limit,
+        )
+    return _result(
+        "skydex",
+        "matched",
+        f"{len(hits)} Skydex entry/entries match '{query}', first: {hits[0]['slug']}",
+        source_label,
+        hits=hits[:20],
+        control_passed=True,
+        indexed_count=len(entries),
+        coverage_limit=coverage_limit,
+    )
 
 
 def mpc_known(
