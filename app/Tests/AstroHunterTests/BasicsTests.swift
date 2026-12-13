@@ -696,4 +696,25 @@ extension BasicsTests {
         XCTAssertTrue(parsed.rows[0].dots[0].openable)
         XCTAssertFalse(parsed.rows[0].dots[1].openable)
     }
+
+    func testNearbySkyDataParsesTargetAndNeighbours() throws {
+        let json: JSON = [
+            "fov_arcsec": 126.0,
+            "tess_pixel_arcsec": 21.0,
+            "sky_image": ["status": "matched", "image_path": "/tmp/sky.png"],
+            "gaia": [
+                "status": "matched",
+                "detail": "1 Gaia DR3 neighbour within 63″.",
+                "stars": [
+                    ["source": "1", "arcsec": 0.1, "g": 11.5, "u": 0.5, "v": 0.5, "is_target": true, "within_1_tess_px": true, "within_2_tess_px": true],
+                    ["source": "2", "arcsec": 9.9, "g": 16.5, "delta_g": 5.0, "u": 0.42, "v": 0.46, "is_target": false, "within_1_tess_px": true, "within_2_tess_px": true],
+                ],
+            ],
+        ]
+        let parsed = try XCTUnwrap(NearbySkyData.parse(json))
+        XCTAssertEqual(parsed.tessPixelArcsec, 21.0)
+        XCTAssertEqual(parsed.neighbours.count, 1)
+        XCTAssertEqual(parsed.neighbours[0].arcsec, 9.9, accuracy: 0.01)
+        XCTAssertTrue(parsed.neighbours[0].within1Px)
+    }
 }

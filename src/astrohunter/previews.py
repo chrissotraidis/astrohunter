@@ -309,3 +309,140 @@ def dip_previews(
         "source": targets.SOURCE if duot else "user-specified published dips",
         "dips": previews,
     }
+
+
+HIPS2FITS = "https://alasky.cds.unistra.fr/hips-image-services/hips2fits"
+
+
+def tangent_plane_offsets(ra0: float, dec0: float, ra: float, dec: float, fov_arcsec: float) -> dict:
+    """Tangent-plane offsets (East positive in arcsec, North positive in arcsec) and image (u, v) in [0, 1]
+    for a North-up, East-left sky cutout of width `fov_arcsec`."""
+    dra = ((ra - ra0 + 180.0) % 360.0) - 180.0
+    dx_east = dra * math.cos(math.radians(dec0)) * 3600.0
+    dy_north = (dec - dec0) * 3600.0
+    u = 0.5 - dx_east / fov_arcsec
+    v = 0.5 - dy_north / fov_arcsec
+    return {
+        "dx_east_arcsec": round(dx_east, 2),
+        "dy_north_arcsec": round(dy_north, 2),
+        "u": round(u, 4),
+        "v": round(v, 4),
+        "in_frame": 0.0 <= u <= 1.0 and 0.0 <= v <= 1.0,
+    }
+
+
+def nearby_stars_sky_image(
+    query: str = "",
+    *,
+    ra: float | None = None,
+    dec: float | None = None,
+    fov_arcsec: float = 126.0,
+    radius_arcsec: float = 63.0,
+    size_px: int = 360,
+) -> dict:
+    """Return a DSS2 sky cutout centered on a target with Gaia DR3 neighbours projected onto a 21″ TESS pixel grid.
+    North is up, East is left. Available before a project exists; writes nothing to any project folder."""
+    checked = _now()
+    target: dict | None = None
+    if ra is None or dec is None:
+        if not query.strip():
+            raise ValueError("Provide a star query (e.g. TIC 25194908) or ra and dec.")
+        found = archives.find_target(query)
+        if found["status"] != "found":
+            return {"status": found["status"], "detail": found["detail"], "checked": checked, "recorded": False}
+        target = found["target"]
+        ra, dec = float(target["ra_deg"]), float(target["dec_deg"])
+    else:
+        target = {"name": query.strip() or f"{ra:.4f} {dec:+.4f}", "ra_deg": float(ra), "dec_deg": float(dec), "ids": {}}
+
+    fov_arcsec = max(42.0, min(420.0, float(fov_arcsec)))
+    fov_deg = fov_arcsec / 3600.0
+    params = {
+        "hips": "CDS/P/DSS2/color",
+        "ra": f"{ra:.6f}",
+        "dec": f"{dec:.6f}",
+        "fov": f"{fov_deg:.6f}",
+        "width": int(size_px),
+        "height": int(size_px),
+        "projection": "TAN",
+        "format": "png",
+    }
+    import urllib.parse
+
+    hips_url = f"{HIPS2FITS}?{urllib.parse.urlencode(params)}"
+    image_path = ""
+    sky_status = "could_not_check"
+    sky_detail = ""
+    key = hashlib.sha256(hips_url.encode()).hexdigest()[:16]
+    PREVIEW_CACHE.mkdir(parents=True, exist_ok=True)
+    cached_png = PREVIEW_CACHE / f"sky-{key}.png"
+    if cached_png.exists() and cached_png.stat().st_size > 200:
+        image_path = str(cached_png)
+        sky_status = "matched"
+        sky_detail = "DSS2 colour cutout loaded from cache."
+    else:
+        try:
+            with archives._client() as client:
+                r = client.get(HIPS2FITS, params=params)
+                if r.status_code == 200 and r.content.startswith(b"\x89PNG"):
+                    tmp = cached_png.with_suffix(".png.tmp")
+                    tmp.write_bytes(r.content)
+                    tmp.replace(cached_png)
+                    image_path = str(cached_png)
+                    sky_status = "matched"
+                    sky_detail = "DSS2 colour cutout from CDS HiPS2FITS."
+                else:
+                    sky_detail = f"CDS HiPS2FITS answered HTTP {r.status_code}."
+        except httpx.HTTPError as exc:
+            sky_detail = f"CDS HiPS2FITS did not answer ({type(exc).__name__})."
+
+    # Gaia DR3 neighbours
+    gaia_status = "could_not_check"
+    gaia_detail = ""
+    stars: list[dict] = []
+    try:
+        raw_stars = skychecks.gaia_neighbours(ra, dec, min(radius_arcsec, fov_arcsec * 0.72))
+        target_match = next((s for s in raw_stars if s.get("arcsec", 99) <= 2.0), None)
+        target_g = target_match.get("g") if target_match else None
+        for s in raw_stars:
+            pos = tangent_plane_offsets(ra, dec, float(s["ra"]), float(s["dec"]), fov_arcsec)
+            is_target = s is target_match
+            delta_g = round(s["g"] - target_g, 2) if (not is_target and target_g is not None and s.get("g") is not None) else None
+            stars.append({
+                **s,
+                **pos,
+                "is_target": is_target,
+                "delta_g": delta_g,
+                "within_1_tess_px": s["arcsec"] <= TESS_PIXEL_ARCSEC,
+                "within_2_tess_px": s["arcsec"] <= 2.0 * TESS_PIXEL_ARCSEC,
+            })
+        neighbours = [s for s in stars if not s["is_target"]]
+        gaia_status = "matched" if neighbours else "no_match"
+        gaia_detail = f"{len(neighbours)} Gaia DR3 neighbour(s) within {radius_arcsec:g}″ (21″ TESS pixel grid)."
+    except (ValueError, httpx.HTTPError) as exc:
+        gaia_detail = f"Gaia DR3 neighbour lookup failed ({exc})."
+        neighbours = []
+
+    return {
+        "status": "found",
+        "checked": checked,
+        "recorded": False,
+        "target": target,
+        "fov_arcsec": fov_arcsec,
+        "tess_pixel_arcsec": TESS_PIXEL_ARCSEC,
+        "tess_pixels_across": round(fov_arcsec / TESS_PIXEL_ARCSEC, 2),
+        "orientation": "North up, East left",
+        "sky_image": {
+            "status": sky_status,
+            "detail": sky_detail,
+            "url": hips_url,
+            "image_path": image_path,
+            "source": "CDS HiPS2FITS (DSS2 color)",
+        },
+        "gaia": {
+            "status": gaia_status,
+            "detail": gaia_detail,
+            "neighbour_count": len(neighbours),
+            "stars": stars,
+        },
+    }

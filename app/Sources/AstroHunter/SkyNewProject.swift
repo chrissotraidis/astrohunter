@@ -211,6 +211,9 @@ struct NewSkyProjectView: View {
                     DipPreviewStrip(tic: tic)
                 }
             }
+            if let ra = t["ra_deg"] as? Double, let dec = t["dec_deg"] as? Double {
+                NearbyStarsSkyView(query: t["name"] as? String ?? "", ra: ra, dec: dec, compact: true)
+            }
         }
         .padding(14).frame(maxWidth: .infinity, alignment: .leading).panel()
     }

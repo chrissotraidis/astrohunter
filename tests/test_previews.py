@@ -99,3 +99,51 @@ def test_dip_previews_returns_light_curve_and_pixel_cutout_without_project(tmp_p
         assert dip["pixels"]["dimmest_xy"] == [5, 5]
         assert dip["pixels"]["offset_pixels"] < 0.5
         assert len(dip["pixels"]["neighbours"]) == 1
+
+
+def test_nearby_stars_sky_image_projects_gaia_neighbours_on_tess_grid(tmp_path, monkeypatch):
+    monkeypatch.setattr(previews, "PREVIEW_CACHE", tmp_path / "cache")
+
+    class _FakeResp:
+        status_code = 200
+        content = b"\x89PNG\r\n\x1a\n" + b"\x00" * 240
+
+    class _FakeClient:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def get(self, url, params=None):
+            return _FakeResp()
+
+    monkeypatch.setattr(archives, "_client", lambda: _FakeClient())
+    monkeypatch.setattr(
+        archives,
+        "find_target",
+        lambda q: {"status": "found", "detail": "ok", "target": {"name": "TIC 25194908", "ra_deg": 63.903, "dec_deg": -66.352, "ids": {"TIC": "25194908"}}},
+    )
+    monkeypatch.setattr(
+        skychecks,
+        "gaia_neighbours",
+        lambda ra, dec, rad: [
+            {"source": "target", "ra": ra, "dec": dec, "g": 11.5, "arcsec": 0.1},
+            {"source": "nbr1", "ra": ra, "dec": dec + 10.5 / 3600.0, "g": 14.5, "arcsec": 10.5},
+        ],
+    )
+
+    out = server.nearby_stars_sky_image("TIC 25194908")
+    assert out["status"] == "found"
+    assert out["recorded"] is False
+    assert out["tess_pixel_arcsec"] == 21.0
+    assert out["sky_image"]["status"] == "matched"
+    assert out["sky_image"]["image_path"].endswith(".png")
+    assert out["gaia"]["status"] == "matched"
+    assert out["gaia"]["neighbour_count"] == 1
+    nbr = next(s for s in out["gaia"]["stars"] if not s["is_target"])
+    assert nbr["within_1_tess_px"] is True
+    assert nbr["delta_g"] == 3.0
+    assert abs(nbr["dy_north_arcsec"] - 10.5) < 0.2
+    assert nbr["v"] < 0.5  # North is UP
+

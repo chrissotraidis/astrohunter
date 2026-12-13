@@ -870,6 +870,19 @@ def dip_previews(
 
 
 @tool
+def nearby_stars_sky_image(
+    query: str = "",
+    ra: float | None = None,
+    dec: float | None = None,
+    fov_arcsec: float = 126.0,
+) -> dict:
+    """Sky image (DSS2 colour, North up, East left) centered on a star with Gaia DR3 neighbours projected
+    onto the TESS 21″ pixel grid. Available before a project exists; writes nothing to any project."""
+    from . import previews
+    return previews.nearby_stars_sky_image(query, ra=ra, dec=dec, fov_arcsec=fov_arcsec, radius_arcsec=fov_arcsec / 2.0)
+
+
+@tool
 def target_coverage(query: str) -> dict:
     """Find a star or position and say which surveys cover it, without making a project: the TESS sectors whose images
     include it, and how many NEOWISE W2 exposures and seasons do. Each survey answers found, off_coverage, empty or failed."""

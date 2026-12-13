@@ -188,8 +188,17 @@ Branch: `codex/useful-and-interactive`
   - Verified: Python tests (`tests/test_orbits.py`, `test_app_spacing.py`, `test_fake_engine.py`: 9 passed), Swift test (`testOrbitTimelineDataParsesRowsBandsAndStates` passed), and live `orbit_timeline` on TIC 349091983 (44 sectors, 0 testable_now / 1 not_testable_yet / 53 ruled_out) and TIC 25194908 (43 sectors, 1 testable_now / 1 not_testable_yet / 65 ruled_out).
 
 ### 13. Sky image of nearby stars
-- Status: `[ ]` Pending
+- Status: `[x]` Done
 - Requirement: The target with Gaia neighbours and the TESS 21″ pixel grid on top.
+- Plan:
+  - Files: `src/astrohunter/previews.py`, `src/astrohunter/server.py`, `app/Sources/AstroHunter/NearbyStarsSkyView.swift`, `app/Sources/AstroHunter/Star.swift`, `app/Sources/AstroHunter/SkyNewProject.swift`, `app/Sources/AstroHunter/ToolGuide.swift`, `tests/test_previews.py`, `tests/test_fake_engine.py`, `app/Tests/AstroHunterTests/BasicsTests.swift`.
+  - Add `previews.nearby_stars_sky_image(...)` + MCP tool `nearby_stars_sky_image` fetching a North-up/East-left DSS2 optical cutout (126″ = 6×21″ TESS pixels) via CDS HiPS2FITS, projecting Gaia DR3 neighbours into tangent-plane `(dx, dy, u, v)` coordinates with `ΔG`, and caching the image without writing any project record.
+  - Create `NearbyStarsSkyView.swift` rendering the sky image with an overlaid 21″ TESS pixel grid, target crosshair, Gaia neighbour markers, North/East compass, and neighbour table; wire into both `StarView` and `NewSkyProjectView`.
+  - Verify: offline Python + Swift tests, `test_app_spacing.py`, `swift build`, and live calls against TIC 349091983 and TIC 25194908.
+- Done:
+  - Added `previews.nearby_stars_sky_image(...)` and `previews.tangent_plane_offsets(...)`, exposed `nearby_stars_sky_image` in `server.py` and `ToolGuide.swift` (89 shared tools).
+  - Created `app/Sources/AstroHunter/NearbyStarsSkyView.swift` (`NearbySkyData` + `NearbyStarsSkyView`) overlaying a 21″ TESS pixel grid, 42″ ring, Gaia DR3 neighbours (sized/coloured by 1 px / 2 px distance with `ΔG`), target crosshair, and North/East compass; wired into both `StarView` and `NewSkyProjectView`.
+  - Verified: Python tests (`tests/test_previews.py`, `test_app_spacing.py`, `test_fake_engine.py`: 7 passed), Swift test (`testNearbySkyDataParsesTargetAndNeighbours` passed), and live on TIC 349091983 (DSS2 PNG + 8 Gaia neighbours in 126″ / 6 TESS px) and TIC 25194908 (DSS2 PNG + 2 Gaia neighbours).
 
 ### 14. Comparison cards for suggested stars
 - Status: `[ ]` Pending

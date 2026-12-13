@@ -120,6 +120,9 @@ struct StarView: View {
             VStack(alignment: .leading, spacing: 20) {
                 if let sky {
                     header(sky.target)
+                    if let ra = sky.target["ra_deg"] as? Double, let dec = sky.target["dec_deg"] as? Double {
+                        NearbyStarsSkyView(query: sky.target["name"] as? String ?? "", ra: ra, dec: dec)
+                    }
                     if let root = store.current?.path,
                        let tic = (sky.target["ids"] as? [String: String])?["TIC"], !tic.isEmpty {
                         OrbitTimelineView(projectPath: root, tic: tic) { btjd in
