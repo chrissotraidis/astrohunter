@@ -27,8 +27,66 @@ def duotransits() -> list[dict]:
     return rows
 
 
+def reveal_worth_summary(
+    row: dict,
+    *,
+    existing_coverage: list[dict] | None = None,
+    later_coverage: list[dict] | None = None,
+    min_period_days: float = 10.0,
+) -> dict:
+    """Compute how many surviving possible orbits M remain and how many N later sectors can test."""
+    from . import orbits
+
+    if existing_coverage is None:
+        existing_coverage = [
+            {
+                "sector": sec,
+                "start_btjd": orbits.sector_span(sec)[0],
+                "stop_btjd": orbits.sector_span(sec)[1],
+                "role": "existing",
+                "has_light_curve": True,
+            }
+            for sec in (row.get("sectors") or [])
+            if 1 <= int(sec) <= 200
+        ]
+    if later_coverage is None:
+        later_coverage = [
+            {
+                "sector": sec,
+                "start_btjd": orbits.sector_span(sec)[0],
+                "stop_btjd": orbits.sector_span(sec)[1],
+                "role": "later",
+                "has_light_curve": True,
+            }
+            for sec in (row.get("later_sectors") or [])
+            if 1 <= int(sec) <= 200
+        ]
+
+    plan = orbits.sector_orbit_plan(
+        row["dips_btjd"][0],
+        row["dips_btjd"][1],
+        min_period_days=min_period_days,
+        duration_hours=row.get("duration_hours", 4.0),
+        existing_coverage=existing_coverage,
+        later_coverage=later_coverage,
+    )
+    m_possible = plan["surviving_orbits_count"]
+    n_testable = plan["testable_orbits_count"]
+    worth = f"Flat data at the predicted times would rule out {n_testable} of {m_possible} possible orbit{'' if m_possible == 1 else 's'}."
+    return {
+        "possible_orbits_count": m_possible,
+        "testable_orbits_count": n_testable,
+        "ruled_out_orbits_count": plan["ruled_out_count"],
+        "testable_sectors": [s["sector"] for s in plan["sectors"] if s["included"]],
+        "reveal_worth": worth,
+    }
+
+
 def duotransit(tic: str) -> dict | None:
-    return next((r for r in duotransits() if r["tic"] == str(tic).removeprefix("TIC").strip()), None)
+    row = next((r for r in duotransits() if r["tic"] == str(tic).removeprefix("TIC").strip()), None)
+    if row is None:
+        return None
+    return {**row, **reveal_worth_summary(row)}
 
 
 def two_dip_targets(count: int = 3, skip: list[str] | None = None) -> list[dict]:
@@ -38,8 +96,15 @@ def two_dip_targets(count: int = 3, skip: list[str] | None = None) -> list[dict]
     usable.sort(key=lambda r: (r["known_planet_host"], -len(r["later_sectors"]), r["tic"]))
     out = []
     for r in usable[:count]:
-        orbits = lightcurves.orbits(*r["dips_btjd"], min_period_days=10)
-        out.append({**r, "name": f"TIC {r['tic']}", "gap_days": round(r["dips_btjd"][1] - r["dips_btjd"][0], 3),
-                    "orbits_of_10_days_or_more": len(orbits), "longest_period_days": round(orbits[0]["period_days"], 3),
-                    "source": SOURCE})
+        orbits_list = lightcurves.orbits(*r["dips_btjd"], min_period_days=10)
+        worth = reveal_worth_summary(r)
+        out.append({
+            **r,
+            **worth,
+            "name": f"TIC {r['tic']}",
+            "gap_days": round(r["dips_btjd"][1] - r["dips_btjd"][0], 3),
+            "orbits_of_10_days_or_more": len(orbits_list),
+            "longest_period_days": round(orbits_list[0]["period_days"], 3),
+            "source": SOURCE,
+        })
     return out

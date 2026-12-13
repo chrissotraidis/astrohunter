@@ -132,8 +132,16 @@ Branch: `codex/useful-and-interactive`
   - Verified offline (`tests/test_orbits.py` + `tests/test_fake_engine.py`: 7 passed) and live: TIC 349091983 lists all 18 later sectors (including 61–69) with 0/18 testable (0 of 1 possible orbit); TIC 25194908 lists all 18 later sectors (including 61–68) with S65 and S90 testing n=2 (337.494 d; 1 of 2 possible orbits).
 
 ### 9. What a reveal is worth
-- Status: `[ ]` Pending
+- Status: `[x]` Done
 - Requirement: On each suggestion, show "flat data at the predicted times would rule out N of M possible orbits".
+- Plan:
+  - Files: `src/astrohunter/targets.py`, `tests/test_targets.py`.
+  - Add `targets.reveal_worth_summary(row, ...)` computing surviving possible orbits `M` and later-sector testable orbits `N` via `orbits.sector_orbit_plan`, formatting `"Flat data at the predicted times would rule out N of M possible orbits"`.
+  - Attach `reveal_worth`, `possible_orbits_count`, `testable_orbits_count`, `ruled_out_orbits_count`, and `testable_sectors` to every suggestion from `targets.two_dip_targets` and `targets.duotransit`.
+  - Verify: offline tests in `tests/test_targets.py` and calls on TIC 349091983 and TIC 25194908.
+- Done:
+  - Added `targets.reveal_worth_summary(...)` and attached `reveal_worth`, `possible_orbits_count`, `testable_orbits_count`, `ruled_out_orbits_count`, and `testable_sectors` to `targets.two_dip_targets(...)` and `targets.duotransit(...)`.
+  - Verified: `tests/test_targets.py` (3 passed); verified output strings on TIC 349091983, TIC 25194908, and `suggest_two_dip_targets(3)`.
 
 ### 10. Better suggestions
 - Status: `[ ]` Pending

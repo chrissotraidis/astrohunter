@@ -14,6 +14,9 @@ def test_suggestions_favour_later_sectors_and_skip_what_is_asked():
     first = targets.two_dip_targets(3)
     assert len(first) == 3 and all(t["later_sectors"] for t in first)
     assert len(first[0]["later_sectors"]) >= len(first[-1]["later_sectors"])
+    for item in first:
+        assert "Flat data at the predicted times would rule out" in item["reveal_worth"]
+        assert 0 <= item["testable_orbits_count"] <= item["possible_orbits_count"]
     again = targets.two_dip_targets(3, skip=[first[0]["tic"]])
     assert first[0]["tic"] not in [t["tic"] for t in again]
 
