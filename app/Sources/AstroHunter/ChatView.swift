@@ -583,21 +583,29 @@ private struct Messages: View {
             .overlay(alignment: .bottom) {
                 Group {
                     if scroller.showJumpToLatest {
-                        Button { scroller.jumpToLatest(proxy: scroll) } label: {
-                            Label("Jump to latest", systemImage: "arrow.down")
-                        }
-                        .buttonStyle(SecondaryButton())
-                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.raised))
-                        .shadow(color: .black.opacity(0.28), radius: 6, y: 2)
-                        .padding(.bottom, 12)
-                        .help("Scroll to the latest output and resume auto-scroll")
-                        .accessibilityLabel("Jump to latest")
-                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                        JumpToLatestButton { scroller.jumpToLatest(proxy: scroll) }
+                            .transition(.opacity.combined(with: .move(edge: .bottom)))
                     }
                 }
                 .animation(Motion.ease(0.14), value: scroller.showJumpToLatest)
             }
         }
+    }
+}
+
+struct JumpToLatestButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label("Jump to latest", systemImage: "arrow.down")
+        }
+        .buttonStyle(SecondaryButton())
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.raised))
+        .shadow(color: .black.opacity(0.28), radius: 6, y: 2)
+        .padding(.bottom, 12)
+        .help("Scroll to the latest output and resume auto-scroll")
+        .accessibilityLabel("Jump to latest")
     }
 }
 

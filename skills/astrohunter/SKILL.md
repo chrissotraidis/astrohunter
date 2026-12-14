@@ -33,12 +33,13 @@ Write to the person in the app's words. Tool names may use other words; do not s
 ## A star that dipped twice
 
 1. `set_target` (or `start_target` for a new project), then `list_observations` with survey "tess".
-2. Take the two dips from the published source (`suggest_two_dip_targets` and `start_target` give them for Hawthorn et al. 2024's stars) and list the orbits with `two_dip_orbits`. Many fit.
-3. Fetch the later light curves with `fetch_observation` and `held_back` true.
-4. `save_transit_prediction` for each orbit worth testing, giving the dips, the whole number of cycles and the duration. Only the files' start and stop times are read.
-5. `reveal_prediction`. It measures every window in code, at its centre and an hour either side.
-6. `check_target`: the catalogues, the quality flags, the pixels and arXiv.
-7. Tell the person what each window showed, what is for and against, and what is still open (`reasons_for_target`).
+2. Take the two dips from the published source (`suggest_two_dip_targets` and `start_target` give them for Hawthorn et al. 2024's stars), run `two_dip_orbits` (which uses existing TESS coverage and quality-flag gaps to mark each orbit `ruled_out`, `possible`, or `untestable`), and inspect `sector_test_plan` to see which later sectors (including Cycle 5 sectors 61–69) test surviving orbits and why any sector is excluded.
+3. Before saving a prediction, respect the spoiler guard (`check_spoiler_guard`): DV reports covering held-back sectors and TOI/ExoFOP ephemerides are held until after reveal so held-back answers cannot leak early.
+4. Fetch the later light curves with `fetch_observation` and `held_back` true.
+5. `save_transit_prediction` for each surviving orbit worth testing, giving the dips, the whole number of cycles and the duration. Only the files' start and stop times are read.
+6. `reveal_prediction`. It measures every window in code, at its centre and an hour either side, releases held spoiler items, and refreshes the local-only null-results index (`local_null_index`).
+7. `check_target` (and `whats_known` / `exofop_target` if not already checked): the catalogues, the quality flags, the pixels and arXiv.
+8. Tell the person what each window showed, what is for and against, and what is still open (`reasons_for_target`).
 
 ## A point that moves
 
@@ -48,7 +49,12 @@ Write to the person in the app's words. Tool names may use other words; do not s
 
 ## Choosing where to look
 
-`suggest_two_dip_targets` lists published two-dip stars with later TESS sectors that can test them. Check each with `check_target` (TESS Objects of Interest, SIMBAD, VSX, the eclipsing binary catalogue) before calling it unstudied, and say what the record cannot show. `start_example` sets up the two worked examples, TIC 1504460 and WISE 0855-0714.
+Before creating a project, you can check stars read-only without writing any case files:
+- `whats_known` returns TOI status, ExoFOP follow-up entries (observer, date, instrument, type, notes), SPOC/QLP data-validation reports (with searched sectors), SIMBAD, VSX, IJspeert EBs, papers mentioning TIC/2MASS/Gaia IDs, and Gaia DR3 neighbours within 42″ in one three-state call with timestamps.
+- `check_simbad`, `check_vsx`, `check_arxiv`, `search_literature`, `read_source`, and `run_prior_art_sweep` all accept an optional `project` and run read-only when omitted.
+- `dip_previews`, `orbit_timeline`, and `nearby_stars_sky_image` inspect published dip light curves, 11×11 TESS cutouts, surviving orbits across TESS sectors, and nearby Gaia neighbours on the 21″ TESS grid before a project exists.
+- `suggest_two_dip_targets` ranks published two-dip stars by surviving testable orbits (with pipeline search flags, spoiler risk, archive counts, plain-words reveal-worth and contribution lines, and `local_null_index` overlap so already-tested orbits are not duplicated).
+- `archive_status` reports which astronomy archives are reachable right now and why any failed. `start_example` sets up the two worked examples, TIC 1504460 and WISE 0855-0714.
 
 ## Ending a run
 

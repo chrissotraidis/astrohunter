@@ -217,5 +217,38 @@ final class VisualRenderTests: XCTestCase {
             width: 820,
             to: outDir.appendingPathComponent("05-project-progress.png")
         )
+
+        // 6. ArchiveStatusBanner (expanded 2-archive warning banner)
+        app.archiveIssues = [
+            AppState.ArchiveIssue(name: "Lasair LSST", reason: "Set ASTROHUNTER_LASAIR_TOKEN for Lasair", degraded: true),
+            AppState.ArchiveIssue(name: "IRSA NEOWISE TAP", reason: "Read timed out after 40s", degraded: true),
+        ]
+        try render(
+            ArchiveStatusBanner(initialExpanded: true).withApp(app),
+            width: 960,
+            to: outDir.appendingPathComponent("06-archive-status-banner.png")
+        )
+
+        // 7. Chat paused with "Jump to latest" overlay
+        let pausedChatPreview = ZStack(alignment: .bottom) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Checked TIC 25194908 across MAST, ExoFOP, SIMBAD, VSX, and Gaia DR3.")
+                    .font(.system(size: 13.5 * Theme.scale))
+                    .foregroundStyle(Theme.text)
+                Text("65 of 67 candidate periods are ruled out by existing TESS coverage. Period 337.4945 d (n = 2) remains testable in Sectors 65 and 90; flat data at the predicted times would rule out 1 of 2 possible orbits.")
+                    .font(.system(size: 13.5 * Theme.scale))
+                    .foregroundStyle(Theme.dim)
+                Spacer(minLength: 48)
+            }
+            .padding(20)
+            .frame(maxWidth: .infinity, minHeight: 190, alignment: .topLeading)
+            .background(Theme.bg)
+            JumpToLatestButton(action: {})
+        }
+        try render(
+            pausedChatPreview.withApp(app),
+            width: 760,
+            to: outDir.appendingPathComponent("07-chat-jump-to-latest.png")
+        )
     }
 }

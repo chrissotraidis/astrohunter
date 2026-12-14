@@ -629,59 +629,65 @@ private struct StartSheet: View {
 }
 
 /// Launch-time banner listing any astronomy archive that could not be reached and why.
-private struct ArchiveStatusBanner: View {
+struct ArchiveStatusBanner: View {
     @EnvironmentObject var app: AppState
-    @State private var expanded = false
+    @State private var expanded: Bool
+
+    init(initialExpanded: Bool = false) {
+        _expanded = State(initialValue: initialExpanded)
+    }
 
     var body: some View {
         let issues = app.archiveIssues
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 10) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 13 * Theme.scale))
-                    .foregroundStyle(Theme.amber)
-                let summary = issues.count == 1
-                    ? "\(issues[0].name) could not be reached: \(issues[0].reason)."
-                    : "\(issues.count) archives could not be reached: " + issues.prefix(3).map { "\($0.name) (\($0.reason))" }.joined(separator: ", ")
-                Text(summary)
-                    .font(.system(size: 12.5 * Theme.scale))
-                    .foregroundStyle(Theme.text)
-                    .lineLimit(expanded ? nil : 1)
-                Spacer(minLength: 8)
-                if issues.count > 1 {
-                    Button(expanded ? "Hide list" : "Show all") { expanded.toggle() }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 12 * Theme.scale, weight: .medium))
-                        .foregroundStyle(Theme.tan)
+        if let first = issues.first {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 10) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 13 * Theme.scale))
+                        .foregroundStyle(Theme.amber)
+                    let summary = issues.count == 1
+                        ? "\(first.name) could not be reached: \(first.reason)."
+                        : "\(issues.count) archives could not be reached: " + issues.prefix(3).map { "\($0.name) (\($0.reason))" }.joined(separator: ", ")
+                    Text(summary)
+                        .font(.system(size: 12.5 * Theme.scale))
+                        .foregroundStyle(Theme.text)
+                        .lineLimit(expanded ? nil : 1)
+                    Spacer(minLength: 8)
+                    if issues.count > 1 {
+                        Button(expanded ? "Hide list" : "Show all") { expanded.toggle() }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 12 * Theme.scale, weight: .medium))
+                            .foregroundStyle(Theme.tan)
+                    }
+                    Button { Task { await app.checkArchives() } } label: {
+                        Label(app.checkingArchives ? "Checking…" : "Recheck", systemImage: "arrow.clockwise")
+                    }
+                    .buttonStyle(SecondaryButton())
+                    .disabled(app.checkingArchives)
+                    Button { app.archiveStatusDismissed = true } label: {
+                        Image(systemName: "xmark").font(.system(size: 11 * Theme.scale, weight: .semibold)).foregroundStyle(Theme.dim)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Dismiss archive status notice")
+                    .accessibilityLabel("Dismiss archive status notice")
                 }
-                Button { Task { await app.checkArchives() } } label: {
-                    Label(app.checkingArchives ? "Checking…" : "Recheck", systemImage: "arrow.clockwise")
-                }
-                .buttonStyle(SecondaryButton())
-                .disabled(app.checkingArchives)
-                Button { app.archiveStatusDismissed = true } label: {
-                    Image(systemName: "xmark").font(.system(size: 11 * Theme.scale, weight: .semibold)).foregroundStyle(Theme.dim)
-                }
-                .buttonStyle(.plain)
-                .help("Dismiss archive status notice")
-                .accessibilityLabel("Dismiss archive status notice")
-            }
-            if expanded {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(issues) { issue in
-                        HStack(spacing: 8) {
-                            Circle().fill(Theme.amber).frame(width: 6, height: 6)
-                            Text(issue.name).font(.system(size: 12 * Theme.scale, weight: .medium)).foregroundStyle(Theme.text)
-                            Text("— \(issue.reason)").font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.dim)
+                if expanded {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(issues) { issue in
+                            HStack(spacing: 8) {
+                                Circle().fill(Theme.amber).frame(width: 6, height: 6)
+                                Text(issue.name).font(.system(size: 12 * Theme.scale, weight: .medium)).foregroundStyle(Theme.text)
+                                Text("— \(issue.reason)").font(.system(size: 12 * Theme.scale)).foregroundStyle(Theme.dim)
+                            }
                         }
                     }
+                    .padding(.leading, 24)
                 }
-                .padding(.leading, 24)
             }
+            .padding(.horizontal, 16).padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.amber.opacity(0.1))
+            .overlay(alignment: .bottom) { Hairline() }
         }
-        .padding(.horizontal, 16).padding(.vertical, 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.amber.opacity(0.1))
-        .overlay(alignment: .bottom) { Hairline() }
     }
 }
