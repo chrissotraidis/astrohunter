@@ -256,7 +256,7 @@ Branch: `codex/useful-and-interactive`
 - Done:
   - Created `src/astrohunter/null_index.py` scanning local AstroHunter projects (`project.projects_home()`) for revealed transit predictions (`null_result`, `dip_seen`, `inconclusive`) and saving strictly locally (`local_only=True`, `sharing_requires_approval=True`).
   - Exposed `local_null_index` in `server.py` and `ToolGuide.swift` (90 shared tools), auto-refreshed on `reveal_prediction`, and wired `local_tested`, `local_tested_orbits`, and `local_null_summary` into `targets.two_dip_targets` / `SuggestedStarsView`.
-  - Verified: `tests/test_null_index.py`, `tests/test_targets.py`, `tests/test_fake_engine.py` (9 passed), `swift build` clean, and local scan against `/Users/chrissotraidis/AstroHunter` for TIC 349091983 and TIC 25194908 (`local_only: True`).
+  - Verified: `tests/test_null_index.py`, `tests/test_targets.py`, `tests/test_fake_engine.py` (9 passed), `swift build` clean, and local scan against `~/AstroHunter` for TIC 349091983 and TIC 25194908 (`local_only: True`).
 
 ---
 
@@ -288,7 +288,7 @@ Branch: `codex/useful-and-interactive`
 ### Verification
 - **Python offline suite:** `uv run pytest -q` — **206 passed, 2 skipped, 19 deselected** (includes spacing lint, MCP/Toolbox parity, and all new test modules: `test_readonly_checks.py`, `test_exofop_detail.py`, `test_dossier.py`, `test_spoilers.py`, `test_skydex_and_status.py`, `test_orbits.py`, `test_previews.py`, `test_null_index.py`, updated `test_targets.py`).
 - **Swift test suite:** `cd app && swift test` — **59 executed, 1 skipped (`RenderIndicatorTests` gated on `RENDER_OUT`), 0 failures** (`ChatScrollTests` additionally verified 5/5 consecutive runs).
-- **Live archive checks (TIC 349091983 & TIC 25194908):** Verified `check_simbad`, `check_vsx`, `check_arxiv`, `search_literature`, `run_prior_art_sweep`, `exofop_target`, `whats_known` (`could_not_check: 0`), `check_spoiler_guard` (held 1 item on TIC 349091983 and 6 items on TIC 25194908 pre-prediction), `skydex_search` (804 entries, zero 401), `two_dip_orbits` (53/54 ruled out on TIC 349091983; 65/67 ruled out + 1 testable `n=2` 337.494 d orbit on TIC 25194908), `sector_test_plan` (18 later sectors including S61–S69), `suggest_two_dip_targets`, `dip_previews` (4/4 discovery dips with light curves + 11×11 pixel cutouts), `orbit_timeline`, `nearby_stars_sky_image`, `contribution_line`, and `local_null_index` against `/Users/chrissotraidis/AstroHunter`.
+- **Live archive checks (TIC 349091983 & TIC 25194908):** Verified `check_simbad`, `check_vsx`, `check_arxiv`, `search_literature`, `run_prior_art_sweep`, `exofop_target`, `whats_known` (`could_not_check: 0`), `check_spoiler_guard` (held 1 item on TIC 349091983 and 6 items on TIC 25194908 pre-prediction), `skydex_search` (804 entries, zero 401), `two_dip_orbits` (53/54 ruled out on TIC 349091983; 65/67 ruled out + 1 testable `n=2` 337.494 d orbit on TIC 25194908), `sector_test_plan` (18 later sectors including S61–S69), `suggest_two_dip_targets`, `dip_previews` (4/4 discovery dips with light curves + 11×11 pixel cutouts), `orbit_timeline`, `nearby_stars_sky_image`, `contribution_line`, and `local_null_index` against `~/AstroHunter`.
 - **Mac app bundle & smoke launch:** `app/scripts/bundle.sh` built `app/build/AstroHunter.app` (release); `app/scripts/test-copy.sh` built `app/build/AstroHunterTest.app`; background smoke launch (`open -g -n`) verified clean startup and clean quit via `com.chrissotraidis.astrohunter.test`.
 - **Authorship check:** `scripts/check_human_authors.sh` passed (`Only people are credited.`).
 
@@ -296,4 +296,4 @@ Branch: `codex/useful-and-interactive`
 - **Hardening & verification follow-up (H1–H7):** Completed in `docs/hardening-goal-loop.md` (shared HTTP pool, FITS read grouping + preview cache pruning, Swift delta batching/send snapshot/Setup timeouts, 2× Night-theme offscreen PNG inspection & fixes for all 5 new views, real live Codex + Claude Code smoke turns, isolated 12-case live blind scorecard `found 7/8` / `missed 0/8` / `false_promotions 0/3`, live survey probes, fresh `AstroHunter.app` & `AstroHunterTest.app` rebuild + smoke launch, and full `harness_soak.py --standard` + `qa.sh` pass).
 - **Manual interactive feel check:** Interactive mouse-wheel/trackpad/scrollbar drag feel during live streaming in the foreground app (not driven headlessly to avoid hijacking cursor/focus).
 - **Optional opt-in null-result sharing:** Item 17 stays strictly local (`local_only=True`) until a sharing protocol/repository is explicitly approved by the user.
-- **Branch status:** All work is committed cleanly on `codex/useful-and-interactive` and has **not** been pushed or opened as a PR.
+- **Branch status:** Merged to `main` via PR #89.
