@@ -2,9 +2,9 @@
 
 What changed in each version of AstroHunter, newest first. Versions follow [Semantic Versioning](https://semver.org/). The version is set in `app/Info.plist` and `pyproject.toml`.
 
-## Unreleased
+## 0.6.0, 14 December 2026
 
-More useful and interactive AstroHunter (`BACKLOG.md`, Items 1–17): streaming chat scroll fix, pre-project read-only dossiers and spoiler guards, Skydex 401 fix + launch-time archive health, coverage-aware orbit filtering and sector test plans, visual dip previews / orbit timelines / TESS-grid sky cutouts / comparison cards, 10-stage progress views, contribution lines, and a local-only tested-orbits index.
+More useful, interactive, and hardened AstroHunter (`BACKLOG.md` Items 1–17, `docs/hardening-goal-loop.md` H1–H7, and `codex/release-preflight`): streaming chat scroll fix, pre-project read-only dossiers and spoiler guards, Skydex 401 fix + launch-time archive health, coverage-aware orbit filtering and sector test plans, visual dip previews / orbit timelines / TESS-grid sky cutouts / comparison cards, 10-stage progress views, contribution lines, local-only tested-orbits index, and full Xcode/LICENSE/NOTICE/DMG-checksum release packaging.
 
 - **Streaming chat scroll fix (P0).** Replaced unconditional scroll-to-bottom in `ChatView.swift` with `ChatScrollState` + `ChatScrollController` observing the enclosing `NSScrollView`: auto-scroll only follows within 40 pt of the bottom, any upward scroll (wheel, trackpad, keyboard, scrollbar drag) pauses immediately and keeps reading position stable as output streams, and a **Jump to latest** button appears while paused.
 - **Pre-project checks, unified star dossier & ExoFOP detail (P1).** Made `search_literature`, `read_source`, and `run_prior_art_sweep` take an optional `project`, and added standalone `check_simbad`, `check_vsx`, and `check_arxiv` tools; upgraded `exofop_target` to return per-entry follow-up details (observer, date, instrument, observation type, notes) plus CTOIs; added `whats_known` querying TOIs, ExoFOP, SPOC/QLP DV reports (with searched sectors), SIMBAD, VSX, IJspeert EBs, TIC/2MASS/Gaia ID papers, and Gaia DR3 neighbours within 42″ in one three-state call with timestamps.

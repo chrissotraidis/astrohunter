@@ -1,6 +1,6 @@
 [project]
 name = "astrohunter"
-version = "0.5.0"
+version = "0.6.0"
 description = "Astronomy verification and discovery workbench for agent harnesses: TESS, NEOWISE, Roman WFI, SPHEREx, Gaia DR3/DR4, Pan-STARRS1, DECam/NSC, DESI, LoTSS/RACS, sealed predictions, G1-G8 verification gates, and human-gated draft writers."
 readme = "README.md"
 requires-python = ">=3.11"
