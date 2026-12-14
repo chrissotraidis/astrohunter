@@ -15,6 +15,7 @@
   <img alt="Data: TESS, NEOWISE, Roman, SPHEREx, Gaia, DECam, PS1, ZTF" src="https://img.shields.io/badge/data-TESS%20%C2%B7%20Roman%20%C2%B7%20SPHEREx%20%C2%B7%20NEOWISE%20%C2%B7%20Gaia-1B2A4A">
   <img alt="Your own AI model" src="https://img.shields.io/badge/AI-your%20own%20model-30D158">
   <img alt="Licence: Apache 2.0" src="https://img.shields.io/badge/licence-Apache%202.0-8A93A6">
+  <a href="https://discord.gg/xwHfUD2bxW"><img alt="Join the Discord" src="https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white"></a>
 </p>
 
 <p align="center">
@@ -206,6 +207,8 @@ You decide every find: Artefact, Known object, Other star or Worth a closer look
 People also look at the same data in [Planet Hunters TESS](https://www.zooniverse.org/projects/nora-dot-eisner/planet-hunters-tess) and [Backyard Worlds: Planet 9](https://www.zooniverse.org/projects/marckuchner/backyard-worlds-planet-9) on Zooniverse.
 
 ## Questions
+
+Join [Kahris on Discord](https://discord.gg/xwHfUD2bxW) and choose **Citizen Science** when you join or later under **Channels & Roles**. AstroHunter and Dighouse share **science-help** for support, **science-chat** for discussions and **science-news** for releases.
 
 <details>
 <summary><b>Do I need to know astronomy?</b></summary>
