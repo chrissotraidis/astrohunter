@@ -46,11 +46,11 @@ AstroHunter puts an AI agent to work on that data, on your own ChatGPT or Claude
 
 ## Install
 
-You need a Mac with **macOS 14 or later on Apple silicon**, and three free things:
+The app targets **macOS 14 or later on Apple silicon**. Building from source also requires a Mac that can run the build tools. We tested with Xcode 27.2.
 
 | What | How to get it |
 |---|---|
-| Xcode's command line tools | `xcode-select --install` |
+| Xcode | Install the full app from the Mac App Store and open it once. The standalone Command Line Tools can lack the SwiftUI macros needed to build AstroHunter. |
 | uv, which runs AstroHunter's tools | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
 | An AI model | A ChatGPT account (any plan with Codex), an OpenAI API key, or Claude Code |
 
@@ -260,7 +260,7 @@ Yes. Send the project folder, or Data, Export project for a zip with the archive
 
 | What you see | What to do |
 |---|---|
-| The installer says uv or Xcode's tools are missing | Install them as shown under Install, then run `./install.sh` again |
+| The installer cannot find uv or Xcode, or Swift reports a missing SwiftUIMacros plugin | Follow [Install](#install) and run `./install.sh` again. The installer can use Xcode in Applications without changing your system settings. |
 | "Engine not running" in the sidebar | Settings, Account and models, Restart. The first start downloads the Codex engine, which needs the internet |
 | A check says "could not check" | The archive did not answer. It stays open, never counts as nothing found, and Run the checks tries again |
 | The sky map stays blank | It loads its images from CDS over the internet. The Where TESS looked map works offline |
@@ -304,7 +304,7 @@ flowchart LR
 ~~~sh
 uv sync
 uv run pytest -q                 # the tools, offline
-cd app && swift test             # the app
+swift test --package-path app    # the app
 app/scripts/bundle.sh            # build app/build/AstroHunter.app
 app/scripts/test-copy.sh         # a copy with its own settings and projects, to run beside the real one
 app/scripts/qa.sh                # every check in one command

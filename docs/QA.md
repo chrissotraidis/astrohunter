@@ -26,10 +26,11 @@ Exit 0 means found did not fall and missed, false promotions and abstentions did
 
 1. **Checks.** `app/scripts/qa.sh` passes on a clean checkout.
 2. **Press through.** In the test copy: Home, a star's project and each of its tabs, Reveal, the light curve, the pixels, Blink, Decide, Screen many stars, Practice, Test it blind, the Toolbox, New project and Settings, in the Night look at 1440 by 900 and at the smallest window.
-3. **First run.** Start the test copy with an empty home and no settings, and follow the README's first ten minutes word for word.
+3. **First run.** Start a copy with an empty home and no settings. Follow the README through sign-in and the first two steps of [Your first hour](../README.md#your-first-hour). The standard test copy imports existing settings.
 4. **Version.** Raise the version in `app/Info.plist` (`CFBundleShortVersionString` and `CFBundleVersion`), `pyproject.toml` and `CITATION.cff`, and move the "Unreleased" notes in CHANGELOG.md under it.
 5. **Build.** `app/scripts/release.sh` signs the app with a Developer ID, puts uv inside it and makes a disk image. With `ASTROHUNTER_NOTARY_PROFILE` set, it also notarizes and staples the image.
-6. **Publish.** Make the release yourself with `gh release create vX.Y.Z app/build/AstroHunter-X.Y.Z.dmg --notes-file NOTES.md` so it is credited to a person. The app's update check reads the latest release.
+6. **Verify the download.** Check the notarized image on another Mac. With the image and checksum in the same folder, run `shasum -a 256 -c AstroHunter-X.Y.Z.dmg.sha256`. Confirm that Gatekeeper accepts the downloaded app.
+7. **Publish.** Make the release yourself with `gh release create vX.Y.Z app/build/AstroHunter-X.Y.Z.dmg app/build/AstroHunter-X.Y.Z.dmg.sha256 --notes-file docs/releases/X.Y.Z.md` so it is credited to a person. The app's update check reads the latest release.
 
 ## What only a person can check
 

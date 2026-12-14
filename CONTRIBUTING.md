@@ -12,7 +12,7 @@ Bugs, ideas and new archives are welcome as issues. For a larger change, open an
 
 ## Set up
 
-You need macOS 14 or later on Apple silicon, Xcode's command line tools and [uv](https://docs.astral.sh/uv/).
+For the Mac app, follow the [Xcode and uv setup](README.md#install). Open the full Xcode app once before building.
 
 ~~~sh
 git clone https://github.com/chrissotraidis/astrohunter.git
