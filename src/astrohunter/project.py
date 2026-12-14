@@ -132,7 +132,10 @@ def _git(root: Path, *args: str) -> bool:
     """Run git in the project folder. A project works without git; this only keeps a history when git is there."""
     if not shutil.which("git"):
         return False
-    r = subprocess.run(git_args(root, *args), capture_output=True, text=True, encoding="utf-8", **system.QUIET)
+    try:
+        r = subprocess.run(git_args(root, *args), capture_output=True, text=True, encoding="utf-8", timeout=30, **system.QUIET)
+    except (subprocess.TimeoutExpired, OSError):
+        return False
     return r.returncode == 0
 
 

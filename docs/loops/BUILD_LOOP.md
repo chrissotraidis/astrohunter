@@ -511,3 +511,13 @@ Added bounded partition samples for NEOWISE and ZTF DR24. Corrected Roman and SP
 ### 2026-12-11 · Portable Windows preview
 
 [P27](PARITY_LOOP.md) adds a private x64 ZIP with Python, Tk and locked packages. The offline check exercises project startup and exports. Windows launch remains open.
+
+### 2026-12-12 · Mac release check
+
+The standalone Command Line Tools reported a missing SwiftUIMacros plugin. The installer now checks for Xcode and uses the app in Applications if the standalone tools are selected. The Mac bundle includes LICENSE and NOTICE. The release script checks the signing identity and writes a SHA-256 file after signing and any stapling.
+
+### 2026-12-14 · Useful, interactive, and hardened (0.6.0)
+
+Completed Backlog Items 1–17 (`BACKLOG.md`) and hardening loop H1–H7 (`docs/hardening-goal-loop.md`): streaming chat scroll pause with "Jump to latest", pre-project read-only checks (`whats_known`, `check_simbad`, `check_vsx`, `check_arxiv`, `exofop_target` detail), pre-reveal spoiler guards, Skydex 401 fix + launch-time `ArchiveStatusBanner`, coverage-aware `two_dip_orbits` + `sector_test_plan`, dip previews, orbit timeline, Gaia/TESS-grid sky cutouts, comparison cards with one-click project creation, 10-stage/G1–G8 progress views, plain-words contribution lines, and a local-only tested-orbits index (90 shared MCP tools, updated in `ToolGuide.swift` and `skills/astrohunter/SKILL.md`).
+
+Hardened both Swift harnesses and the Python MCP server (shared keep-alive HTTP pool, single-open FITS grouping, `PREVIEW_CACHE` auto-pruning, 30 ms streaming delta batching, bounded shell probes, 5-stage soak loop). Verified 213 offline Python tests, 19 live archive tests, 69 Swift tests, 7 offscreen 2× Night-theme view snapshots, live Codex (`gpt-6.1-terra` + Seatbelt sandbox) and Claude Code (`2.1.281` `stream-json` MCP) smoke turns, and an isolated 12-case live blind scorecard (`found 7/8`, `missed 0/8`, `false_promotions 0/3`, `abstentions 4/12`, 0 failed checks).

@@ -6,7 +6,7 @@ import Foundation
 enum ClaudeCode {
     /// Whether Claude Code has AstroHunter's tool server.
     static func connected(_ claude: String) async -> Bool {
-        await Shell.run(claude, ["mcp", "get", "astrohunter"]).code == 0
+        await Shell.run(claude, ["mcp", "get", "astrohunter"], env: ClaudeHarness.cleanEnvironment(), timeout: 15).code == 0
     }
 
     private static var skillFile: URL { Paths.homeURL.appendingPathComponent(".claude/skills/astrohunter/SKILL.md") }
@@ -16,7 +16,9 @@ enum ClaudeCode {
     static func connect(_ claude: String, tools: String, skill: String) async -> String? {
         let add = await Shell.run(claude, ["mcp", "add", "--scope", "user", "astrohunter",
                                            "-e", "ASTROHUNTER_PROJECTS_HOME=\(Paths.projectsHome.path)",
-                                           "-e", "ASTROHUNTER_KEYS=\(Keys.file.path)", "--", tools])
+                                           "-e", "ASTROHUNTER_GITHUB_HOME=\(Paths.githubHome.path)",
+                                           "-e", "ASTROHUNTER_KEYS=\(Keys.file.path)", "--", tools],
+                                  env: ClaudeHarness.cleanEnvironment(), timeout: 20)
         guard add.code == 0 else { return "Claude Code did not take the tools: " + add.out.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200) }
         let existing = (try? String(contentsOf: skillFile, encoding: .utf8)) ?? ""
         if !skill.isEmpty, existing.isEmpty || existing.contains("name: astrohunter") {
@@ -28,7 +30,8 @@ enum ClaudeCode {
 
     /// Take the tool server out of Claude Code, and move AstroHunter's guide to the Trash.
     static func disconnect(_ claude: String) async -> String? {
-        let remove = await Shell.run(claude, ["mcp", "remove", "--scope", "user", "astrohunter"])
+        let remove = await Shell.run(claude, ["mcp", "remove", "--scope", "user", "astrohunter"],
+                                     env: ClaudeHarness.cleanEnvironment(), timeout: 20)
         if ((try? String(contentsOf: skillFile, encoding: .utf8)) ?? "").contains("name: astrohunter") {
             try? FileManager.default.trashItem(at: skillFile.deletingLastPathComponent(), resultingItemURL: nil)
         }

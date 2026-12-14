@@ -94,7 +94,24 @@ class Talk:
         return got.get("result") or {}
 
     def close(self) -> None:
-        self.p.kill()
+        if self.p.poll() is None:
+            try:
+                if self.p.stdin:
+                    self.p.stdin.close()
+            except OSError:
+                pass
+            self.p.terminate()
+            try:
+                self.p.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                self.p.kill()
+                self.p.wait(timeout=3)
+        for stream in (self.p.stdin, self.p.stdout, self.p.stderr):
+            if stream:
+                try:
+                    stream.close()
+                except OSError:
+                    pass
 
 
 def settings(argv: list[str]) -> dict:
@@ -137,7 +154,14 @@ class Engine:
         self.settings = settings(argv)
         self.home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
         self.store = self.home / "fake-threads.json"
-        self.threads: dict = json.loads(self.store.read_text(encoding="utf-8")) if self.store.exists() else {}
+        if self.store.exists():
+            try:
+                loaded = json.loads(self.store.read_text(encoding="utf-8"))
+                self.threads = loaded if isinstance(loaded, dict) else {}
+            except (OSError, ValueError):
+                self.threads = {}
+        else:
+            self.threads = {}
         self.account_type = os.environ.get("ASTROHUNTER_FAKE_ACCOUNT", "chatgpt")
         self.signed_in = self.account_type != "none"
         self.tools: Talk | None = None

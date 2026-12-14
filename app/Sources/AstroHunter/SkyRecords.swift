@@ -34,7 +34,10 @@ struct SkyRecordsView: View {
                         .font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
                 }
                 chain { key in withAnimation(Motion.ease(0.3)) { reader.scrollTo(key, anchor: .top) } }
-                if let sky { verificationSection(sky) }
+                if let sky, let root = store.current?.path {
+                    ProjectProgressView(root: root, sky: sky)
+                    verificationSection(sky)
+                }
                 ForEach(Self.steps.filter { !list($0.key).isEmpty }, id: \.key) { step in
                     section(step).id(step.key)
                 }

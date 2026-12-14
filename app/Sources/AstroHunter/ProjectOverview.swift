@@ -236,6 +236,9 @@ struct ProjectOverview: View {
                     }
                 }
                 if let root = store.current?.path {
+                    if let sky = SkyCase.read(root) {
+                        ProjectProgressView(root: root, sky: sky)
+                    }
                     ProjectHistory(root: root, refresh: lastRun?.date ?? "").id("history")
                 }
                 Text("Or ask the agent anything about this project, below. Type / for commands.")

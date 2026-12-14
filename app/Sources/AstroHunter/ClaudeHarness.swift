@@ -1,4 +1,5 @@
 import AppKit
+import Darwin
 import Foundation
 
 /// Native Claude Code harness inside AstroHunter (multi-harness control surface).
@@ -54,13 +55,23 @@ final class ClaudeHarness: ObservableObject {
         let authMethod: String?
     }
 
-    private var activeProcesses: [String: Process] = [:]
-    private var interrupted: Set<String> = []
+    private var activeProcesses: [String: (turnID: String, process: Process)] = [:]
+    private var interruptedTurns: Set<String> = []
     private var signInProcess: Process?
     private var signInStdin: FileHandle?
+    private var signInToken: UUID?
     private var signInCancelled = false
+    private var cachedThreads: [StoredThread]?
+    private var cachedStoreURL: URL?
+    /// Diagnostic counter incremented whenever `threads.json` is written to disk.
+    private(set) var storeWriteCount = 0
     /// Optional directory override used by unit tests so tests never touch the user's Application Support folder.
-    var directoryOverride: URL?
+    var directoryOverride: URL? {
+        didSet {
+            cachedThreads = nil
+            cachedStoreURL = nil
+        }
+    }
     private var baseDir: URL {
         let dir = directoryOverride ?? Paths.support.appendingPathComponent("Claude")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -103,7 +114,7 @@ final class ClaudeHarness: ObservableObject {
             loggedIn = false; ready = false; account = nil; plan = nil; authMethod = nil
             return
         }
-        let run = await Shell.run(claude, ["auth", "status", "--json"], env: Self.cleanEnvironment())
+        let run = await Shell.run(claude, ["auth", "status", "--json"], env: Self.cleanEnvironment(), mergeStderr: false, timeout: 15)
         let parsed = Self.parseAuthStatus(run.out)
         loggedIn = parsed.loggedIn
         account = parsed.account
@@ -129,12 +140,13 @@ final class ClaudeHarness: ObservableObject {
     func submitSignInCode(_ code: String) {
         let clean = code.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty, let stdin = signInStdin else { return }
-        stdin.write(Data((clean + "\n").utf8))
+        try? stdin.write(contentsOf: Data((clean + "\n").utf8))
     }
 
     /// Cancel an in-progress Claude Code sign-in immediately.
     func cancelSignIn() {
         signInCancelled = true
+        signInToken = nil
         if let proc = signInProcess, proc.isRunning { proc.terminate() }
         try? signInStdin?.close()
         signInProcess = nil
@@ -144,23 +156,39 @@ final class ClaudeHarness: ObservableObject {
         awaitingCode = false
     }
 
+    /// Terminate sign-in and every active Claude turn subprocess (e.g. on app quit).
+    func stopAll() {
+        cancelSignIn()
+        let running = activeProcesses
+        activeProcesses = [:]
+        for (_, entry) in running {
+            interruptedTurns.insert(entry.turnID)
+            if entry.process.isRunning { entry.process.terminate() }
+        }
+    }
+
     /// Launch Anthropic's official browser sign-in flow via `claude auth login --claudeai` with stdin/stdout pipes
     /// so both automatic localhost callbacks and Anthropic's copy-paste code screen work cleanly inside AstroHunter.
     func signIn(claude: String, pathEnv: String? = nil) async throws {
         cancelSignIn()
+        let attempt = UUID()
+        signInToken = attempt
         signInCancelled = false
         problem = nil
         signingIn = true
         signInURL = nil
         awaitingCode = false
         defer {
-            if let proc = signInProcess, proc.isRunning { proc.terminate() }
-            try? signInStdin?.close()
-            signInProcess = nil
-            signInStdin = nil
-            signingIn = false
-            signInURL = nil
-            awaitingCode = false
+            if signInToken == attempt {
+                if let proc = signInProcess, proc.isRunning { proc.terminate() }
+                try? signInStdin?.close()
+                signInProcess = nil
+                signInStdin = nil
+                signInToken = nil
+                signingIn = false
+                signInURL = nil
+                awaitingCode = false
+            }
         }
 
         let p = Process()
@@ -175,32 +203,34 @@ final class ClaudeHarness: ObservableObject {
 
         final class AuthCapture: @unchecked Sendable {
             let lock = NSLock()
-            var text = ""
+            var raw = Data()
             func append(_ data: Data) -> String {
-                let s = String(decoding: data, as: UTF8.self)
                 lock.lock()
-                text += s
-                let snapshot = text
+                if raw.count < 65_536 { raw.append(data.prefix(65_536 - raw.count)) }
+                let snapshot = String(decoding: raw, as: UTF8.self)
                 lock.unlock()
                 return snapshot
             }
             func current() -> String {
                 lock.lock(); defer { lock.unlock() }
-                return text
+                return String(decoding: raw, as: UTF8.self)
             }
         }
         let capture = AuthCapture()
 
         let handleChunk: @Sendable (FileHandle) -> Void = { [weak self] handle in
             let data = handle.availableData
-            guard !data.isEmpty else { return }
+            guard !data.isEmpty else {
+                handle.readabilityHandler = nil
+                return
+            }
             let combined = capture.append(data)
             let url = Self.extractAuthURL(from: combined)
             let needsCode = combined.localizedCaseInsensitiveContains("paste code")
                 || (url?.absoluteString.contains("oauth/code/callback") == true)
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
-                    guard let self, self.signingIn else { return }
+                    guard let self, self.signingIn, self.signInToken == attempt else { return }
                     if let url, self.signInURL == nil { self.signInURL = url }
                     if needsCode { self.awaitingCode = true }
                 }
@@ -212,6 +242,9 @@ final class ClaudeHarness: ObservableObject {
         do { try p.run() } catch {
             stdout.fileHandleForReading.readabilityHandler = nil
             stderr.fileHandleForReading.readabilityHandler = nil
+            try? stdout.fileHandleForReading.close()
+            try? stderr.fileHandleForReading.close()
+            try? stdin.fileHandleForWriting.close()
             throw EngineError(message: "Could not start Claude Code sign-in: \(error.localizedDescription)")
         }
         signInProcess = p
@@ -220,17 +253,19 @@ final class ClaudeHarness: ObservableObject {
         defer {
             stdout.fileHandleForReading.readabilityHandler = nil
             stderr.fileHandleForReading.readabilityHandler = nil
+            try? stdout.fileHandleForReading.close()
+            try? stderr.fileHandleForReading.close()
         }
 
         // Poll every 0.5s (up to 5 minutes) until either localhost callback or pasted code completes auth.
         for _ in 0..<600 {
             try await Task.sleep(for: .milliseconds(500))
-            if signInCancelled { return }
+            if signInCancelled || signInToken != attempt { return }
             await refreshAuth(claude: claude)
-            if loggedIn { return }
+            if loggedIn || signInToken != attempt { return }
             if !p.isRunning {
                 await refreshAuth(claude: claude)
-                if loggedIn || signInCancelled { return }
+                if loggedIn || signInCancelled || signInToken != attempt { return }
                 let detail = capture.current()
                     .split(whereSeparator: \.isNewline)
                     .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -243,7 +278,7 @@ final class ClaudeHarness: ObservableObject {
     }
 
     func signOut(claude: String) async {
-        _ = await Shell.run(claude, ["auth", "logout"])
+        _ = await Shell.run(claude, ["auth", "logout"], env: Self.cleanEnvironment(), timeout: 15)
         await refreshAuth(claude: claude)
         usageLeft = nil
         usageNote = nil
@@ -253,8 +288,17 @@ final class ClaudeHarness: ObservableObject {
 
     func loadStore(from url: URL? = nil) -> [StoredThread] {
         let target = url ?? storeURL
-        guard let data = try? Data(contentsOf: target) else { return [] }
-        if let list = try? JSONDecoder().decode([StoredThread].self, from: data) { return list }
+        if url == nil, cachedStoreURL == target, let cached = cachedThreads {
+            return cached
+        }
+        guard let data = try? Data(contentsOf: target) else {
+            if url == nil { cachedStoreURL = target; cachedThreads = [] }
+            return []
+        }
+        if let list = try? JSONDecoder().decode([StoredThread].self, from: data) {
+            if url == nil { cachedStoreURL = target; cachedThreads = list }
+            return list
+        }
         // Preserve corrupt index bytes beside threads.json before any later write replaces it.
         if !data.isEmpty {
             let backup = target.appendingPathExtension("corrupt")
@@ -262,20 +306,30 @@ final class ClaudeHarness: ObservableObject {
                 try? data.write(to: backup, options: .atomic)
             }
         }
+        if url == nil { cachedStoreURL = target; cachedThreads = [] }
         return []
     }
 
     func saveStore(_ list: [StoredThread], to url: URL? = nil) {
         let target = url ?? storeURL
-        if let existing = try? Data(contentsOf: target), !existing.isEmpty,
-           (try? JSONDecoder().decode([StoredThread].self, from: existing)) == nil {
-            let backup = target.appendingPathExtension("corrupt")
-            if !FileManager.default.fileExists(atPath: backup.path) {
-                try? existing.write(to: backup, options: .atomic)
+        // Only check disk for a corrupt index if we have not loaded/cached this file yet (or writing to an explicit URL).
+        if url != nil || cachedStoreURL != target {
+            if let existing = try? Data(contentsOf: target), !existing.isEmpty,
+               (try? JSONDecoder().decode([StoredThread].self, from: existing)) == nil {
+                let backup = target.appendingPathExtension("corrupt")
+                if !FileManager.default.fileExists(atPath: backup.path) {
+                    try? existing.write(to: backup, options: .atomic)
+                }
             }
         }
+        if url == nil {
+            cachedStoreURL = target
+            cachedThreads = list
+        }
         guard let data = try? JSONEncoder().encode(list) else { return }
-        try? data.write(to: target, options: .atomic)
+        if (try? data.write(to: target, options: .atomic)) != nil {
+            storeWriteCount += 1
+        }
     }
 
     func listThreads(cwd: String, archived: Bool = false) -> [ChatThread] {
@@ -441,6 +495,7 @@ final class ClaudeHarness: ObservableObject {
             let blocks = (message?["content"] as? [JSON]) ?? []
             for block in blocks where (block["type"] as? String) == "tool_use" {
                 let id = block["id"] as? String ?? UUID().uuidString
+                if toolMeta[id] != nil { continue }
                 let rawName = block["name"] as? String ?? "tool"
                 // Claude Code uses ToolSearch internally to load deferred MCP tool schemas; hide that plumbing from chat.
                 if rawName == "ToolSearch" { continue }
@@ -479,9 +534,14 @@ final class ClaudeHarness: ObservableObject {
                     if isErr { item["error"] = ["message": text] }
                     events.append(("item/completed", ["threadId": threadID, "turnId": turnID, "item": item]))
                 } else if let meta = toolMeta[id] {
+                    let desc = (meta.args["command"] as? String) ?? (meta.args["file_path"] as? String) ?? (meta.args["pattern"] as? String) ?? meta.tool
                     events.append(("item/completed", [
                         "threadId": threadID, "turnId": turnID,
-                        "item": ["id": id, "type": "commandExecution", "command": meta.tool, "status": isErr ? "failed" : "completed", "exitCode": isErr ? 1 : 0],
+                        "item": [
+                            "id": id, "type": "commandExecution", "command": "\(meta.tool) \(desc)",
+                            "status": isErr ? "failed" : "completed", "exitCode": isErr ? 1 : 0,
+                            "aggregatedOutput": text,
+                        ],
                     ]))
                 }
             }
@@ -504,7 +564,7 @@ final class ClaudeHarness: ObservableObject {
                 let input = (usage["input_tokens"] as? Int ?? 0) + (usage["cache_read_input_tokens"] as? Int ?? 0)
                     + (usage["cache_creation_input_tokens"] as? Int ?? 0)
                 let output = usage["output_tokens"] as? Int ?? 0
-                let window = (line["modelUsage"] as? [String: JSON])?.values.compactMap { $0["contextWindow"] as? Int }.first ?? 200_000
+                let window = (line["modelUsage"] as? [String: JSON])?.values.compactMap { $0["contextWindow"] as? Int }.max() ?? 200_000
                 events.append(("thread/tokenUsage/updated", [
                     "threadId": threadID,
                     "source": "result",
@@ -531,16 +591,25 @@ final class ClaudeHarness: ObservableObject {
         return value
     }
 
-    /// Parse newline-delimited JSON objects from a buffer, leaving any partial line in `buffer`.
+    /// Parse newline-delimited JSON objects from a buffer in one linear pass, leaving any partial line in `buffer`.
     /// When `flushFinal` is true, also parses a trailing line without a newline.
     nonisolated static func drainLines(from buffer: inout Data, flushFinal: Bool = false) -> [JSON] {
         var out: [JSON] = []
-        while let nl = buffer.firstIndex(of: 0x0A) {
-            let slice = buffer[..<nl]
-            buffer.removeSubrange(...nl)
+        var cursor = buffer.startIndex
+        while let nl = buffer[cursor...].firstIndex(of: 0x0A) {
+            let slice = buffer[cursor..<nl]
+            cursor = buffer.index(after: nl)
             if !slice.isEmpty, let obj = try? JSONSerialization.jsonObject(with: slice) as? JSON,
                let clean = scrub(obj) as? JSON {
                 out.append(clean)
+            }
+        }
+        if cursor > buffer.startIndex {
+            if cursor == buffer.endIndex {
+                let keep = buffer.count <= 1_048_576
+                buffer.removeAll(keepingCapacity: keep)
+            } else {
+                buffer = Data(buffer[cursor...])
             }
         }
         if flushFinal, !buffer.isEmpty {
@@ -552,6 +621,30 @@ final class ClaudeHarness: ObservableObject {
             }
         }
         return out
+    }
+
+    /// Non-blocking drain of any bytes already buffered in a pipe after a child exits.
+    /// Prevents a grandchild (e.g., an MCP tool server that inherited stdout/stderr) from hanging `readDataToEndOfFile()`.
+    nonisolated private static func drainNonBlocking(_ handle: FileHandle, into target: inout Data, maxBytes: Int? = nil) {
+        let fd = handle.fileDescriptor
+        guard fd >= 0 else { return }
+        let oldFlags = fcntl(fd, F_GETFL)
+        if oldFlags >= 0 { _ = fcntl(fd, F_SETFL, oldFlags | O_NONBLOCK) }
+        defer { if oldFlags >= 0 { _ = fcntl(fd, F_SETFL, oldFlags) } }
+        var chunk = [UInt8](repeating: 0, count: 16_384)
+        while true {
+            let n = Darwin.read(fd, &chunk, chunk.count)
+            if n > 0 {
+                if let maxBytes {
+                    let room = maxBytes - target.count
+                    if room > 0 { target.append(contentsOf: chunk[0..<min(n, room)]) }
+                } else {
+                    target.append(contentsOf: chunk[0..<n])
+                }
+            } else {
+                break
+            }
+        }
     }
 
     /// Run one interactive turn in Claude Code's own official CLI with AstroHunter's MCP tools attached.
@@ -568,7 +661,6 @@ final class ClaudeHarness: ObservableObject {
         pathEnv: String
     ) {
         interrupt(threadID)
-        interrupted.remove(threadID)
         let turnID = "cturn-" + UUID().uuidString.lowercased()
         let baseMsgID = "cmsg-" + UUID().uuidString.lowercased()
         let existingSession = thread(id: threadID)?.sessionId
@@ -596,20 +688,6 @@ final class ClaudeHarness: ObservableObject {
         if let effort, !effort.isEmpty { args += ["--effort", effort] }
         if let existingSession, !existingSession.isEmpty { args += ["--resume", existingSession] }
 
-        var contentBlocks: [[String: Any]] = []
-        for path in imagePaths {
-            guard let data = FileManager.default.contents(atPath: path) else { continue }
-            let ext = URL(fileURLWithPath: path).pathExtension.lowercased()
-            let media = ext == "png" ? "image/png" : ext == "webp" ? "image/webp" : "image/jpeg"
-            contentBlocks.append(["type": "image", "source": ["type": "base64", "media_type": media, "data": data.base64EncodedString()]])
-        }
-        contentBlocks.append(["type": "text", "text": text])
-        let payload: [String: Any] = ["type": "user", "message": ["role": "user", "content": contentBlocks]]
-        guard let payloadData = try? JSONSerialization.data(withJSONObject: payload) else {
-            onNotification?("turn/completed", ["threadId": threadID, "turn": ["id": turnID, "status": "failed", "error": ["message": "Could not encode the message."]]])
-            return
-        }
-
         let p = Process()
         p.executableURL = URL(fileURLWithPath: claudeBinary)
         p.arguments = args
@@ -623,12 +701,13 @@ final class ClaudeHarness: ObservableObject {
 
         onNotification?("turn/started", ["threadId": threadID, "turn": ["id": turnID, "status": "inProgress"]])
 
-        // Dedicated serial queue owns stdout/stderr buffers so terminationHandler always drains remaining bytes
-        // before dispatching turn/completed to MainActor (no dropped final `result` lines and no cross-thread races).
+        // Dedicated serial queue owns stdout/stderr buffers so terminationHandler drains remaining bytes
+        // before dispatching turn/completed to MainActor without risking cross-thread races or grandchild hangs.
         let ioQueue = DispatchQueue(label: "astrohunter.claude.stream.\(turnID)")
         final class PipeBuffers: @unchecked Sendable {
             var stdout = Data()
             var stderr = Data()
+            static let maxStderrBytes = 65_536
         }
         let pipes = PipeBuffers()
 
@@ -639,19 +718,29 @@ final class ClaudeHarness: ObservableObject {
             var segmentStarted = false
             var segmentText = ""
             var anyStreamedText = false
+            var segmentHasStreamedText = false
             var lastStepTokens = 0
+            var savedSessionID: String?
             var finalText: String?
             var errorMessage: String?
 
+            init(savedSessionID: String?) {
+                self.savedSessionID = savedSessionID
+            }
+
             func currentID(_ base: String) -> String { "\(base)-\(segmentIndex)" }
         }
-        let acc = TurnAccumulator()
+        let acc = TurnAccumulator(savedSessionID: existingSession)
 
         @MainActor func processLines(_ lines: [JSON]) {
+            guard !self.interruptedTurns.contains(turnID), self.activeProcesses[threadID]?.turnID == turnID else { return }
             for obj in lines {
                 let itemID = acc.currentID(baseMsgID)
                 let out = Self.translateStreamJSON(obj, threadID: threadID, turnID: turnID, assistantItemID: itemID, toolMeta: &acc.toolMeta)
-                if let sid = out.sessionID { self.updateThread(threadID) { $0.sessionId = sid } }
+                if let sid = out.sessionID, sid != acc.savedSessionID {
+                    acc.savedSessionID = sid
+                    self.updateThread(threadID) { $0.sessionId = sid }
+                }
                 if let l = out.usageLeft { self.usageLeft = l }
                 if let n = out.usageNote { self.usageNote = n }
                 if let f = out.finalText { acc.finalText = f }
@@ -680,6 +769,7 @@ final class ClaudeHarness: ObservableObject {
                         }
                         acc.segmentText += chunk
                         acc.anyStreamedText = true
+                        acc.segmentHasStreamedText = true
                         self.onNotification?(method, params)
                     } else if method == "item/started", let raw = params["item"] as? JSON, raw["type"] as? String != "agentMessage" {
                         // Close any preceding assistant text bubble before a tool card so text after the tool appears below it.
@@ -692,6 +782,7 @@ final class ClaudeHarness: ObservableObject {
                             acc.segmentIndex += 1
                             acc.segmentStarted = false
                             acc.segmentText = ""
+                            acc.segmentHasStreamedText = false
                         }
                         self.onNotification?(method, params)
                     } else {
@@ -703,12 +794,21 @@ final class ClaudeHarness: ObservableObject {
 
         stderr.fileHandleForReading.readabilityHandler = { handle in
             let data = handle.availableData
-            guard !data.isEmpty else { return }
-            ioQueue.async { pipes.stderr.append(data) }
+            guard !data.isEmpty else {
+                handle.readabilityHandler = nil
+                return
+            }
+            ioQueue.async {
+                let room = PipeBuffers.maxStderrBytes - pipes.stderr.count
+                if room > 0 { pipes.stderr.append(data.prefix(room)) }
+            }
         }
         stdout.fileHandleForReading.readabilityHandler = { [weak self] handle in
             let data = handle.availableData
-            guard !data.isEmpty else { return }
+            guard !data.isEmpty else {
+                handle.readabilityHandler = nil
+                return
+            }
             ioQueue.async {
                 pipes.stdout.append(data)
                 let lines = Self.drainLines(from: &pipes.stdout, flushFinal: false)
@@ -725,19 +825,25 @@ final class ClaudeHarness: ObservableObject {
             stdout.fileHandleForReading.readabilityHandler = nil
             stderr.fileHandleForReading.readabilityHandler = nil
             ioQueue.async {
-                let tailOut = stdout.fileHandleForReading.readDataToEndOfFile()
-                if !tailOut.isEmpty { pipes.stdout.append(tailOut) }
-                let tailErr = stderr.fileHandleForReading.readDataToEndOfFile()
-                if !tailErr.isEmpty { pipes.stderr.append(tailErr) }
+                Self.drainNonBlocking(stdout.fileHandleForReading, into: &pipes.stdout)
+                Self.drainNonBlocking(stderr.fileHandleForReading, into: &pipes.stderr, maxBytes: PipeBuffers.maxStderrBytes)
+                try? stdout.fileHandleForReading.close()
+                try? stderr.fileHandleForReading.close()
                 let finalLines = Self.drainLines(from: &pipes.stdout, flushFinal: true)
                 let stderrText = String(decoding: pipes.stderr, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
                 let status = proc.terminationStatus
                 DispatchQueue.main.async {
                     MainActor.assumeIsolated {
                         guard let self else { return }
-                        if !finalLines.isEmpty { processLines(finalLines) }
-                        self.activeProcesses.removeValue(forKey: threadID)
-                        let wasInterrupted = self.interrupted.remove(threadID) != nil
+                        let wasInterrupted = self.interruptedTurns.remove(turnID) != nil
+                        if let current = self.activeProcesses[threadID], current.turnID != turnID {
+                            // A newer turn already replaced this process on the same thread: never corrupt its state.
+                            return
+                        }
+                        if !wasInterrupted, !finalLines.isEmpty { processLines(finalLines) }
+                        if self.activeProcesses[threadID]?.turnID == turnID {
+                            self.activeProcesses.removeValue(forKey: threadID)
+                        }
                         let currentID = acc.currentID(baseMsgID)
                         if acc.segmentStarted {
                             let closed = acc.segmentText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -745,7 +851,7 @@ final class ClaudeHarness: ObservableObject {
                             if !closed.isEmpty {
                                 self.updateThread(threadID) { $0.messages.append(StoredMessage(id: currentID, role: "assistant", text: closed, images: [])) }
                             }
-                        } else if !acc.anyStreamedText, let fallback = acc.finalText?.trimmingCharacters(in: .whitespacesAndNewlines), !fallback.isEmpty {
+                        } else if !acc.segmentHasStreamedText, let fallback = acc.finalText?.trimmingCharacters(in: .whitespacesAndNewlines), !fallback.isEmpty {
                             self.onNotification?("item/started", ["threadId": threadID, "turnId": turnID, "item": ["id": currentID, "type": "agentMessage", "text": ""]])
                             self.onNotification?("item/completed", ["threadId": threadID, "turnId": turnID, "item": ["id": currentID, "type": "agentMessage", "text": fallback]])
                             self.updateThread(threadID) { $0.messages.append(StoredMessage(id: currentID, role: "assistant", text: fallback, images: [])) }
@@ -765,19 +871,42 @@ final class ClaudeHarness: ObservableObject {
 
         do {
             try p.run()
-            activeProcesses[threadID] = p
-            var lineData = payloadData
-            lineData.append(0x0A)
-            stdin.fileHandleForWriting.write(lineData)
-            try? stdin.fileHandleForWriting.close()
+            activeProcesses[threadID] = (turnID, p)
+            // Encode images and write stdin payload off MainActor using Swift's throwing FileHandle API
+            // so large attachments never block the UI and EPIPE never raises an uncaught ObjC NSException.
+            let writeHandle = stdin.fileHandleForWriting
+            let pathsCopy = imagePaths
+            let textCopy = text
+            DispatchQueue.global(qos: .userInitiated).async {
+                var contentBlocks: [[String: Any]] = []
+                for path in pathsCopy {
+                    guard let data = FileManager.default.contents(atPath: path) else { continue }
+                    let ext = URL(fileURLWithPath: path).pathExtension.lowercased()
+                    let media = ext == "png" ? "image/png" : ext == "webp" ? "image/webp" : "image/jpeg"
+                    contentBlocks.append(["type": "image", "source": ["type": "base64", "media_type": media, "data": data.base64EncodedString()]])
+                }
+                contentBlocks.append(["type": "text", "text": textCopy])
+                let payload: [String: Any] = ["type": "user", "message": ["role": "user", "content": contentBlocks]]
+                if JSONSerialization.isValidJSONObject(payload),
+                   var lineData = try? JSONSerialization.data(withJSONObject: payload) {
+                    lineData.append(0x0A)
+                    try? writeHandle.write(contentsOf: lineData)
+                }
+                try? writeHandle.close()
+            }
         } catch {
+            stdout.fileHandleForReading.readabilityHandler = nil
+            stderr.fileHandleForReading.readabilityHandler = nil
+            try? stdout.fileHandleForReading.close()
+            try? stderr.fileHandleForReading.close()
+            try? stdin.fileHandleForWriting.close()
             onNotification?("turn/completed", ["threadId": threadID, "turn": ["id": turnID, "status": "failed", "error": ["message": "Could not start Claude Code: \(error.localizedDescription)"]]])
         }
     }
 
     func interrupt(_ threadID: String) {
-        guard let proc = activeProcesses.removeValue(forKey: threadID) else { return }
-        interrupted.insert(threadID)
-        if proc.isRunning { proc.terminate() }
+        guard let entry = activeProcesses.removeValue(forKey: threadID) else { return }
+        interruptedTurns.insert(entry.turnID)
+        if entry.process.isRunning { entry.process.terminate() }
     }
 }

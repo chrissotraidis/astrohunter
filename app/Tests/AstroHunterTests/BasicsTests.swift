@@ -657,4 +657,115 @@ extension BasicsTests {
         XCTAssertEqual(rows.count, 2)
         XCTAssertEqual(rows.first { $0.title == "Paper" }?.finding, "Flux · phase")
     }
+
+    @MainActor
+    func testArchiveProbeExplainsHTTPErrorsAndNetworkFailures() {
+        XCTAssertTrue(AppState.ArchiveProbe.reason(statusCode: 401).contains("401"))
+        XCTAssertTrue(AppState.ArchiveProbe.reason(statusCode: 503).contains("503"))
+        XCTAssertEqual(AppState.ArchiveProbe.reason(error: URLError(.timedOut)), "Timed out")
+        XCTAssertEqual(AppState.ArchiveProbe.reason(error: URLError(.notConnectedToInternet)), "This Mac is offline")
+        XCTAssertTrue(ToolGuide.allSources.contains(where: { $0.name == "Skydex" }))
+    }
+
+    func testOrbitTimelineDataParsesRowsBandsAndStates() throws {
+        let json: JSON = [
+            "time_range_btjd": [1380.0, 3900.0],
+            "sectors": [
+                ["sector": 3, "start_btjd": 1382.0, "stop_btjd": 1409.4, "role": "existing"],
+                ["sector": 65, "start_btjd": 3068.7, "stop_btjd": 3096.6, "role": "later"],
+            ],
+            "counts": ["testable_now": 1, "not_testable_yet": 1, "ruled_out": 1],
+            "rows": [
+                [
+                    "cycles": 2,
+                    "period_days": 337.49,
+                    "state": "testable_now",
+                    "reason": "Testable in S65",
+                    "dots": [
+                        ["time_btjd": 1402.3, "sector": 3, "state": "known_dip", "openable": true],
+                        ["time_btjd": 3089.8, "sector": 65, "state": "testable_now", "openable": false],
+                    ],
+                ]
+            ],
+        ]
+        let parsed = try XCTUnwrap(OrbitTimelineData.parse(json))
+        XCTAssertEqual(parsed.sectors.count, 2)
+        XCTAssertEqual(parsed.rows.count, 1)
+        XCTAssertEqual(parsed.testableNowCount, 1)
+        XCTAssertEqual(parsed.rows[0].dots.count, 2)
+        XCTAssertTrue(parsed.rows[0].dots[0].openable)
+        XCTAssertFalse(parsed.rows[0].dots[1].openable)
+    }
+
+    func testNearbySkyDataParsesTargetAndNeighbours() throws {
+        let json: JSON = [
+            "fov_arcsec": 126.0,
+            "tess_pixel_arcsec": 21.0,
+            "sky_image": ["status": "matched", "image_path": "/tmp/sky.png"],
+            "gaia": [
+                "status": "matched",
+                "detail": "1 Gaia DR3 neighbour within 63″.",
+                "stars": [
+                    ["source": "1", "arcsec": 0.1, "g": 11.5, "u": 0.5, "v": 0.5, "is_target": true, "within_1_tess_px": true, "within_2_tess_px": true],
+                    ["source": "2", "arcsec": 9.9, "g": 16.5, "delta_g": 5.0, "u": 0.42, "v": 0.46, "is_target": false, "within_1_tess_px": true, "within_2_tess_px": true],
+                ],
+            ],
+        ]
+        let parsed = try XCTUnwrap(NearbySkyData.parse(json))
+        XCTAssertEqual(parsed.tessPixelArcsec, 21.0)
+        XCTAssertEqual(parsed.neighbours.count, 1)
+        XCTAssertEqual(parsed.neighbours[0].arcsec, 9.9, accuracy: 0.01)
+        XCTAssertTrue(parsed.neighbours[0].within1Px)
+    }
+
+    func testSuggestedStarCardParsesBadgesAndBuildsFilledQuestion() throws {
+        let json: JSON = [
+            "tic": "25194908",
+            "name": "TIC 25194908",
+            "dips_btjd": [1402.29491, 2077.28343],
+            "sectors": [3, 28],
+            "gap_days": 674.989,
+            "depth_ppt": 6.59,
+            "duration_hours": 9.16,
+            "possible_orbits_count": 2,
+            "testable_orbits_count": 1,
+            "testable_sectors": [65, 90],
+            "reveal_worth": "Flat data at the predicted times would rule out 1 of 2 possible orbits.",
+            "archives_checked": true,
+            "pipeline_search_done": true,
+            "pipeline_sectors_searched": ["S1–S96"],
+            "spoiler_risk": "high",
+            "known_counts": ["ctois": 2, "exofop_entries": 3, "papers": 0, "gaia_neighbours_42arcsec": 2],
+            "known_statuses": ["toi": "no_match"],
+        ]
+        let card = try XCTUnwrap(SuggestedStarCard.parse(json))
+        XCTAssertEqual(card.tic, "25194908")
+        XCTAssertEqual(card.neighbours42, 2)
+        XCTAssertTrue(card.badges.contains(where: { $0.label == "Spoiler guard" }))
+        XCTAssertTrue(card.badges.contains(where: { $0.label.contains("DV") }))
+        let q = card.defaultQuestion()
+        XCTAssertTrue(q.contains("TIC 25194908"))
+        XCTAssertTrue(q.contains("65, 90"))
+        XCTAssertTrue(q.contains("sealed prediction"))
+    }
+
+    func testProjectProgressEvaluatesTenStagesEightGatesAndNextStep() {
+        var sky = SkyCase(target: ["name": "TIC 25194908"])
+        // Fresh project: only Scout done, next step is Pre-register
+        let fresh = ProjectProgress.evaluate(sky: sky, observationCount: 0, checks: [], opinionCount: 0, reportCount: 0)
+        XCTAssertEqual(fresh.stages.count, 10)
+        XCTAssertEqual(fresh.gates.count, 8)
+        XCTAssertEqual(fresh.stages[0].state, .done)
+        XCTAssertEqual(fresh.stages[1].state, .open)
+        XCTAssertTrue(fresh.nextStepTitle.contains("Pre-register"))
+
+        // Failed G5 gate marks Clear stage failed and surfaces it as next step
+        sky.predictions = [["id": "P-001"]]
+        sky.reveals = ["P-001": ["prediction": "P-001"]]
+        sky.verification = ["gates": ["G5": ["status": "failed", "summary": "Matched known EB"]]]
+        let failed = ProjectProgress.evaluate(sky: sky, observationCount: 2, checks: [], opinionCount: 0, reportCount: 0)
+        XCTAssertEqual(failed.stages.first { $0.id == "clear" }?.state, .failed)
+        XCTAssertEqual(failed.gates.first { $0.id == "G5" }?.state, .failed)
+        XCTAssertTrue(failed.nextStepTitle.contains("Clear"))
+    }
 }

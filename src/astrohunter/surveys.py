@@ -24,8 +24,9 @@ MPC_GAIA_DR4_WARNING = (
 )
 
 
-def _client(timeout: float = 35.0) -> httpx.Client:
-    return httpx.Client(timeout=timeout, follow_redirects=True, headers={"User-Agent": "AstroHunter/0.5"})
+def _client(timeout: float = 35.0):
+    from . import http_pool
+    return http_pool.pooled_client(timeout=timeout, headers={"User-Agent": "AstroHunter/0.5"})
 
 
 def gaia_dr4_tap(

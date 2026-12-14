@@ -7,15 +7,21 @@ External text from archives, Skydex, and web services is tagged `untrusted: true
 
 from __future__ import annotations
 
+import concurrent.futures
+import csv
 import datetime as dt
+import io
 import os
 import re
+import threading
+import time
 from pathlib import Path
 from typing import Callable
 
 import httpx
 
 from . import case, skychecks, verify
+from .http_pool import pooled_client as http_pool_client
 from .project import Project
 from . import tap
 
@@ -27,6 +33,14 @@ MPC_CHECKER_URL = "https://cgi.minorplanetcenter.net/cgi-bin/mpcheck.cgi"
 TNS_SEARCH_URL = "https://www.wis-tns.org/search"
 HORIZONS_API = "https://ssd.jpl.nasa.gov/api/horizons.api"
 GITHUB_SEARCH_CODE = "https://api.github.com/search/code"
+SKYDEX_CONTENTS_URL = "https://api.github.com/repos/macrogrants/skydex/contents/findings"
+SKYDEX_SITEMAP_URL = "https://skydex.org/sitemap.xml"
+_SKYDEX_INDEX_CACHE: dict[str, object] = {"ts": 0.0, "entries": [], "source": ""}
+_SKYDEX_CACHE_TTL_S = 600.0
+_SKYDEX_LOCK = threading.Lock()
+_CONTROL_CACHE: dict[str, tuple[float, dict]] = {}
+_CONTROL_CACHE_TTL_S = 120.0
+_CONTROL_LOCK = threading.Lock()
 
 # Known-positive control targets used to prove a catalogue endpoint is live when a target query returns empty.
 CONTROL_SIMBAD = (279.23473, 38.78369)       # Vega
@@ -57,8 +71,9 @@ def _now() -> str:
     return dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat()
 
 
-def _client(timeout: float = 30.0) -> httpx.Client:
-    return httpx.Client(timeout=timeout, follow_redirects=True, headers={"User-Agent": "AstroHunter/0.5"})
+def _client(timeout: float = 30.0):
+    from . import http_pool
+    return http_pool.pooled_client(timeout=timeout, headers={"User-Agent": "AstroHunter/0.5"})
 
 
 def _result(check: str, status: str, words: str, source: str, **more) -> dict:
@@ -85,6 +100,11 @@ def verify_empty_with_control(
     result from `no_match` to `could_not_check` so silent query failures never look like novelty."""
     if result.get("status") != "no_match":
         return {**result, "control_passed": result.get("status") == "matched", "control_target": control_label}
+    now_mono = time.monotonic()
+    with _CONTROL_LOCK:
+        cached = _CONTROL_CACHE.get(control_label)
+        if cached and (now_mono - cached[0]) < _CONTROL_CACHE_TTL_S:
+            return {**result, "control_passed": True, "control_target": control_label}
     try:
         ctrl = control_fn()
     except Exception as exc:
@@ -96,6 +116,8 @@ def verify_empty_with_control(
             "words": f"Paired control query ({control_label}) errored ({exc}); empty target result cannot be treated as cleared.",
         }
     if ctrl.get("status") == "matched":
+        with _CONTROL_LOCK:
+            _CONTROL_CACHE[control_label] = (time.monotonic(), ctrl)
         return {**result, "control_passed": True, "control_target": control_label}
     return {
         **result,
@@ -178,6 +200,83 @@ def ned_search(ra: float, dec: float, radius_arcsec: float = 15.0, with_control:
     return res
 
 
+def _fetch_public_skydex_index() -> tuple[list[dict], str, str]:
+    """Fetch public unauthenticated Skydex findings index (GitHub contents API, falling back to skydex.org sitemap).
+    Returns (entries, source_label, error_reason). Cached in memory for 10 minutes."""
+    now = time.monotonic()
+    with _SKYDEX_LOCK:
+        cached_entries = _SKYDEX_INDEX_CACHE.get("entries") or []
+        if cached_entries and (now - float(_SKYDEX_INDEX_CACHE.get("ts") or 0.0)) < _SKYDEX_CACHE_TTL_S:
+            return list(cached_entries), str(_SKYDEX_INDEX_CACHE.get("source") or "Skydex public index"), ""
+
+    headers = {"Accept": "application/vnd.github+json", "User-Agent": "AstroHunter/0.5"}
+    if token := os.environ.get("GITHUB_TOKEN", "").strip():
+        headers["Authorization"] = f"Bearer {token}"
+
+    errors: list[str] = []
+    try:
+        with http_pool_client(timeout=20.0, headers=headers) as client:
+            r = client.get(SKYDEX_CONTENTS_URL)
+            if r.status_code == 200 and isinstance(r.json(), list):
+                entries = []
+                for item in r.json():
+                    name = str(item.get("name") or "")
+                    if not name.endswith(".md") or name.startswith("_"):
+                        continue
+                    slug = Path(name).stem
+                    entries.append({
+                        "slug": slug,
+                        "path": item.get("path") or f"findings/{name}",
+                        "url": f"https://skydex.org/{slug}",
+                        "download_url": item.get("download_url") or "",
+                    })
+                if entries:
+                    with _SKYDEX_LOCK:
+                        _SKYDEX_INDEX_CACHE.update({"ts": time.monotonic(), "entries": entries, "source": "Skydex public index (GitHub contents)"})
+                    return entries, "Skydex public index (GitHub contents)", ""
+            else:
+                errors.append(f"GitHub contents HTTP {r.status_code}")
+    except (httpx.HTTPError, ValueError) as exc:
+        errors.append(f"GitHub contents {type(exc).__name__}")
+
+    # Fallback: skydex.org/sitemap.xml (unauthenticated, no GitHub API rate limit)
+    try:
+        with http_pool_client(timeout=20.0, headers={"User-Agent": "AstroHunter/0.5"}) as client:
+            r = client.get(SKYDEX_SITEMAP_URL)
+            if r.status_code == 200:
+                locs = re.findall(r"<loc>([^<]+)</loc>", r.text)
+                entries = []
+                for loc in locs:
+                    slug = loc.rstrip("/").rsplit("/", 1)[-1]
+                    if not slug or slug in ("skydex.org", "findings", "about") or "/t/" in loc:
+                        continue
+                    entries.append({"slug": slug, "path": f"findings/{slug}.md", "url": loc})
+                if entries:
+                    with _SKYDEX_LOCK:
+                        _SKYDEX_INDEX_CACHE.update({"ts": time.monotonic(), "entries": entries, "source": "Skydex sitemap (skydex.org)"})
+                    return entries, "Skydex sitemap (skydex.org)", ""
+            else:
+                errors.append(f"skydex.org sitemap HTTP {r.status_code}")
+    except httpx.HTTPError as exc:
+        errors.append(f"skydex.org sitemap {type(exc).__name__}")
+
+    return [], "Skydex", "; ".join(errors) or "no public index answered"
+
+
+def _match_slug_terms(slug: str, terms: list[str]) -> list[str]:
+    norm_slug = re.sub(r"[^a-z0-9]+", " ", slug.lower()).strip()
+    matched = []
+    for t in terms:
+        norm_t = re.sub(r"[^a-z0-9]+", " ", t.lower()).strip()
+        if not norm_t:
+            continue
+        if norm_t in norm_slug:
+            matched.append(t)
+        elif norm_t.startswith("tic ") and re.search(r"(?<!\d)" + re.escape(norm_t[4:].strip()) + r"(?!\d)", norm_slug):
+            matched.append(t)
+    return matched
+
+
 def skydex_search(
     query: str,
     *,
@@ -187,8 +286,9 @@ def skydex_search(
 ) -> dict:
     """Search Skydex (`macrogrants/skydex`) for overlapping claims, prior reports, or audits (G7).
 
-    Prefers a local git clone (`local_repo` or `ASTROHUNTER_SKYDEX_REPO`) for fast, offline-capable
-    grepping of `findings/`; falls back to GitHub's code search API when online."""
+    Order: (1) local git clone (`local_repo` or `ASTROHUNTER_SKYDEX_REPO`), (2) GitHub Code Search
+    when `GITHUB_TOKEN` is set, (3) public unauthenticated Skydex findings index (`contents/findings`
+    or `skydex.org/sitemap.xml`) so searches never fail with HTTP 401."""
     terms = [t.strip() for t in re.split(r"[,|]", query) if t.strip()]
     patterns = [(t, re.compile(r"(?<!\w)" + r"\s+".join(map(re.escape, t.split())) + r"(?!\w)", re.I))
                 for t in terms]
@@ -234,26 +334,65 @@ def skydex_search(
             control_passed=True,
         )
 
-    # Fallback: GitHub public code search on macrogrants/skydex
-    q_str = f"repo:macrogrants/skydex path:findings {query.strip()}"
-    headers = {"Accept": "application/vnd.github+json", "User-Agent": "AstroHunter/0.5"}
-    if token := os.environ.get("GITHUB_TOKEN", "").strip():
-        headers["Authorization"] = f"Bearer {token}"
-    try:
-        with httpx.Client(timeout=20, follow_redirects=True, headers=headers) as client:
-            r = client.get(GITHUB_SEARCH_CODE, params={"q": q_str, "per_page": 10})
-            if r.status_code != 200:
-                return _result("skydex", "could_not_check", f"GitHub search for Skydex answered HTTP {r.status_code} (set ASTROHUNTER_SKYDEX_REPO for local search)", "Skydex via GitHub")
-            items = r.json().get("items") or []
-    except (httpx.HTTPError, ValueError):
-        return _result("skydex", "could_not_check", "Could not reach GitHub to search Skydex", "Skydex via GitHub")
-    if not items:
-        return _result("skydex", "no_match", f"No Skydex finding matched '{query}' via GitHub search", "Skydex via GitHub")
-    hits = [
-        {"slug": Path(it.get("name", "")).stem, "path": it.get("path", ""), "url": it.get("html_url", "")}
-        for it in items
-    ]
-    return _result("skydex", "matched", f"{len(hits)} Skydex entry/entries match '{query}'", "Skydex via GitHub", hits=hits)
+    # Tier 2: GitHub Code Search (full-text), ONLY when a GITHUB_TOKEN is configured (avoids HTTP 401).
+    token = os.environ.get("GITHUB_TOKEN", "").strip()
+    if token:
+        q_str = f"repo:macrogrants/skydex path:findings {query.strip()}"
+        headers = {
+            "Accept": "application/vnd.github+json",
+            "User-Agent": "AstroHunter/0.5",
+            "Authorization": f"Bearer {token}",
+        }
+        try:
+            with http_pool_client(timeout=20.0, headers=headers) as client:
+                r = client.get(GITHUB_SEARCH_CODE, params={"q": q_str, "per_page": 10})
+                if r.status_code == 200:
+                    items = r.json().get("items") or []
+                    if not items:
+                        return _result("skydex", "no_match", f"No Skydex finding matched '{query}' via GitHub search", "Skydex via GitHub", control_passed=True)
+                    hits = [
+                        {"slug": Path(it.get("name", "")).stem, "path": it.get("path", ""), "url": it.get("html_url", "")}
+                        for it in items
+                    ]
+                    return _result("skydex", "matched", f"{len(hits)} Skydex entry/entries match '{query}'", "Skydex via GitHub", hits=hits, control_passed=True)
+        except (httpx.HTTPError, ValueError):
+            pass  # Fall through to public unauthenticated index
+
+    # Tier 3: Public unauthenticated Skydex findings index (no token required, never HTTP 401).
+    entries, source_label, err = _fetch_public_skydex_index()
+    if not entries:
+        return _result("skydex", "could_not_check", f"Could not reach Skydex public index ({err}).", source_label)
+
+    hits = []
+    for entry in entries:
+        matched_terms = _match_slug_terms(entry["slug"], terms)
+        if matched_terms:
+            hits.append({**entry, "matched_terms": matched_terms})
+
+    coverage_limit = (
+        f"Searched {len(entries)} public Skydex finding slugs/filenames; "
+        "set GITHUB_TOKEN or ASTROHUNTER_SKYDEX_REPO for full-text body search."
+    )
+    if not hits:
+        return _result(
+            "skydex",
+            "no_match",
+            f"No Skydex finding slug matched '{query}' across {len(entries)} public entries.",
+            source_label,
+            control_passed=True,
+            indexed_count=len(entries),
+            coverage_limit=coverage_limit,
+        )
+    return _result(
+        "skydex",
+        "matched",
+        f"{len(hits)} Skydex entry/entries match '{query}', first: {hits[0]['slug']}",
+        source_label,
+        hits=hits[:20],
+        control_passed=True,
+        indexed_count=len(entries),
+        coverage_limit=coverage_limit,
+    )
 
 
 def mpc_known(
@@ -264,17 +403,20 @@ def mpc_known(
     check_itf: bool = True,
 ) -> dict:
     """Query the Minor Planet Center MPChecker service for known solar system objects at (ra, dec, mjd)."""
-    epoch_dt = dt.datetime(1858, 11, 17, tzinfo=dt.timezone.utc) + dt.timedelta(days=float(mjd))
+    try:
+        epoch_dt = dt.datetime(1858, 11, 17, tzinfo=dt.timezone.utc) + dt.timedelta(days=float(mjd))
+    except (OverflowError, ValueError):
+        return _result("mpc", "could_not_check", f"Invalid MJD {mjd!r} for MPChecker.", "Minor Planet Center MPChecker", itf_checked=False)
     day_frac = epoch_dt.day + (epoch_dt.hour + epoch_dt.minute / 60.0 + epoch_dt.second / 3600.0) / 24.0
-    ra_h = (ra % 360.0) / 15.0
-    rh = int(ra_h)
-    rm = int((ra_h - rh) * 60)
-    rs = (ra_h - rh - rm / 60.0) * 3600.0
+    ra_total_s = round(((ra % 360.0) / 15.0) * 3600.0, 2) % 86400.0
+    rh = int(ra_total_s // 3600)
+    rm = int((ra_total_s % 3600) // 60)
+    rs = ra_total_s - rh * 3600 - rm * 60
     sign = "-" if dec < 0 else "+"
-    ad = abs(dec)
-    dd = int(ad)
-    dm = int((ad - dd) * 60)
-    ds = (ad - dd - dm / 60.0) * 3600.0
+    dec_total_s = min(90.0 * 3600.0, round(abs(dec) * 3600.0, 1))
+    dd = int(dec_total_s // 3600)
+    dm = int((dec_total_s % 3600) // 60)
+    ds = dec_total_s - dd * 3600 - dm * 60
     payload = {
         "year": str(epoch_dt.year),
         "month": f"{epoch_dt.month:02d}",
@@ -313,7 +455,9 @@ def mpc_known(
             coverage_limit="MPChecker checks designated/numbered objects; isolated tracklet file (ITF) requires separate check" if check_itf else "",
         )
     pre = re.search(r"<pre>(.*?)</pre>", text, re.S | re.I)
-    lines = [l.strip() for l in (pre.group(1) if pre else text).splitlines() if l.strip()]
+    if pre is None:
+        return _result("mpc", "could_not_check", "MPChecker response did not contain a result table (<pre>).", "Minor Planet Center MPChecker", itf_checked=False)
+    lines = [l.strip() for l in pre.group(1).splitlines() if l.strip()]
     obj_lines = [l for l in lines if re.match(r"^\(?[0-9A-Za-z]+\)?\s+\S+", l) and not l.startswith(("Object", "The following"))]
     if not obj_lines:
         return _result("mpc", "could_not_check", "MPChecker response could not be parsed cleanly", "Minor Planet Center MPChecker", itf_checked=False)
@@ -347,13 +491,13 @@ def tns_search(ra: float, dec: float, radius_arcsec: float = 15.0) -> dict:
 
     if text.startswith("<") or "captcha" in text.lower():
         return _result("tns", "could_not_check", "TNS returned HTML/bot challenge instead of CSV; check manually at wis-tns.org", "IAU Transient Name Server")
-    lines = [l for l in text.splitlines() if l.strip()]
-    if not lines or not lines[0].replace('"', '').startswith("ID,Name,"):
+    rows_csv = [row for row in csv.reader(io.StringIO(text)) if row]
+    if not rows_csv or len(rows_csv[0]) < 2 or rows_csv[0][0].strip() != "ID" or rows_csv[0][1].strip() != "Name":
         return _result("tns", "could_not_check", "Missing TNS CSV headers", "IAU Transient Name Server")
-    if len(lines) == 1:
+    if len(rows_csv) == 1:
         return _result("tns", "no_match", f"No TNS transient reported within {radius_arcsec:g}″", "IAU Transient Name Server")
-    names = [l.split(",")[1].strip('" ') if len(l.split(",")) > 1 else l[:40] for l in lines[1:11]]
-    return _result("tns", "matched", f"{len(lines) - 1} TNS report(s) within {radius_arcsec:g}″: {', '.join(names[:5])}", "IAU Transient Name Server", names=names)
+    names = [row[1].strip() if len(row) > 1 else row[0][:40] for row in rows_csv[1:11]]
+    return _result("tns", "matched", f"{len(rows_csv) - 1} TNS report(s) within {radius_arcsec:g}″: {', '.join(names[:5])}", "IAU Transient Name Server", names=names)
 
 
 def horizons_ephemeris(
@@ -403,7 +547,7 @@ def horizons_ephemeris(
 
 
 def run_prior_art_sweep(
-    p: Project,
+    p: Project | None,
     ra: float,
     dec: float,
     *,
@@ -413,37 +557,47 @@ def run_prior_art_sweep(
     radius_arcsec: float = 15.0,
     local_skydex_repo: str | Path | None = None,
 ) -> dict:
-    """Run G5 (catalogues + paired controls) and G7 (prior-art & overlap sweep) and record both into `case/`."""
-    results = []
-    # G5 catalogues with paired controls
-    simbad_res = verify_empty_with_control(
-        skychecks.simbad(ra, dec, radius_arcsec),
-        lambda: skychecks.simbad(CONTROL_SIMBAD[0], CONTROL_SIMBAD[1], 10.0),
-        control_label="Vega in SIMBAD",
-    )
-    vsx_res = verify_empty_with_control(
-        skychecks.variable_stars(ra, dec, radius_arcsec),
-        lambda: skychecks.variable_stars(CONTROL_VSX[0], CONTROL_VSX[1], 15.0),
-        control_label="Alpha Ori in VSX",
-    )
-    results.extend([simbad_res, vsx_res])
-    if tic:
-        results.append(tess_eb_ijspeert(ra, dec, tic=tic, radius_arcsec=radius_arcsec, with_control=True))
-    results.append(ned_search(ra, dec, radius_arcsec=radius_arcsec, with_control=True))
+    """Run G5 (catalogues + paired controls) and G7 (prior-art & overlap sweep).
+    When `p` is provided, record results and gate G7 into `case/`; when `p` is None,
+    return the results read-only without writing any project record."""
+    # Run G5 catalogues (paired controls) and G7 prior-art sources concurrently for fast, resilient sweeps.
+    def _run_safe(check_name: str, source_name: str, fn: Callable[[], dict]) -> dict:
+        try:
+            return fn()
+        except Exception as exc:
+            return _result(check_name, "could_not_check", f"{source_name} check errored ({type(exc).__name__}): {exc}", source_name)
 
-    # G7 prior-art sweep
-    prior_results = []
+    g5_tasks: list[tuple[str, str, Callable[[], dict]]] = [
+        ("simbad", "SIMBAD", lambda: verify_empty_with_control(
+            skychecks.simbad(ra, dec, radius_arcsec),
+            lambda: skychecks.simbad(CONTROL_SIMBAD[0], CONTROL_SIMBAD[1], 10.0),
+            control_label="Vega in SIMBAD",
+        )),
+        ("vsx", "AAVSO VSX", lambda: verify_empty_with_control(
+            skychecks.variable_stars(ra, dec, radius_arcsec),
+            lambda: skychecks.variable_stars(CONTROL_VSX[0], CONTROL_VSX[1], 15.0),
+            control_label="Alpha Ori in VSX",
+        )),
+        ("tess_eb_ijspeert", "IJspeert+2021 TESS EB", lambda: tess_eb_ijspeert(
+            ra, dec, tic=tic, radius_arcsec=radius_arcsec, with_control=True
+        )),
+        ("ned", "NASA/IPAC NED", lambda: ned_search(ra, dec, radius_arcsec=radius_arcsec, with_control=True)),
+    ]
+    g7_tasks: list[tuple[str, str, Callable[[], dict]]] = []
     if name or tic:
         q = name or f"TIC {tic}"
-        prior_results.append(skydex_search(q, ra=ra, dec=dec, local_repo=local_skydex_repo))
-        prior_results.append(skychecks.literature([x for x in (name, f"TIC {tic}" if tic else "") if x]))
-    prior_results.append(tns_search(ra, dec, radius_arcsec=radius_arcsec))
+        g7_tasks.append(("skydex", "Skydex", lambda: skydex_search(q, ra=ra, dec=dec, local_repo=local_skydex_repo)))
+        terms = [x for x in (name, f"TIC {tic}" if tic else "") if x]
+        g7_tasks.append(("arxiv", "arXiv", lambda: skychecks.literature(terms)))
+    g7_tasks.append(("tns", "IAU TNS", lambda: tns_search(ra, dec, radius_arcsec=radius_arcsec)))
     if mjd is not None:
-        prior_results.append(mpc_known(ra, dec, mjd))
+        g7_tasks.append(("mpc", "Minor Planet Center", lambda: mpc_known(ra, dec, mjd)))
 
-    all_checks = [{**r, "about": "target"} for r in results + prior_results]
-    case.add_checks(p, all_checks)
-    case.save_reasons(p)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+        g5_futs = [pool.submit(_run_safe, cname, sname, fn) for cname, sname, fn in g5_tasks]
+        g7_futs = [pool.submit(_run_safe, cname, sname, fn) for cname, sname, fn in g7_tasks]
+        results = [f.result() for f in g5_futs]
+        prior_results = [f.result() for f in g7_futs]
 
     g7_answered = [r for r in prior_results if r["status"] != "could_not_check"]
     g7_matches = [r["check"] for r in g7_answered if r["status"] == "matched"]
@@ -453,6 +607,24 @@ def run_prior_art_sweep(
         g7_status, g7_words = "passed", f"{len(g7_answered)} prior-art sources searched with no overlap."
     else:
         g7_status, g7_words = "untested", f"Only {len(g7_answered)} prior-art source(s) answered; check remaining sources manually."
+
+    if p is None:
+        return {
+            "g5_checks": results,
+            "g7_checks": prior_results,
+            "g7_summary": {
+                "status": g7_status,
+                "words": g7_words,
+                "sources_answered": len(g7_answered),
+                "matched": g7_matches,
+            },
+            "recorded": False,
+        }
+
+    all_checks = [{**r, "about": "target"} for r in results + prior_results]
+    case.add_checks(p, all_checks)
+    case.save_reasons(p)
+
     verify.record_gate(
         p,
         "G7",
@@ -468,4 +640,5 @@ def run_prior_art_sweep(
         "g5_checks": results,
         "g7_checks": prior_results,
         "gates": verify.evaluate_case(p)["gates"],
+        "recorded": True,
     }

@@ -139,31 +139,75 @@ enum Theme {
 
 enum Shell {
     /// Run a program and collect what it prints.
-    static func run(_ exe: String, _ args: [String], env: [String: String]? = nil, in folder: String? = nil, input: String? = nil) async -> (code: Int32, out: String) {
-        await withCheckedContinuation { done in
-            DispatchQueue.global().async {
-                let p = Process()
-                p.executableURL = URL(fileURLWithPath: exe)
-                p.arguments = args
-                if let env { p.environment = env }
-                if let folder { p.currentDirectoryURL = URL(fileURLWithPath: folder) }
-                let pipe = Pipe()
-                p.standardOutput = pipe
-                p.standardError = pipe
-                let feed = input.map { _ in Pipe() }
-                if let feed { p.standardInput = feed }
-                do { try p.run() } catch {
-                    done.resume(returning: (-1, error.localizedDescription))
-                    return
-                }
-                if let feed, let input {
-                    feed.fileHandleForWriting.write(Data(input.utf8))
-                    try? feed.fileHandleForWriting.close()
-                }
-                let data = pipe.fileHandleForReading.readDataToEndOfFile()
-                p.waitUntilExit()
-                done.resume(returning: (p.terminationStatus, String(decoding: data, as: UTF8.self)))
+    static func run(
+        _ exe: String,
+        _ args: [String],
+        env: [String: String]? = nil,
+        in folder: String? = nil,
+        input: String? = nil,
+        mergeStderr: Bool = true,
+        timeout: TimeInterval? = nil
+    ) async -> (code: Int32, out: String) {
+        final class Box: @unchecked Sendable {
+            let lock = NSLock()
+            var process: Process?
+            var cancelled = false
+            func set(_ p: Process) -> Bool {
+                lock.lock(); defer { lock.unlock() }
+                if cancelled { return false }
+                process = p
+                return true
             }
+            func terminate() {
+                lock.lock()
+                cancelled = true
+                let p = process
+                lock.unlock()
+                if let p, p.isRunning { p.terminate() }
+            }
+        }
+        let box = Box()
+        var timer: Task<Void, Never>?
+        if let timeout, timeout > 0 {
+            timer = Task {
+                try? await Task.sleep(for: .seconds(timeout))
+                guard !Task.isCancelled else { return }
+                box.terminate()
+            }
+        }
+        defer { timer?.cancel() }
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { done in
+                DispatchQueue.global().async {
+                    let p = Process()
+                    p.executableURL = URL(fileURLWithPath: exe)
+                    p.arguments = args
+                    if let env { p.environment = env }
+                    if let folder { p.currentDirectoryURL = URL(fileURLWithPath: folder) }
+                    let pipe = Pipe()
+                    p.standardOutput = pipe
+                    p.standardError = mergeStderr ? pipe : FileHandle.nullDevice
+                    let feed = input.map { _ in Pipe() }
+                    if let feed { p.standardInput = feed } else { p.standardInput = FileHandle.nullDevice }
+                    guard box.set(p) else {
+                        done.resume(returning: (-1, "Cancelled"))
+                        return
+                    }
+                    do { try p.run() } catch {
+                        done.resume(returning: (-1, error.localizedDescription))
+                        return
+                    }
+                    if let feed, let input {
+                        try? feed.fileHandleForWriting.write(contentsOf: Data(input.utf8))
+                        try? feed.fileHandleForWriting.close()
+                    }
+                    let data = pipe.fileHandleForReading.readDataToEndOfFile()
+                    p.waitUntilExit()
+                    done.resume(returning: (p.terminationStatus, String(decoding: data, as: UTF8.self)))
+                }
+            }
+        } onCancel: {
+            box.terminate()
         }
     }
 }

@@ -82,6 +82,101 @@ final class AppState: ObservableObject {
         }
         reconcileModels()
     }
+    /// Launch-time archive reachability issues: any public archive that could not be reached and why.
+    struct ArchiveIssue: Identifiable, Equatable {
+        let name: String
+        let reason: String
+        let degraded: Bool
+        var id: String { name }
+    }
+
+    enum ArchiveProbe {
+        static func reason(statusCode: Int) -> String {
+            switch statusCode {
+            case 401: return "HTTP 401 (sign-in required)"
+            case 403: return "HTTP 403 (access refused)"
+            case 404: return "HTTP 404 (not found)"
+            case 429: return "HTTP 429 (rate limited)"
+            case 500...599: return "HTTP \(statusCode) (archive error)"
+            default: return "HTTP \(statusCode)"
+            }
+        }
+
+        static func reason(error: Error) -> String {
+            let ns = error as NSError
+            if ns.domain == NSURLErrorDomain {
+                switch ns.code {
+                case NSURLErrorTimedOut: return "Timed out"
+                case NSURLErrorNotConnectedToInternet: return "This Mac is offline"
+                case NSURLErrorCannotFindHost, NSURLErrorDNSLookupFailed: return "Host not found"
+                case NSURLErrorCannotConnectToHost, NSURLErrorNetworkConnectionLost: return "Could not connect"
+                default: return ns.localizedDescription
+                }
+            }
+            return error.localizedDescription
+        }
+
+        static func probe(_ address: String) async -> (ok: Bool, reason: String) {
+            guard let url = URL(string: address) else { return (false, "Invalid address") }
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 8
+            request.setValue("AstroHunter/0.5 (https://github.com/chrissotraidis/astrohunter)", forHTTPHeaderField: "User-Agent")
+            do {
+                let (_, response) = try await URLSession.shared.data(for: request)
+                let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+                if (200..<400).contains(code) { return (true, "") }
+                return (false, reason(statusCode: code))
+            } catch {
+                return (false, reason(error: error))
+            }
+        }
+    }
+
+    @Published var archiveIssues: [ArchiveIssue] = []
+    @Published var checkingArchives = false
+    @Published var archiveCheckedAt: Date?
+    @Published var archiveStatusDismissed = false
+
+    func checkArchives() async {
+        guard !checkingArchives else { return }
+        checkingArchives = true
+        defer { checkingArchives = false }
+        var issues: [ArchiveIssue] = []
+        await withTaskGroup(of: ArchiveIssue?.self) { group in
+            for source in ToolGuide.allSources {
+                group.addTask {
+                    var mainOK = false
+                    var lastReason = "Did not answer"
+                    for address in [source.probe] + source.mirrors where !mainOK {
+                        let res = await ArchiveProbe.probe(address)
+                        if res.ok { mainOK = true } else { lastReason = res.reason }
+                    }
+                    if !mainOK {
+                        return ArchiveIssue(name: source.name, reason: lastReason, degraded: false)
+                    }
+                    if !source.alsoProbe.isEmpty {
+                        var secondOK = false
+                        var secondReason = source.alsoNote
+                        for address in source.alsoProbe where !secondOK {
+                            let res = await ArchiveProbe.probe(address)
+                            if res.ok { secondOK = true } else if secondReason.isEmpty { secondReason = res.reason }
+                        }
+                        if !secondOK {
+                            return ArchiveIssue(name: source.name, reason: secondReason.isEmpty ? "Secondary service unreachable" : secondReason, degraded: true)
+                        }
+                    }
+                    return nil
+                }
+            }
+            for await issue in group {
+                if let issue { issues.append(issue) }
+            }
+        }
+        archiveIssues = issues.sorted { $0.name < $1.name }
+        archiveCheckedAt = Date()
+        if issues.isEmpty { archiveStatusDismissed = false }
+    }
+
     /// Whole searches under way ("Find and report back"): the chat each runs in, and its project's folder.
     @Published var investigating: [String: String] = [:]
     /// The search report on show, as a file, or nil.
@@ -187,14 +282,17 @@ final class AppState: ObservableObject {
         guard engine.ready else { return }
         modelCheck[id] = (true, "Asking…")
         Task { @MainActor in
+            var startedThread: String?
             do {
                 let started = try await engine.request("thread/start", ["ephemeral": true, "approvalPolicy": "never", "sandbox": "read-only", "model": id])
                 guard let thread = (started["thread"] as? JSON)?["id"] as? String else { throw EngineError(message: "No chat was created.") }
+                startedThread = thread
                 checkJobs[thread] = id
                 _ = try await engine.request("turn/start", ["threadId": thread, "model": id, "input": [
                     ["type": "text", "text": "This is a NEOWISE infrared picture of a patch of sky. In one short sentence, what does it show? Use no tools."],
                     ["type": "localImage", "path": picture]]])
             } catch {
+                if let startedThread { checkJobs.removeValue(forKey: startedThread) }
                 modelCheck[id] = (false, error.localizedDescription)
             }
         }
@@ -376,6 +474,13 @@ final class AppState: ObservableObject {
             if tool == "read_source", let url = (args["url"] as? String).flatMap(URL.init),
                ["http", "https"].contains(url.scheme?.lowercased() ?? "") { self.browserURL = url }
         }
+        engine.onEnded = { [weak self] in
+            guard let self else { return }
+            self.chat.handleCodexEnded()
+            self.titleJobs.removeAll()
+            self.titling = false
+            self.checkJobs.removeAll()
+        }
         engine.onNotification = { [weak self] method, params in
             guard let self else { return }
             if let thread = params["threadId"] as? String, let model = self.checkJobs[thread] {
@@ -419,9 +524,25 @@ final class AppState: ObservableObject {
     /// True when the app can open its main screens: either Codex is up or direct tools + Claude Code are ready.
     var appReady: Bool { engine.ready || (engine.toolsReady && (claude.ready || searchesFromClaude)) }
 
+    private var bootTask: Task<Void, Never>?
+
     /// Find the engine and the tools, then start the direct tools server and (when present) Codex.
     func boot() async {
+        if let existing = bootTask {
+            await existing.value
+            return
+        }
+        let task = Task { @MainActor in
+            await self.bootNow()
+        }
+        bootTask = task
+        await task.value
+        if bootTask == task { bootTask = nil }
+    }
+
+    private func bootNow() async {
         Task { await Updates.shared.check() }
+        Task { await checkArchives() }
         Perf.rehearseNotice()
         starting = true
         let launched = Date()
@@ -991,8 +1112,12 @@ final class AppState: ObservableObject {
     /// Second opinions on the stars a timed session revealed, one after another, each with its record brought up to date.
     func askSkyOpinions(in paths: [String]) {
         guard !secondOpinionModels.isEmpty, !engine.isChatGPTSubscription || hasDirectSecondOpinion else { return }
+        let unique = paths.filter { !opinionInFlight.contains($0) }
+        guard !unique.isEmpty else { return }
+        unique.forEach { opinionInFlight.insert($0) }
         Task { @MainActor in
-            for path in paths where SkyCase.read(path)?.reveals.isEmpty == false {
+            defer { unique.forEach { opinionInFlight.remove($0) } }
+            for path in unique where SkyCase.read(path)?.reveals.isEmpty == false {
                 if let problem = await askSkyOpinion(path) { chat.note(problem) }
                 await updateRecord(of: path)
             }
@@ -1000,6 +1125,7 @@ final class AppState: ObservableObject {
     }
 
     @Published private var activeOpinions = 0
+    private var opinionInFlight: Set<String> = []
 
     func askSkyOpinion(_ root: String) async -> String? {
         activeOpinions += 1
@@ -1096,30 +1222,35 @@ final class AppState: ObservableObject {
     /// Whether a model draws on the Codex sign-in (rather than a direct Anthropic, OpenAI or local endpoint).
     func onThisAccount(_ model: String) -> Bool { !ModelInfo.viaDirectAPI(model) }
 
+    private var titling = false
+
     /// Queue a chat for a short name, written by the agent model from the message it began with.
     func nameLater(_ chat: String, _ text: String) {
         guard !titled.contains(chat) else { return }
         titled.insert(chat)
         titleQueue.append((chat, text))
-        if titleJobs.isEmpty { nextTitle() }
+        if !titling && titleJobs.isEmpty { nextTitle() }
     }
 
     /// Name one chat at a time, so a list of old chats does not send a burst of requests.
     private func nextTitle() {
-        guard titleJobs.isEmpty, !titleQueue.isEmpty else { return }
+        guard !titling, titleJobs.isEmpty, !titleQueue.isEmpty else { return }
         let job = titleQueue.removeFirst()
         // Never route Claude threads or Claude model IDs through Codex.
         if ChatModel.isClaudeThread(job.chat) {
             nextTitle()
             return
         }
+        titling = true
         Task { @MainActor in
-            for _ in 0..<60 where !engine.ready { try? await Task.sleep(for: .seconds(1)) }
+            var startedID: String?
+            for _ in 0..<60 where !engine.ready && starting { try? await Task.sleep(for: .seconds(1)) }
             guard engine.ready, engine.account != nil,
                   let model = engine.models.first(where: { $0.id == self.modelID })
                     ?? engine.models.first(where: { $0.id == engine.defaultModel })
                     ?? engine.models.first else {
-                nextTitle()
+                titling = false
+                titleQueue.removeAll()
                 return
             }
             do {
@@ -1127,6 +1258,7 @@ final class AppState: ObservableObject {
                     "cwd": Paths.support.path, "ephemeral": true, "approvalPolicy": "never", "sandbox": "read-only", "model": model.id,
                 ])
                 guard let id = (started["thread"] as? JSON)?["id"] as? String else { throw EngineError(message: "No chat was created.") }
+                startedID = id
                 titleJobs[id] = job.chat
                 let prompt = "Write a title of two to five words for a chat that begins with the message below. Use plain words "
                     + "in sentence case (a capital only for the first word and for names), no quotes and no full stop. Reply with the title only and use no tools.\n\nMessage:\n"
@@ -1134,10 +1266,21 @@ final class AppState: ObservableObject {
                 var params: JSON = ["threadId": id, "model": model.id, "input": [["type": "text", "text": prompt]]]
                 if let low = ["minimal", "low"].first(where: model.efforts.contains) { params["effort"] = low }
                 _ = try await engine.request("turn/start", params)
+                titling = false
             } catch {
+                if let startedID { titleJobs.removeValue(forKey: startedID) }
+                titling = false
                 nextTitle()
             }
         }
+    }
+
+    /// Cleanly terminate all child harnesses and MCP server processes on app quit.
+    func shutdown() {
+        claude.stopAll()
+        engine.stop()
+        engine.stopTools()
+        Media.cleanupTemporaryFrames()
     }
 
     /// The first line of a model's reply, without quotes or a full stop, at most six words.
@@ -1186,8 +1329,11 @@ extension View {
 /// Receives files dropped on the Dock icon or opened with AstroHunter, however many arrive at once.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var openFiles: (([URL]) -> Void)?
+    var onTerminate: (() -> Void)?
 
     func application(_ application: NSApplication, open urls: [URL]) { openFiles?(urls.filter(\.isFileURL)) }
+
+    func applicationWillTerminate(_ notification: Notification) { onTerminate?() }
 
     /// The window comes back where it was closed, on whichever screen. AppKit keeps its frame under "main", but the
     /// SwiftUI window opened on the main screen whatever was kept. A frame on a screen no longer attached is left alone.
@@ -1224,7 +1370,11 @@ struct AstroHunterApp: App {
                 .preferredColorScheme(.dark)
                 .frame(minWidth: 560, maxWidth: .infinity, minHeight: 520, maxHeight: .infinity)
                 .onOpenURL { attach([$0]) }
-                .onAppear { delegate.openFiles = attach }
+                .onAppear {
+                    delegate.openFiles = attach
+                    let state = app
+                    delegate.onTerminate = { [weak state] in state?.shutdown() }
+                }
         }
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentMinSize)

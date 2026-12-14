@@ -48,6 +48,7 @@ struct HomeView: View {
                 }
                 ways.arrives(1)
                 starts.arrives(2)
+                SuggestedStarsSection().arrives(2)
             }
             .padding(.horizontal, 32).padding(.top, 32).padding(.bottom, 48)
             .frame(maxWidth: 940, alignment: .leading).frame(maxWidth: .infinity)

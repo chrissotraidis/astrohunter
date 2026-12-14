@@ -46,11 +46,11 @@ AstroHunter puts an AI agent to work on that data, on your own ChatGPT or Claude
 
 ## Install
 
-You need a Mac with **macOS 14 or later on Apple silicon**, and three free things:
+The app targets **macOS 14 or later on Apple silicon**. Building from source also requires a Mac that can run the build tools. We tested with Xcode 27.2.
 
 | What | How to get it |
 |---|---|
-| Xcode's command line tools | `xcode-select --install` |
+| Xcode | Install the full app from the Mac App Store and open it once. The standalone Command Line Tools can lack the SwiftUI macros needed to build AstroHunter. |
 | uv, which runs AstroHunter's tools | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
 | An AI model | A ChatGPT account (any plan with Codex), an OpenAI API key, or Claude Code |
 
@@ -260,7 +260,7 @@ Yes. Send the project folder, or Data, Export project for a zip with the archive
 
 | What you see | What to do |
 |---|---|
-| The installer says uv or Xcode's tools are missing | Install them as shown under Install, then run `./install.sh` again |
+| The installer cannot find uv or Xcode, or Swift reports a missing SwiftUIMacros plugin | Follow [Install](#install) and run `./install.sh` again. The installer can use Xcode in Applications without changing your system settings. |
 | "Engine not running" in the sidebar | Settings, Account and models, Restart. The first start downloads the Codex engine, which needs the internet |
 | A check says "could not check" | The archive did not answer. It stays open, never counts as nothing found, and Run the checks tries again |
 | The sky map stays blank | It loads its images from CDS over the internet. The Where TESS looked map works offline |
@@ -290,7 +290,7 @@ Please cite the archives and missions whose data you use. Each project's Notes l
 
 ## For developers
 
-AstroHunter is a SwiftUI app driving official local harnesses (OpenAI's Codex and Anthropic's Claude Code), with its 79 shared astronomy and verification tools as a Python server that speaks the Model Context Protocol (MCP) directly to both the app and the harnesses.
+AstroHunter is a SwiftUI app driving official local harnesses (OpenAI's Codex and Anthropic's Claude Code), with its 90 shared astronomy and verification tools as a Python server that speaks the Model Context Protocol (MCP) directly to both the app and the harnesses.
 
 ~~~mermaid
 flowchart LR
@@ -304,7 +304,7 @@ flowchart LR
 ~~~sh
 uv sync
 uv run pytest -q                 # the tools, offline
-cd app && swift test             # the app
+swift test --package-path app    # the app
 app/scripts/bundle.sh            # build app/build/AstroHunter.app
 app/scripts/test-copy.sh         # a copy with its own settings and projects, to run beside the real one
 app/scripts/qa.sh                # every check in one command
@@ -316,7 +316,7 @@ app/scripts/qa.sh                # every check in one command
 - **Review decisions:** opens from Home or Sky. Select individual targets with exact TIC matches from the eclipsing binary or TOI catalogue, check the evidence, give a reason and press **Agree** to record them as known objects. Only measured, revealed cases qualify. **Undo** withdraws your latest decision and keeps the history in Records. Regenerate any earlier reports after a change. The app's direct connection holds the two decision tools; the standard MCP server omits both.
 - **Data → All projects CSV:** saves one row per sidebar project to a file you choose (kept out of individual reports). Updates verify the signing team, app identifier and release version before automatic or manual installation.
 - **Project history:** Sources shows the latest finding for a title while the read log preserves earlier entries. Run summaries saved in the same minute receive distinct filenames and index entries.
-- **Find a tool:** in Settings → Tools, search the 79 shared tools by name or description ([example search for `tess_`](docs/loops/parity/tool-search.png)). Ten desktop-only actions, including decisions and second opinions, stay outside the shared list.
+- **Find a tool:** in Settings → Tools, search the 90 shared tools by name or description ([example search for `tess_`](docs/loops/parity/tool-search.png)). Ten desktop-only actions, including decisions and second opinions, stay outside the shared list.
 
 ### Optional science checks and archive access
 
@@ -329,7 +329,7 @@ Build an unsigned portable ZIP with `uv run python windows/package.py` or run fr
 
 ### Command line and MCP
 
-`uv run astrohunter-tools` starts the MCP server so Claude Code, Codex, or any MCP harness can use the 79 shared tools (covering G1–G8 verification gates, paired control queries, Roman WFI anonymous S3, SPHEREx DR1, Gaia DR3/DR4, Pan-STARRS1, DECam/NSC precovery, DESI DR1 / SPARCL, LoTSS / RACS-low2, and human-gated Skydex/ADES/SARC/TNS local draft writers), and `uv run astrohunter-agent --model openai/gpt-6-luna "Check TIC 1504460"` runs a standalone provider-agnostic agent loop over the official OpenAI, Anthropic, or local OpenAI-compatible APIs with spend caps. The agent's guide is [skills/astrohunter/SKILL.md](skills/astrohunter/SKILL.md).
+`uv run astrohunter-tools` starts the MCP server so Claude Code, Codex, or any MCP harness can use the 90 shared tools (covering pre-project `whats_known` dossiers, spoiler guards, coverage-filtered `two_dip_orbits` and `sector_test_plan`, dip previews, orbit timelines, nearby-star TESS-grid cutouts, local null-result indexing, G1–G8 verification gates, paired control queries, Roman WFI anonymous S3, SPHEREx DR1, Gaia DR3/DR4, Pan-STARRS1, DECam/NSC precovery, DESI DR1 / SPARCL, LoTSS / RACS-low2, and human-gated Skydex/ADES/SARC/TNS local draft writers), and `uv run astrohunter-agent --model openai/gpt-6-luna "Check TIC 1504460"` runs a standalone provider-agnostic agent loop over the official OpenAI, Anthropic, or local OpenAI-compatible APIs with spend caps. The agent's guide is [skills/astrohunter/SKILL.md](skills/astrohunter/SKILL.md).
 
 **Where things are.** [docs/DESIGN.md](docs/DESIGN.md) covers the look, [docs/QA.md](docs/QA.md) the checks and the release steps, and [docs/loops](docs/loops) the build and visual plans with what was checked in the running app. [docs/PARITY.md](docs/PARITY.md) compares AstroHunter with [Dighouse](https://github.com/chrissotraidis/dighouse), its sister app for open archaeology, whose layout and way of checking finds it shares. The research behind the first star is in [research/](research), and replays with `uv run --python 3.11 --with numpy==2.4.6 --with astropy==8.0.3 python research/window_check.py --cache .cache/tess`. Rules for agents working here are in [AGENTS.md](AGENTS.md).
 

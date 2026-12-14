@@ -33,8 +33,9 @@ NEOWISE_FILES = "https://nasa-irsa-wise.s3.us-west-2.amazonaws.com/wise/neowiser
 SEASON_GAP_DAYS = 60
 
 
-def _client() -> httpx.Client:
-    return httpx.Client(timeout=60, follow_redirects=True, headers={"User-Agent": "AstroHunter"})
+def _client():
+    from . import http_pool
+    return http_pool.pooled_client(timeout=60.0, headers={"User-Agent": "AstroHunter"})
 
 
 def _answer(status: str, detail: str, **more) -> dict:
@@ -108,13 +109,27 @@ def parse_position(text: str) -> tuple[float, float] | None:
     return ra, dec
 
 
+_TARGET_CACHE: dict[str, tuple[float, dict]] = {}
+_TARGET_CACHE_TTL_S = 300.0
+_TARGET_CACHE_LOCK = __import__("threading").Lock()
+
+
 def find_target(query: str) -> dict:
     """Find a star or field by position, TIC number or name. Positions are ICRS, epoch J2000."""
+    import copy
+    import time
+
     position = parse_position(query)
     if position:
         ra, dec = position
         return _answer("found", "A position, used as given.", target={"name": query.strip(), "ra_deg": ra, "dec_deg": dec,
                                                                        "frame": "ICRS", "epoch": 2000.0, "ids": {}, "source": "typed"})
+    cache_key = " ".join(query.strip().lower().split())
+    now_mono = time.monotonic()
+    with _TARGET_CACHE_LOCK:
+        cached = _TARGET_CACHE.get(cache_key)
+        if cached and (now_mono - cached[0]) < _TARGET_CACHE_TTL_S:
+            return copy.deepcopy(cached[1])
     tic = TIC.match(query)
     with _client() as client:
         if tic:
@@ -132,9 +147,14 @@ def find_target(query: str) -> dict:
                 ids["Gaia DR2"] = str(row["GAIA"])
             if row.get("TWOMASS"):
                 ids["2MASS"] = str(row["TWOMASS"])
-            return _answer("found", "From the TESS Input Catalog.", target={
+            ans = _answer("found", "From the TESS Input Catalog.", target={
                 "name": f"TIC {row['ID']}", "ra_deg": row["ra"], "dec_deg": row["dec"], "frame": "ICRS", "epoch": 2000.0,
                 "ids": ids, "tess_mag": row.get("Tmag"), "source": "MAST TESS Input Catalog v8"})
+            with _TARGET_CACHE_LOCK:
+                if len(_TARGET_CACHE) > 256:
+                    _TARGET_CACHE.clear()
+                _TARGET_CACHE[cache_key] = (time.monotonic(), copy.deepcopy(ans))
+            return ans
         try:
             r = client.get(SESAME + urllib.parse.quote(query.strip()))
             r.raise_for_status()
@@ -315,17 +335,26 @@ def wise_frames(ra: float, dec: float, band: int = 2) -> dict:
 def fetch(url: str, folder: Path, name: str, expected_sha256: str = "") -> dict:
     """Download a file into folder once, and return its path, SHA-256 and size. A file already there is checked,
     not fetched again. A file whose SHA-256 differs from the one expected is refused and set aside."""
+    import tempfile
+
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / name
     if not path.exists():
-        part = path.with_name(path.name + ".part")
-        with _client() as client, client.stream("GET", url) as r:
-            r.raise_for_status()
-            with part.open("wb") as fh:
-                for chunk in r.iter_bytes(1 << 16):
-                    fh.write(chunk)
-        part.replace(path)
-    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        part: Path | None = None
+        try:
+            with tempfile.NamedTemporaryFile(dir=folder, prefix=f".{name}.", suffix=".part", delete=False) as fh:
+                part = Path(fh.name)
+                with _client() as client, client.stream("GET", url) as r:
+                    r.raise_for_status()
+                    for chunk in r.iter_bytes(1 << 16):
+                        fh.write(chunk)
+            part.replace(path)
+        except Exception:
+            if part is not None and part.exists():
+                part.unlink(missing_ok=True)
+            raise
+    with path.open("rb") as fh:
+        digest = hashlib.file_digest(fh, "sha256").hexdigest()
     if expected_sha256 and digest != expected_sha256:
         aside = path.with_name(path.name + ".mismatch")
         path.replace(aside)

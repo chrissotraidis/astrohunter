@@ -97,17 +97,32 @@ def _noise(time: np.ndarray, flux: np.ndarray, center: float, duration: float, c
     return float(1.4826 * np.median(np.abs(depths - np.median(depths))))
 
 
-def points(path: str | Path, flux_field: str, center: float, span_days: float = 0.6, most: int = 600) -> list[list[float]]:
-    """The good cadences within span_days of a centre, as [hours from the centre, brightness change in ppt], for drawing.
-    The change is against the median of the cadences shown. Long runs are thinned evenly to at most `most` points."""
-    time, flux, _ = read(path, flux_field)
+def _points_from_arrays(time: np.ndarray, flux: np.ndarray, center: float, span_days: float = 0.6, most: int = 600) -> list[list[float]]:
     near = np.abs(time - center) < span_days
     if not near.any():
         return []
     hours = (time[near] - center) * 24
-    change = 1000 * (flux[near] / np.median(flux[near]) - 1)
+    med = float(np.median(flux[near]))
+    if med == 0:
+        return []
+    change = 1000 * (flux[near] / med - 1)
     step = max(1, math.ceil(len(hours) / most))
     return [[round(float(h), 4), round(float(c), 3)] for h, c in zip(hours[::step], change[::step])]
+
+
+def points(path: str | Path, flux_field: str, center: float, span_days: float = 0.6, most: int = 600) -> list[list[float]]:
+    """The good cadences within span_days of a centre, as [hours from the centre, brightness change in ppt], for drawing.
+    The change is against the median of the cadences shown. Long runs are thinned evenly to at most `most` points."""
+    time, flux, _ = read(path, flux_field)
+    return _points_from_arrays(time, flux, center, span_days=span_days, most=most)
+
+
+def points_many(path: str | Path, flux_field: str, centers: list[float], span_days: float = 0.6, most: int = 600) -> list[list[list[float]]]:
+    """Read a FITS light curve once and extract drawing points around multiple window centres."""
+    if not centers:
+        return []
+    time, flux, _ = read(path, flux_field)
+    return [_points_from_arrays(time, flux, c, span_days=span_days, most=most) for c in centers]
 
 def series(path: str | Path, flux_field: str, bin_minutes: float = 0) -> dict:
     """A whole light curve for drawing: BTJD times and brightness change in ppt against the median, binned to bin_minutes

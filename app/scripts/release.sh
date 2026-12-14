@@ -16,9 +16,13 @@ cp "$UV" "$APP/Contents/Resources/bin/uv"
 codesign --force --options runtime --timestamp --sign "$ID" "$APP/Contents/Resources/bin/uv"
 codesign --force --options runtime --timestamp --sign "$ID" "$APP"
 codesign --verify --deep --strict --verbose=1 "$APP"
+codesign -dv --verbose=4 "$APP" 2>&1 | grep -q '^Authority=Developer ID Application:' || {
+  echo "The app needs a Developer ID Application signature before distribution."
+  exit 1
+}
 VERSION=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Info.plist)
 DMG="build/AstroHunter-$VERSION.dmg"
-rm -f "$DMG"
+rm -f "$DMG" "$DMG.sha256"
 hdiutil create -quiet -volname AstroHunter -srcfolder "$APP" -ov -format UDZO "$DMG"
 codesign --force --timestamp --sign "$ID" "$DMG"
 if [ -n "$ASTROHUNTER_NOTARY_PROFILE" ]; then
@@ -27,7 +31,9 @@ if [ -n "$ASTROHUNTER_NOTARY_PROFILE" ]; then
   spctl -a -t open --context context:primary-signature -v "$DMG"
   echo "Notarized: $DMG"
 else
-  echo "Signed, not notarized: $DMG. On another Mac, Gatekeeper asks before opening it. To notarize, save a profile once"
+  echo "Signed, not notarized: $DMG. Hold for notarization before publishing. Save a profile once"
   echo "with xcrun notarytool store-credentials (an app-specific password from appleid.apple.com), then run"
   echo "ASTROHUNTER_NOTARY_PROFILE=<name> app/scripts/release.sh"
 fi
+# Stapling changes the image, so hash the final bytes.
+(cd build && shasum -a 256 "AstroHunter-$VERSION.dmg" > "AstroHunter-$VERSION.dmg.sha256")

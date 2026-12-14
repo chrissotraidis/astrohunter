@@ -8,6 +8,7 @@ import hashlib
 import io
 import math
 import json
+from pathlib import Path
 import subprocess
 import time
 
@@ -172,11 +173,234 @@ def tess_ffi(project: str, sector: int, year: int, day: int, filename: str = "")
 
 
 @tool
-def two_dip_orbits(first_dip_btjd: float, second_dip_btjd: float, min_period_days: float = 1.0, max_period_days: float = 0.0) -> dict:
-    """List every orbit that fits a whole number of cycles between two dips, in BTJD. A star with two dips allows many
-    orbits; each makes its own prediction. Needs no project."""
-    found = lightcurves.orbits(first_dip_btjd, second_dip_btjd, min_period_days, max_period_days)
-    return {"orbits": found, "count": len(found), "gap_days": second_dip_btjd - first_dip_btjd}
+def two_dip_orbits(
+    first_dip_btjd: float,
+    second_dip_btjd: float,
+    min_period_days: float = 1.0,
+    max_period_days: float = 0.0,
+    duration_hours: float = 4.0,
+    tic: str = "",
+    project: str = "",
+    coverage_json: str = "",
+    discovery_max_sector: int | None = None,
+) -> dict:
+    """List every orbit that fits a whole number of cycles between two dips, in BTJD.
+    When `tic`, `project`, or `coverage_json` is provided, checks the star's existing coverage (sector spans plus
+    data/quality-flag gaps on opened files) and marks each orbit as `ruled_out` (with the sector and time where
+    a dip should have appeared), `possible`, or `untestable`. Held-back files are never opened for flux.
+    Needs no project."""
+    from . import orbits
+
+    existing_cov: list[dict] | None = None
+    later_cov: list[dict] | None = None
+    cov_meta: dict | None = None
+
+    if coverage_json.strip():
+        raw_cov = json.loads(coverage_json)
+        if not isinstance(raw_cov, list):
+            raise ValueError("coverage_json must be a JSON list of sector coverage objects.")
+        existing_cov = [c for c in raw_cov if c.get("role", "existing") == "existing"]
+        later_list = [c for c in raw_cov if c.get("role") == "later"]
+        later_cov = later_list if later_list else None
+        cov_meta = {"source": "coverage_json", "existing_sectors": [c.get("sector") for c in existing_cov],
+                    "later_sectors": [c.get("sector") for c in (later_cov or [])]}
+    elif project.strip():
+        p = Project(project).check()
+        pcov = orbits.project_coverage(p, discovery_max_sector=discovery_max_sector)
+        existing_cov = pcov["existing"]
+        later_cov = pcov["later"] if pcov["later"] else None
+        t = case.target(p) or {}
+        proj_tic = tic.strip() or str((t.get("ids") or {}).get("TIC") or "")
+        # If the project has not fetched earlier sectors locally, enrich with MAST coverage spans if TIC is known.
+        if proj_tic and not existing_cov:
+            mcov = orbits.fetch_star_coverage(proj_tic, t.get("ra_deg"), t.get("dec_deg"), discovery_max_sector=discovery_max_sector)
+            if mcov["status"] == "found":
+                existing_cov = mcov["existing"]
+                if later_cov is None:
+                    later_cov = mcov["later"]
+        cov_meta = {"source": "project", "detail": pcov["detail"],
+                    "existing_sectors": [c.get("sector") for c in (existing_cov or [])],
+                    "later_sectors": [c.get("sector") for c in (later_cov or [])]}
+    elif tic.strip():
+        mcov = orbits.fetch_star_coverage(tic.strip(), discovery_max_sector=discovery_max_sector)
+        if mcov["status"] == "found":
+            existing_cov = mcov["existing"]
+            later_cov = mcov["later"]
+        cov_meta = {"source": "mast", "status": mcov["status"], "detail": mcov["detail"],
+                    "existing_sectors": [c.get("sector") for c in (existing_cov or [])],
+                    "later_sectors": [c.get("sector") for c in (later_cov or [])]}
+
+    res = orbits.evaluate_orbits(
+        first_dip_btjd,
+        second_dip_btjd,
+        min_period_days=min_period_days,
+        max_period_days=max_period_days,
+        duration_hours=duration_hours,
+        existing_coverage=existing_cov,
+        later_coverage=later_cov,
+    )
+    if cov_meta is not None:
+        res["coverage_summary"] = cov_meta
+    return res
+
+
+@tool
+def sector_test_plan(
+    tic: str = "",
+    first_dip_btjd: float | None = None,
+    second_dip_btjd: float | None = None,
+    duration_hours: float | None = None,
+    min_period_days: float = 10.0,
+    max_period_days: float = 0.0,
+    project: str = "",
+    coverage_json: str = "",
+    discovery_max_sector: int | None = None,
+) -> dict:
+    """For every later TESS sector (including Cycle 5 sectors 61–69), list which surviving orbits it tests,
+    whether each predicted window falls in a data gap or quality-flagged data, and why any sector is excluded.
+    Also reports how many surviving orbits flat data at the predicted times would rule out. Needs no project."""
+    from . import orbits
+
+    clean_tic = tic.removeprefix("TIC").strip()
+    if project.strip() and not clean_tic:
+        t = case.target(Project(project).check()) or {}
+        clean_tic = str((t.get("ids") or {}).get("TIC") or "")
+
+    duot = targets.duotransit(clean_tic) if clean_tic else None
+    if first_dip_btjd is None or second_dip_btjd is None:
+        if duot:
+            first_dip_btjd, second_dip_btjd = duot["dips_btjd"]
+            if duration_hours is None:
+                duration_hours = duot["duration_hours"]
+        else:
+            raise ValueError("Provide first_dip_btjd and second_dip_btjd (or a Hawthorn 2024 duotransit TIC).")
+    dur = float(duration_hours if duration_hours is not None else 4.0)
+
+    existing_cov: list[dict] = []
+    later_cov: list[dict] = []
+    if coverage_json.strip():
+        raw_cov = json.loads(coverage_json)
+        if not isinstance(raw_cov, list):
+            raise ValueError("coverage_json must be a JSON list of sector coverage objects.")
+        existing_cov = [c for c in raw_cov if c.get("role", "existing") == "existing"]
+        later_cov = [c for c in raw_cov if c.get("role") == "later"]
+    elif project.strip():
+        p = Project(project).check()
+        pcov = orbits.project_coverage(p, discovery_max_sector=discovery_max_sector)
+        existing_cov = list(pcov["existing"])
+        later_cov = list(pcov["later"])
+        if clean_tic:
+            t = case.target(p) or {}
+            mcov = orbits.fetch_star_coverage(clean_tic, t.get("ra_deg"), t.get("dec_deg"), discovery_max_sector=discovery_max_sector)
+            if mcov["status"] == "found":
+                # Merge MAST sectors not yet downloaded locally while keeping exact local FITS gap/quality data
+                known_ex = {c["sector"] for c in existing_cov}
+                known_la = {c["sector"] for c in later_cov}
+                existing_cov += [c for c in mcov["existing"] if c["sector"] not in known_ex]
+                later_cov += [c for c in mcov["later"] if c["sector"] not in known_la]
+    elif clean_tic:
+        mcov = orbits.fetch_star_coverage(clean_tic, discovery_max_sector=discovery_max_sector)
+        if mcov["status"] != "found":
+            return {"status": mcov["status"], "detail": mcov["detail"], "sectors": []}
+        existing_cov = mcov["existing"]
+        later_cov = mcov["later"]
+    else:
+        raise ValueError("Provide tic, project, or coverage_json so sectors can be evaluated.")
+
+    plan = orbits.sector_orbit_plan(
+        float(first_dip_btjd),
+        float(second_dip_btjd),
+        min_period_days=min_period_days,
+        max_period_days=max_period_days,
+        duration_hours=dur,
+        existing_coverage=existing_cov,
+        later_coverage=later_cov,
+    )
+    return {"status": "found", "tic": clean_tic, **plan}
+
+
+@tool
+def orbit_timeline(
+    tic: str = "",
+    first_dip_btjd: float | None = None,
+    second_dip_btjd: float | None = None,
+    duration_hours: float | None = None,
+    min_period_days: float = 10.0,
+    max_orbits: int = 24,
+    project: str = "",
+    coverage_json: str = "",
+) -> dict:
+    """Data for the interactive Orbit Timeline view: one row per orbit with predicted dip dots, TESS watching
+    sector shading, and colours for ruled_out / testable_now / not_testable_yet. Respects held-back sectors."""
+    from . import orbits
+
+    clean_tic = tic.removeprefix("TIC").strip()
+    p = Project(project).check() if project.strip() else None
+    opened_sectors: set[int] = set()
+    if p is not None:
+        t = case.target(p) or {}
+        clean_tic = clean_tic or str((t.get("ids") or {}).get("TIC") or "")
+        opened_ids = {oid for r in case.reveals(p) for oid in r.get("opened") or []}
+        for o in case.observations(p):
+            if o.get("instrument") == "TESS" and o.get("sector") is not None:
+                if (not o.get("held_back")) or (o["id"] in opened_ids):
+                    opened_sectors.add(int(o["sector"]))
+        if first_dip_btjd is None or second_dip_btjd is None:
+            for pred in case.predictions(p):
+                dips = (pred.get("basis") or {}).get("dips_btjd")
+                if isinstance(dips, list) and len(dips) == 2:
+                    first_dip_btjd, second_dip_btjd = float(dips[0]), float(dips[1])
+                    if duration_hours is None:
+                        duration_hours = float((pred.get("basis") or {}).get("duration_hours") or 4.0)
+                    break
+
+    duot = targets.duotransit_raw(clean_tic) if clean_tic else None
+    if first_dip_btjd is None or second_dip_btjd is None:
+        if duot:
+            first_dip_btjd, second_dip_btjd = duot["dips_btjd"]
+            if duration_hours is None:
+                duration_hours = duot["duration_hours"]
+        else:
+            raise ValueError("Provide first_dip_btjd and second_dip_btjd, a duotransit TIC, or a transit project.")
+    dur = float(duration_hours if duration_hours is not None else 4.0)
+
+    existing_cov: list[dict] = []
+    later_cov: list[dict] = []
+    if coverage_json.strip():
+        raw_cov = json.loads(coverage_json)
+        if not isinstance(raw_cov, list):
+            raise ValueError("coverage_json must be a JSON list of sector objects.")
+        existing_cov = [c for c in raw_cov if isinstance(c, dict) and c.get("role", "existing") == "existing"]
+        later_cov = [c for c in raw_cov if isinstance(c, dict) and c.get("role") == "later"]
+    elif p is not None:
+        pcov = orbits.project_coverage(p)
+        existing_cov = list(pcov["existing"])
+        later_cov = list(pcov["later"])
+        if clean_tic:
+            t = case.target(p) or {}
+            mcov = orbits.fetch_star_coverage(clean_tic, t.get("ra_deg"), t.get("dec_deg"))
+            if mcov["status"] == "found":
+                known_ex = {c["sector"] for c in existing_cov}
+                known_la = {c["sector"] for c in later_cov}
+                existing_cov += [c for c in mcov["existing"] if c["sector"] not in known_ex]
+                later_cov += [c for c in mcov["later"] if c["sector"] not in known_la]
+    elif clean_tic:
+        mcov = orbits.fetch_star_coverage(clean_tic)
+        if mcov["status"] == "found":
+            existing_cov = mcov["existing"]
+            later_cov = mcov["later"]
+
+    tl = orbits.orbit_timeline(
+        float(first_dip_btjd),
+        float(second_dip_btjd),
+        min_period_days=min_period_days,
+        duration_hours=dur,
+        existing_coverage=existing_cov,
+        later_coverage=later_cov,
+        opened_sectors=opened_sectors,
+        max_orbits=max_orbits,
+    )
+    return {"status": "found", "tic": clean_tic, **tl}
 
 
 def _archive_file(p: Project, observation: dict):
@@ -244,17 +468,34 @@ def reveal_prediction(project: str, prediction_id: str, by: str) -> dict:
         return {"prediction": prediction_id, "revealed": done["revealed"], "results": rows, "windows": states}
     duration = saved["basis"]["duration_hours"]
     known = {o["id"]: o for o in case.observations(p)}
+    # Group windows by observation ID so each FITS file is opened and read once per reveal.
+    centers_by_oid: dict[str, list[float]] = {}
+    for w in saved["windows"]:
+        for oid in w["observation_ids"]:
+            centers_by_oid.setdefault(oid, []).append(w["center"])
+    measured_by_key: dict[tuple[str, float], list[dict]] = {}
+    for oid, centers in centers_by_oid.items():
+        o = known[oid]
+        # Each center produces len(lightcurves.OFFSETS_HOURS) rows in order.
+        per_obs = lightcurves.measure(_archive_file(p, o), o["flux_field"], centers, duration)
+        stride = len(lightcurves.OFFSETS_HOURS)
+        for idx, c in enumerate(centers):
+            chunk = per_obs[idx * stride : (idx + 1) * stride]
+            measured_by_key[(oid, c)] = [{"observation_id": oid, "sector": o.get("sector"), "reduction": o.get("reduction"), **row} for row in chunk]
     rows = []
     for w in saved["windows"]:
         for oid in w["observation_ids"]:
-            o = known[oid]
-            for row in lightcurves.measure(_archive_file(p, o), o["flux_field"], [w["center"]], duration):
-                rows.append({"observation_id": oid, "sector": o.get("sector"), "reduction": o.get("reduction"), **row})
+            rows.extend(measured_by_key.get((oid, w["center"]), []))
     case.record_results(p, prediction_id, rows, method="lightcurves.measure (the research replay's window check)")
     draw_windows(p, saved)
     states = case.save_window_states(p, prediction_id)
     commit(p.root, f"Light curves around the windows of {prediction_id}")
     case.save_reasons(p)
+    try:
+        from . import null_index
+        null_index.rebuild_local_index(write_file=True)
+    except Exception:
+        pass
     return {"prediction": prediction_id, "revealed": done["revealed"], "results": rows, "windows": states}
 
 
@@ -264,14 +505,19 @@ def draw_windows(p: Project, saved: dict) -> None:
     observation alone, held only the last of them and is replaced."""
     known = {o["id"]: o for o in case.observations(p)}
     folder = p.path("case", "windows", saved["id"])
+    centers_by_oid: dict[str, list[float]] = {}
     for w in saved["windows"]:
         for oid in w["observation_ids"]:
-            o = known[oid]
-            drawn = {"observation_id": oid, "sector": o.get("sector"), "reduction": o.get("reduction"), "center": w["center"],
+            centers_by_oid.setdefault(oid, []).append(w["center"])
+    for oid, centers in centers_by_oid.items():
+        o = known[oid]
+        all_pts = lightcurves.points_many(_archive_file(p, o), o["flux_field"], centers)
+        for center, pts in zip(centers, all_pts):
+            drawn = {"observation_id": oid, "sector": o.get("sector"), "reduction": o.get("reduction"), "center": center,
                      "duration_hours": saved["basis"]["duration_hours"], "time_system": "BTJD",
-                     "points": lightcurves.points(_archive_file(p, o), o["flux_field"], w["center"])}
-            case._write(folder / f"{oid}-{w['center']:.5f}.json", drawn)
-            (folder / f"{oid}.json").unlink(missing_ok=True)
+                     "points": pts}
+            case._write(folder / f"{oid}-{center:.5f}.json", drawn)
+        (folder / f"{oid}.json").unlink(missing_ok=True)
 
 
 def _season_frames(p: Project, season: int) -> list[dict]:
@@ -417,10 +663,16 @@ def check_target(project: str) -> dict:
     results = [{**skychecks.simbad(ra, dec, radius), "about": "target"}, {**skychecks.variable_stars(ra, dec, radius), "about": "target"},
                {**skychecks.literature(sorted({n for n in names if n})), "about": "target"}]
     if tic:
-        results += [{**skychecks.tess_eclipsing_binaries(tic), "about": "target"}, {**skychecks.tess_objects_of_interest(tic), "about": "target"}]
+        from . import spoilers
+        toi_raw = skychecks.tess_objects_of_interest(tic)
+        state = spoilers.project_reveal_state(p, tic=str(tic))
+        if state.get("phase") != "revealed":
+            toi_raw = spoilers.guard_toi_check(toi_raw, state, hold=True)
+        results += [{**skychecks.tess_eclipsing_binaries(tic), "about": "target"}, {**toi_raw, "about": "target"}]
     known = {o["id"]: o for o in case.observations(p)}
+    revs_by_pred = {r["prediction"]: r for r in case.reveals(p)}
     for saved in case.predictions(p):
-        reveal = next((r for r in case.reveals(p) if r["prediction"] == saved["id"]), None)
+        reveal = revs_by_pred.get(saved["id"])
         if not reveal:
             continue
         if saved["kind"] == "transit_windows":
@@ -522,11 +774,37 @@ def start_target(query: str, question: str, name: str = "", radius_arcsec: float
 
 
 @tool
-def suggest_two_dip_targets(count: int = 3, skip: str = "") -> dict:
-    """Stars to test with a saved prediction, from Hawthorn et al. 2024's 85 TESS duotransit candidates: each dipped
-    twice about two years apart, so many orbits fit, and has later TESS sectors that can test them. skip is TIC numbers
-    separated by commas. Check each against TESS Objects of Interest (check_target) before calling it unstudied."""
-    return {"targets": targets.two_dip_targets(count, [s.strip() for s in skip.split(",") if s.strip()]), "source": targets.SOURCE}
+def local_null_index(tic: str = "", rebuild: bool = True) -> dict:
+    """Local-only index of stars and orbits already tested in AstroHunter projects on this machine, so tests
+    are not duplicated. Strictly local unless the user explicitly approves sharing."""
+    from . import null_index
+    idx = null_index.rebuild_local_index(write_file=True) if rebuild else null_index.read_local_index()
+    if tic.strip():
+        clean = tic.removeprefix("TIC").strip()
+        entry = (idx.get("by_tic") or {}).get(clean)
+        return {
+            "tic": clean,
+            "tested": bool(entry),
+            "entry": entry,
+            "local_only": True,
+            "sharing_requires_approval": True,
+            "updated": idx["updated"],
+        }
+    return idx
+
+
+@tool
+def suggest_two_dip_targets(count: int = 3, skip: str = "", check_archives: bool = True, tics: str = "") -> dict:
+    """Stars to test with a saved prediction, from Hawthorn et al. 2024's 85 TESS duotransit candidates, ranked by
+    possible orbits that can still be tested. Shows 'flat data at the predicted times would rule out N of M possible
+    orbits', flags pipeline searches already done and spoiler risk, and includes Item 3 archive counts when
+    `check_archives=True`. `skip` and optional `tics` are comma-separated TIC numbers."""
+    skip_list = [s.strip() for s in skip.split(",") if s.strip()]
+    tic_list = [s.strip() for s in tics.split(",") if s.strip()]
+    return {
+        "targets": targets.two_dip_targets(count, skip_list, check_archives=check_archives, tics=tic_list or None),
+        "source": targets.SOURCE,
+    }
 
 
 def run_scorecard() -> dict:
@@ -558,6 +836,134 @@ def record_scorecard_baseline(run: str) -> dict:
 
 
 @tool
+def whats_known(
+    query: str,
+    radius_arcsec: float = 15.0,
+    neighbour_radius_arcsec: float = 42.0,
+    project: str = "",
+    held_back_sectors: str = "",
+) -> dict:
+    """One read-only 'what is already known' check for a star before starting a project: TOI status, ExoFOP
+    follow-up entries, SPOC/QLP data-validation reports (with sectors searched), SIMBAD, VSX, IJspeert 2024 EBs,
+    papers mentioning TIC/2MASS/Gaia IDs, and Gaia DR3 neighbours within 42″. Every answer is three-state
+    (matched / no_match / could_not_check) with a checked timestamp. Spoiler guard warns and holds sources that
+    could leak held-back answers before a prediction is saved and revealed, and releases them after reveal."""
+    from . import dossier
+    p = Project(project).check() if project.strip() else None
+    hb = {int(s.strip()) for s in held_back_sectors.split(",") if s.strip().isdigit()}
+    return dossier.whats_known(
+        query,
+        radius_arcsec=radius_arcsec,
+        neighbour_radius_arcsec=neighbour_radius_arcsec,
+        project=p,
+        held_back_sectors=hb or None,
+        apply_spoiler_guard=True,
+    )
+
+
+@tool
+def archive_status() -> dict:
+    """Check reachability of all public astronomy archives (MAST, IRSA, SIMBAD, VizieR, Exoplanet Archive, ExoFOP,
+    Gaia, arXiv, OpenAlex, Skydex, SkyBoT, NOIRLab, Pan-STARRS1, TNS, MPC) and list any that can't be reached and why."""
+    from . import status
+    return status.check_archive_status()
+
+
+@tool
+def check_spoiler_guard(project: str = "", query: str = "", held_back_sectors: str = "") -> dict:
+    """Inspect the spoiler-guard status for a project or star: classifies DV reports covering held-back sectors,
+    TOI periods/epochs, and ExoFOP ephemeris notes as held (before prediction/reveal) or released (after reveal)."""
+    from . import dossier, spoilers
+    p = Project(project).check() if project.strip() else None
+    hb = {int(s.strip()) for s in held_back_sectors.split(",") if s.strip().isdigit()}
+    target_query = query.strip()
+    tic = ""
+    if p is not None:
+        t = case.target(p) or {}
+        tic = str((t.get("ids") or {}).get("TIC") or "")
+        if not target_query:
+            target_query = f"TIC {tic}" if tic else t.get("name", "")
+    state = spoilers.project_reveal_state(p, held_back_sectors=hb or None, tic=tic)
+    if not target_query:
+        return {"state": state, "spoiler_guard": {"phase": state["phase"], "status": "clear", "held_count": 0, "released_count": 0, "warnings": [], "held_items": []}}
+    import concurrent.futures
+    found = archives.find_target(target_query)
+    if found["status"] != "found":
+        return {"target": None, "state": state, "spoiler_guard": {"phase": state["phase"], "status": "clear", "held_count": 0, "released_count": 0, "warnings": [], "held_items": []}, "detail": found.get("detail", "")}
+    target_obj = found["target"]
+    resolved_tic = tic or str((target_obj.get("ids") or {}).get("TIC") or "").strip()
+    state = spoilers.project_reveal_state(p, held_back_sectors=hb or None, tic=resolved_tic)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+        f_dv = pool.submit(dossier._check_dv_reports, resolved_tic)
+        f_toi = pool.submit(dossier._check_toi, resolved_tic)
+        f_ef = pool.submit(dossier._check_exofop, resolved_tic)
+        dv_res = spoilers.guard_dv_reports(f_dv.result(), state, hold=True)
+        toi_res = spoilers.guard_toi_check(f_toi.result(), state, hold=True)
+        ef_res = spoilers.guard_exofop(f_ef.result(), state, hold=True)
+    warnings: list[str] = []
+    held_items: list[dict] = []
+    released_count = 0
+    for sec in (dv_res, toi_res, ef_res):
+        sg = sec.get("spoiler_guard") or {}
+        warnings.extend(sg.get("warnings") or [])
+        held_items.extend(sg.get("held_items") or [])
+        released_count += int(sg.get("released_count") or 0)
+    return {
+        "target": target_obj,
+        "state": state,
+        "spoiler_guard": {
+            "phase": state["phase"],
+            "status": "held" if held_items else ("released" if released_count else "clear"),
+            "held_count": len(held_items),
+            "released_count": released_count,
+            "held_back_sectors": state.get("held_back_sectors", []),
+            "unrevealed_sectors": state.get("unrevealed_sectors", []),
+            "warnings": warnings,
+            "held_items": held_items,
+        },
+        "dv_reports": dv_res,
+        "toi": toi_res,
+        "exofop": ef_res,
+    }
+
+
+@tool
+def dip_previews(
+    tic: str,
+    sectors: str = "",
+    dip_times_btjd: str = "",
+    duration_hours: float = 0.0,
+    size_px: int = 11,
+) -> dict:
+    """Small light-curve snippet and TESS pixel cutout (TESScut) around each published discovery dip of a star,
+    available before a project exists. Never opens held-back later sectors. For Hawthorn 2024 duotransit stars,
+    pass only `tic`; otherwise pass comma-separated `sectors` and `dip_times_btjd`."""
+    from . import previews
+    sec_list = [int(s.strip()) for s in sectors.split(",") if s.strip()]
+    dip_list = [float(x.strip()) for x in dip_times_btjd.split(",") if x.strip()]
+    return previews.dip_previews(
+        tic,
+        sectors=sec_list or None,
+        dip_times_btjd=dip_list or None,
+        duration_hours=duration_hours or None,
+        size_px=size_px,
+    )
+
+
+@tool
+def nearby_stars_sky_image(
+    query: str = "",
+    ra: float | None = None,
+    dec: float | None = None,
+    fov_arcsec: float = 126.0,
+) -> dict:
+    """Sky image (DSS2 colour, North up, East left) centered on a star with Gaia DR3 neighbours projected
+    onto the TESS 21″ pixel grid. Available before a project exists; writes nothing to any project."""
+    from . import previews
+    return previews.nearby_stars_sky_image(query, ra=ra, dec=dec, fov_arcsec=fov_arcsec, radius_arcsec=fov_arcsec / 2.0)
+
+
+@tool
 def target_coverage(query: str) -> dict:
     """Find a star or position and say which surveys cover it, without making a project: the TESS sectors whose images
     include it, and how many NEOWISE W2 exposures and seasons do. Each survey answers found, off_coverage, empty or failed."""
@@ -565,8 +971,12 @@ def target_coverage(query: str) -> dict:
     if found["status"] != "found":
         return found
     t = found["target"]
-    tess = archives.tess_sectors(t["ra_deg"], t["dec_deg"])
-    wise = archives.wise_frames(t["ra_deg"], t["dec_deg"])
+    import concurrent.futures
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        f_tess = pool.submit(archives.tess_sectors, t["ra_deg"], t["dec_deg"])
+        f_wise = pool.submit(archives.wise_frames, t["ra_deg"], t["dec_deg"])
+        tess = f_tess.result()
+        wise = f_wise.result()
     seasons = sorted({o["season"] for o in wise.get("observations", [])})
     return {"status": "found", "target": t, "published_two_dips": targets.duotransit(t["ids"].get("TIC", "")),
             "tess": {"status": tess["status"], "detail": tess["detail"], "sectors": [s["sector"] for s in tess.get("sectors", [])]},
@@ -620,28 +1030,53 @@ UNTRUSTED_NOTE = (
 
 
 @tool
-def search_literature(project: str, query: str, limit: int = 15) -> list[dict]:
-    """Search scholarly works. Start with the dataset's name and the studies its description cites.
+def search_literature(project: str = "", query: str = "", limit: int = 15) -> list[dict]:
+    """Search scholarly works. Works with or without a project folder (pass `query` alone for a read-only search).
 
     Each result has its abstract when the index holds one, and a link to an open copy when there is one.
     Finding a title is not reading it: open the source with read_source, then log it with log_source.
     """
-    p = Project(project).check()
+    if project and not query:
+        if Path(project).expanduser().exists():
+            raise ValueError("Give a literature search query alongside the project path.")
+        query, project = project, ""
+    if not query.strip():
+        raise ValueError("Give a literature search query.")
+    p = Project(project).check() if project.strip() else None
     found = [dict(item, untrusted=True, untrusted_note=UNTRUSTED_NOTE) for item in checks.search_literature(query, limit)]
-    p.note(f"Searched the literature for '{query}': {len(found)} results")
+    if p is not None:
+        p.note(f"Searched the literature for '{query}': {len(found)} results")
     return found
 
 
 @tool
-def read_source(project: str, url: str, start: int = 0) -> dict:
+def read_source(project: str = "", url: str = "", start: int = 0) -> dict:
     """Open a source, a web page or a PDF, and return its text, 12,000 characters at a time.
+    Works with or without a project folder (pass `url` alone for a read-only read that writes nothing to disk).
 
     Pass the open_copy or doi link from search_literature. When more_from is set, call again with
     start set to it to read on. If the source cannot be opened, log it as could_not_open.
-    A file name starting with "page-" reads a page the person opened and saved from the Sources tab.
+    A file name starting with "page-" reads a page the person opened and saved from the Sources tab (needs a project).
     """
-    p = Project(project).check()
-    saved = p.path("sources", "pages", url) if url.startswith("page-") and "/" not in url else None
+    if project and not url:
+        if Path(project).expanduser().exists():
+            raise ValueError("Give a source URL alongside the project path.")
+        url, project = project, ""
+    if not url.strip():
+        raise ValueError("Give a source URL to read.")
+    p = Project(project).check() if project.strip() else None
+    saved = p.path("sources", "pages", url) if (p is not None and url.startswith("page-") and "/" not in url) else None
+    if p is None and url.startswith("page-"):
+        raise ValueError("Reading a saved Sources page requires a project folder.")
+    from . import spoilers
+    state = spoilers.project_reveal_state(p)
+    check_url = url
+    if saved and saved.exists():
+        first_line = saved.read_text(encoding="utf-8").partition("\n")[0]
+        check_url = first_line.removeprefix("Address: ").strip() or url
+    blocked = spoilers.check_source_url(check_url, state)
+    if blocked is not None:
+        return dict(blocked, untrusted=True, untrusted_note=UNTRUSTED_NOTE)
     if saved and saved.exists():
         # A page the person opened in the Sources tab and handed over. Its first line is the address it came from.
         text = saved.read_text(encoding="utf-8")
@@ -650,9 +1085,10 @@ def read_source(project: str, url: str, start: int = 0) -> dict:
                "start": start, "text": body[start:start + 12000],
                "more_from": start + 12000 if len(body) > start + 12000 else None}
     else:
-        out = checks.read_source(url, start, folder=p.path("private", "source-pdfs"))
-    out = dict(out, untrusted=True, untrusted_note=UNTRUSTED_NOTE)
-    p.note(f"Opened {out['url']} ({out['characters']} characters)" + (" from the copy the person saved" if saved else ""))
+        out = checks.read_source(url, start, folder=p.path("private", "source-pdfs") if p is not None else None)
+    out = dict(out, untrusted=True, untrusted_note=UNTRUSTED_NOTE, recorded=p is not None)
+    if p is not None:
+        p.note(f"Opened {out['url']} ({out['characters']} characters)" + (" from the copy the person saved" if saved else ""))
     return out
 
 
@@ -663,6 +1099,10 @@ def view_source_page(project: str, url: str, page: int) -> list:
     Log the page and what was legible or too imprecise using log_source.
     """
     p = Project(project).check()
+    from . import spoilers
+    blocked = spoilers.check_source_url(url, spoilers.project_reveal_state(p))
+    if blocked is not None:
+        return [json.dumps(dict(blocked, untrusted=True, untrusted_note=UNTRUSTED_NOTE))]
     info, png = checks.source_page(p.path("private", "source-pdfs"), url, page)
     info = dict(info, untrusted=True, untrusted_note=UNTRUSTED_NOTE)
     p.note(f"Rendered source figure page {page} of {info['pages']}: {url}")
@@ -719,9 +1159,11 @@ def light_curve(project: str, observation_id: str, bin_minutes: float = 10) -> d
     """For the app: a whole opened light curve to draw, binned to bin_minutes (0 for every cadence). A held-back
     observation is refused until a reveal opens it."""
     p = Project(project).check()
+    o = next((obs for obs in case.observations(p) if obs["id"] == observation_id), None)
+    if o is None:
+        raise KeyError(observation_id)
     if not case.openable(p, observation_id):
         raise ValueError(f"{observation_id} is held back until a reveal opens it.")
-    o = next(o for o in case.observations(p) if o["id"] == observation_id)
     if o.get("full_frame"):
         raise ValueError("Use pixel_grid on a TESScut series. An image is not a light curve.")
     return {"observation_id": observation_id, "reduction": o.get("reduction"),
@@ -741,26 +1183,40 @@ def pixel_grid(project: str, observation_id: str, center_btjd: float, duration_h
     the target, with the target, the pixel that lost most and the Gaia DR3 stars on the grid (brighter than G 18).
     Gaia's answer is kept in data/gaia-neighbours.json so the picture redraws offline."""
     p = Project(project).check()
+    o = next((obs for obs in case.observations(p) if obs["id"] == observation_id), None)
+    if o is None:
+        raise KeyError(observation_id)
     if not case.openable(p, observation_id):
         raise ValueError(f"{observation_id} is held back until a reveal opens it.")
-    o = next(o for o in case.observations(p) if o["id"] == observation_id)
     if o.get("reduction") == "Calibrated FFI":
         raise ValueError("A single frame has no time series. Use tess_cut for this sector.")
     t = case.target(p) or {}
     kept = p.path("data", "gaia-neighbours.json")
     gaia_available = True
+    neighbours: list[dict] | None = None
     if kept.exists():
-        neighbours = json.loads(kept.read_text())
-    else:
-        # The grid is 11 TESS pixels of 21″ across, so its corners are within 165″ of the target.
         try:
-            neighbours = skychecks.gaia_neighbours(t["ra_deg"], t["dec_deg"], 165)
-        except (ValueError, httpx.HTTPError):
+            loaded = json.loads(kept.read_text(encoding="utf-8"))
+            if isinstance(loaded, list):
+                neighbours = loaded
+        except (OSError, ValueError):
+            neighbours = None
+    if neighbours is None:
+        # The grid is 11 TESS pixels of 21″ across, so its corners are within 165″ of the target.
+        if "ra_deg" not in t or "dec_deg" not in t:
             gaia_available = False
             neighbours = []
         else:
-            kept.parent.mkdir(parents=True, exist_ok=True)
-            kept.write_text(json.dumps(neighbours, indent=1))
+            try:
+                neighbours = skychecks.gaia_neighbours(t["ra_deg"], t["dec_deg"], 165)
+            except (ValueError, httpx.HTTPError):
+                gaia_available = False
+                neighbours = []
+            else:
+                kept.parent.mkdir(parents=True, exist_ok=True)
+                tmp = kept.with_suffix(".tmp")
+                tmp.write_text(json.dumps(neighbours, indent=1), encoding="utf-8")
+                tmp.replace(kept)
     return {"gaia_available": gaia_available, "observation_id": observation_id, "sector": o.get("sector"), "center_btjd": center_btjd,
             **skychecks.pixel_grid(_archive_file(p, o), center_btjd, duration_hours, neighbours)}
 
@@ -865,7 +1321,12 @@ def planet_hosts() -> dict:
     position and number of planets. Kept for a week in the cache so the map draws them offline."""
     kept = system.cache_dir() / "planet-hosts.json"
     if kept.exists() and time.time() - kept.stat().st_mtime < 7 * 86400:
-        return {"hosts": json.loads(kept.read_text())}
+        try:
+            cached = json.loads(kept.read_text(encoding="utf-8"))
+            if isinstance(cached, list):
+                return {"hosts": cached}
+        except (OSError, ValueError):
+            pass
     query = "select hostname, ra, dec, sy_pnum from pscomppars"
     with httpx.Client(timeout=60, follow_redirects=True) as client:
         r = client.get("https://exoplanetarchive.ipac.caltech.edu/TAP/sync", params={"query": query, "format": "json"})
@@ -878,7 +1339,9 @@ def planet_hosts() -> dict:
                                   "planets": int(row.get("sy_pnum") or 1)}
     listed = sorted(hosts.values(), key=lambda h: h["name"])
     kept.parent.mkdir(parents=True, exist_ok=True)
-    kept.write_text(json.dumps(listed))
+    tmp = kept.with_suffix(".tmp")
+    tmp.write_text(json.dumps(listed), encoding="utf-8")
+    tmp.replace(kept)
     return {"hosts": listed}
 
 
@@ -918,25 +1381,38 @@ def bls_periodogram(project: str, min_period_days: float = 0.5, max_period_days:
     the strongest period with its epoch (BTJD), depth, duration and signal-to-noise, and the power at each period.
     Held-back files are left out until their reveal. A strong period here is a lead to test, not a detection."""
     p = Project(project).check()
+    opened_ids = {oid for r in case.reveals(p) for oid in r.get("opened") or []}
     files = [(str(_archive_file(p, o)), o["flux_field"]) for o in case.observations(p)
-             if o.get("instrument") == "TESS" and "PIXELS" not in o["id"] and case.openable(p, o["id"])]
+             if o.get("instrument") == "TESS" and o.get("flux_field") and not o.get("full_frame")
+             and o.get("reduction") != "SPOC target pixels"
+             and (not o.get("held_back") or o["id"] in opened_ids)]
     if not files:
         raise ValueError("No opened TESS light curve yet. Fetch one with fetch_observation first.")
     return {**moretools.bls(files, min_period_days, max_period_days), "observations": len(files)}
 
 
 @tool
-def tess_dv_reports(tic: str) -> dict:
-    """SPOC's data validation reports for a TIC star (full report, one-page summary, mini report), the widest search
-    first, with links to the PDFs at MAST. A star SPOC flagged has a report; most stars have none."""
-    return moretools.dv_reports(tic.removeprefix("TIC").strip())
+def tess_dv_reports(tic: str, project: str = "") -> dict:
+    """SPOC and QLP data validation reports for a TIC star (full report, one-page summary, mini report), the widest
+    search first, with sectors searched. Spoiler reports covering held-back or later sectors are warned and held
+    before a prediction is saved and revealed, and released after reveal."""
+    from . import spoilers
+    clean_tic = tic.removeprefix("TIC").strip()
+    raw = moretools.dv_reports(clean_tic)
+    state = spoilers.project_reveal_state(Project(project).check() if project.strip() else None, tic=clean_tic)
+    return spoilers.guard_dv_reports(raw, state, hold=True)
 
 
 @tool
-def exofop_target(tic: str) -> dict:
-    """What ExoFOP-TESS holds for a TIC star: each TOI with its disposition (KP known planet, CP confirmed, PC
-    candidate, APC ambiguous, FP false positive, FA false alarm) and how much follow-up is filed."""
-    return moretools.exofop(tic.removeprefix("TIC").strip())
+def exofop_target(tic: str, project: str = "") -> dict:
+    """What ExoFOP-TESS holds for a TIC star: TOIs, CTOIs, and per-entry follow-up details (observer, date,
+    instrument, observation type, notes). Spoiler ephemeris notes and planet periods are warned and held before
+    a prediction is saved and revealed, and released after reveal."""
+    from . import spoilers
+    clean_tic = tic.removeprefix("TIC").strip()
+    raw = moretools.exofop(clean_tic)
+    state = spoilers.project_reveal_state(Project(project).check() if project.strip() else None, tic=clean_tic)
+    return spoilers.guard_exofop(raw, state, hold=True)
 
 
 @tool
@@ -1112,21 +1588,94 @@ def horizons_ephemeris(target: str, start_time: str, stop_time: str, step: str =
 
 
 @tool
+def check_simbad(ra: float, dec: float, radius_arcsec: float = 10.0, project: str = "") -> dict:
+    """Query SIMBAD around (ra, dec) in ICRS degrees with a paired Vega control query when empty.
+    Optional `project`: when omitted, returns the three-state result without writing any project record."""
+    from . import prior_art
+    res = prior_art.verify_empty_with_control(
+        skychecks.simbad(ra, dec, radius_arcsec),
+        lambda: skychecks.simbad(prior_art.CONTROL_SIMBAD[0], prior_art.CONTROL_SIMBAD[1], 10.0),
+        control_label="Vega in SIMBAD",
+    )
+    res = {**res, "untrusted": True, "untrusted_note": UNTRUSTED_NOTE, "recorded": False}
+    if project.strip():
+        p = Project(project).check()
+        case.add_checks(p, [{**res, "about": "target"}])
+        case.save_reasons(p)
+        res["recorded"] = True
+    return res
+
+
+@tool
+def check_vsx(ra: float, dec: float, radius_arcsec: float = 10.0, project: str = "") -> dict:
+    """Query the AAVSO Variable Star Index (VSX) around (ra, dec) with a paired Alpha Ori control when empty.
+    Optional `project`: when omitted, returns the three-state result without writing any project record."""
+    from . import prior_art
+    res = prior_art.verify_empty_with_control(
+        skychecks.variable_stars(ra, dec, radius_arcsec),
+        lambda: skychecks.variable_stars(prior_art.CONTROL_VSX[0], prior_art.CONTROL_VSX[1], 15.0),
+        control_label="Alpha Ori in VSX",
+    )
+    res = {**res, "untrusted": True, "untrusted_note": UNTRUSTED_NOTE, "recorded": False}
+    if project.strip():
+        p = Project(project).check()
+        case.add_checks(p, [{**res, "about": "target"}])
+        case.save_reasons(p)
+        res["recorded"] = True
+    return res
+
+
+@tool
+def check_arxiv(names: str, project: str = "") -> dict:
+    """Search arXiv titles and abstracts for one or more comma- or pipe-separated target names or catalogue IDs.
+    Optional `project`: when omitted, returns the three-state result without writing any project record."""
+    terms = [t.strip() for t in names.replace("|", ",").split(",") if t.strip()]
+    if not terms:
+        raise ValueError("Give at least one star name or catalogue ID to check on arXiv.")
+    res = {**skychecks.literature(terms), "untrusted": True, "untrusted_note": UNTRUSTED_NOTE, "recorded": False}
+    if project.strip():
+        p = Project(project).check()
+        case.add_checks(p, [{**res, "about": "target"}])
+        case.save_reasons(p)
+        res["recorded"] = True
+    return res
+
+
+@tool
 def run_prior_art_sweep(
-    project: str,
-    ra: float,
-    dec: float,
+    project: str = "",
+    ra: float | None = None,
+    dec: float | None = None,
     name: str = "",
     tic: str = "",
     mjd: float | None = None,
     radius_arcsec: float = 15.0,
 ) -> dict:
-    """Run G5 (catalogues + paired control queries) and G7 (Skydex, arXiv, TNS, optional MPC) and record both gates."""
+    """Run G5 (catalogues + paired control queries) and G7 (Skydex, arXiv, TNS, optional MPC).
+    `project` is optional: when omitted, returns results read-only without writing to any project."""
     from . import prior_art
+    p = Project(project).check() if project.strip() else None
+    if (ra is None or dec is None) and p is not None:
+        t = case.target(p)
+        if t:
+            ra = t["ra_deg"] if ra is None else ra
+            dec = t["dec_deg"] if dec is None else dec
+            name = name or t.get("name", "")
+            tic = tic or t.get("ids", {}).get("TIC", "")
+    if (ra is None or dec is None) and (tic.strip() or name.strip()):
+        query = f"TIC {tic.removeprefix('TIC').strip()}" if tic.strip() else name.strip()
+        found = archives.find_target(query)
+        if found["status"] == "found":
+            t = found["target"]
+            ra, dec = t["ra_deg"], t["dec_deg"]
+            name = name or t.get("name", "")
+            tic = tic or t.get("ids", {}).get("TIC", "")
+    if ra is None or dec is None:
+        raise ValueError("Give ra and dec (ICRS degrees), or a target name/TIC, or a project with a target.")
     return prior_art.run_prior_art_sweep(
-        Project(project).check(),
-        ra,
-        dec,
+        p,
+        float(ra),
+        float(dec),
         name=name,
         tic=tic.removeprefix("TIC").strip(),
         mjd=mjd,
@@ -1149,9 +1698,12 @@ def run_transit_null_controls(
     from . import controls, verify
 
     p = Project(project).check()
+    opened_ids = {oid for r in case.reveals(p) for oid in r.get("opened") or []}
     obs = [
         o for o in case.observations(p)
-        if o.get("instrument") == "TESS" and "PIXELS" not in o["id"] and case.openable(p, o["id"])
+        if o.get("instrument") == "TESS" and o.get("flux_field") and not o.get("full_frame")
+        and o.get("reduction") != "SPOC target pixels"
+        and (not o.get("held_back") or o["id"] in opened_ids)
     ]
     if not obs:
         raise ValueError("No opened TESS light curve found in this project.")
