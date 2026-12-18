@@ -59,7 +59,11 @@ DECIMAL = re.compile(r"^\s*([\d.]+)\s*[, ]\s*([+-]?[\d.]+)\s*$")
 TIC = re.compile(r"^\s*TIC\s*(\d+)\s*$", re.IGNORECASE)
 # A short designation as papers write it, such as "WISE 0855-0714": a survey name, then RA as hhmm and Dec as ±ddmm.
 SHORT = re.compile(r"^\s*([A-Za-z0-9]+)\s+J?(\d{4})\s*([+\-−])\s*(\d{4})\s*$")
-SIMBAD_TAP = ["https://simbad.cds.unistra.fr/simbad/sim-tap/sync", "https://simbad.cfa.harvard.edu/simbad/sim-tap/sync"]
+SIMBAD_TAP = [
+    "https://simbad.cfa.harvard.edu/simbad/sim-tap/sync",
+    "https://simbad.idia.ac.za/simbad/sim-tap/sync",
+    "https://simbad.cds.unistra.fr/simbad/sim-tap/sync",
+]
 
 
 def _short_designation(client: httpx.Client, query: str) -> dict | None:

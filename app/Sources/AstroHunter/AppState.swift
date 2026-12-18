@@ -25,6 +25,7 @@ final class AppState: ObservableObject {
     let setup = Setup()
     let engine = Engine()
     let claude = ClaudeHarness()
+    let local = LocalHarness()
     let store = ProjectStore()
     let chat = ChatModel()
 
@@ -119,16 +120,25 @@ final class AppState: ObservableObject {
         static func probe(_ address: String) async -> (ok: Bool, reason: String) {
             guard let url = URL(string: address) else { return (false, "Invalid address") }
             var request = URLRequest(url: url)
-            request.timeoutInterval = 8
+            request.timeoutInterval = 15
             request.setValue("AstroHunter/0.5 (https://github.com/chrissotraidis/astrohunter)", forHTTPHeaderField: "User-Agent")
-            do {
-                let (_, response) = try await URLSession.shared.data(for: request)
-                let code = (response as? HTTPURLResponse)?.statusCode ?? 0
-                if (200..<400).contains(code) { return (true, "") }
-                return (false, reason(statusCode: code))
-            } catch {
-                return (false, reason(error: error))
+            for attempt in 0..<2 {
+                do {
+                    let (_, response) = try await URLSession.shared.data(for: request)
+                    let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+                    if (200..<400).contains(code) { return (true, "") }
+                    return (false, reason(statusCode: code))
+                } catch {
+                    let ns = error as NSError
+                    let transient = ns.domain == NSURLErrorDomain && (ns.code == NSURLErrorTimedOut || ns.code == NSURLErrorNetworkConnectionLost)
+                    if transient, attempt == 0 {
+                        try? await Task.sleep(for: .milliseconds(400))
+                        continue
+                    }
+                    return (false, reason(error: error))
+                }
             }
+            return (false, "Timed out")
         }
     }
 
@@ -351,7 +361,7 @@ final class AppState: ObservableObject {
     /// from a deprecated proxy or CLI wrapper (SAFE_LOOP S1, S2, S7).
     func reconcileModels() {
         let offered = Set(availableModels.map(\.id))
-        if !availableModels.isEmpty, let id = modelID, !offered.contains(id) || (!ModelInfo.viaClaudeHarness(id) && ModelInfo.unsupported(id)) {
+        if !availableModels.isEmpty, let id = modelID, !offered.contains(id) || (!ModelInfo.viaClaudeHarness(id) && !ModelInfo.viaLocalAPI(id) && ModelInfo.unsupported(id)) {
             modelID = nil
         }
         let validSecond = secondModelID.map { id in
@@ -367,7 +377,7 @@ final class AppState: ObservableObject {
             }
         }
         if !availableModels.isEmpty {
-            recentModels.removeAll { !offered.contains($0) || (!ModelInfo.viaClaudeHarness($0) && ModelInfo.unsupported($0)) }
+            recentModels.removeAll { !offered.contains($0) || (!ModelInfo.viaClaudeHarness($0) && !ModelInfo.viaLocalAPI($0) && ModelInfo.unsupported($0)) }
         }
         modelNotice = nil
     }
@@ -391,9 +401,11 @@ final class AppState: ObservableObject {
 
 
     /// Every interactive search model available right now, across whichever official harnesses are signed in
-    /// (OpenAI Codex and/or Anthropic Claude Code).
+    /// (OpenAI Codex, Anthropic Claude Code) plus any configured local OpenAI-compatible server.
     var availableModels: [ModelInfo] {
-        (engine.account != nil ? engine.models : []) + (claude.loggedIn ? ModelInfo.claudeHarness : [])
+        (engine.account != nil ? engine.models : [])
+            + (claude.loggedIn ? ModelInfo.claudeHarness : [])
+            + (hasLocalModel ? [ModelInfo.localModel(localModel)] : [])
     }
 
     var model: ModelInfo? {
@@ -416,12 +428,16 @@ final class AppState: ObservableObject {
         route = store.current == nil ? .home : .chat
         chat.engine = engine
         chat.claude = claude
+        chat.local = local
         chat.claudeBinary = { [weak self] in self?.setup.claude }
         chat.toolsBinary = { [weak self] in self?.setup.toolsBinary ?? "" }
+        chat.agentBinary = { [weak self] in self?.setup.agentBinary ?? "" }
+        chat.localBaseURL = { [weak self] in self?.localBaseURL ?? "" }
         chat.pathEnv = { [weak self] in self?.setup.path ?? "/usr/bin:/bin" }
         chat.model = { [weak self] in self?.model }
         chat.modelID = { [weak self] in self?.model?.id ?? self?.modelID }
         claude.onNotification = { [weak self] method, params in self?.chat.handle(method, params) }
+        local.onNotification = { [weak self] method, params in self?.chat.handle(method, params) }
         chat.onUntitled = { [weak self] chat, text in self?.nameLater(chat, text) }
         // A run that ends, however it ends, leaves the research record up to date. No model is used.
         // When the person stopped it, the record also says which stage it was on.
@@ -522,7 +538,7 @@ final class AppState: ObservableObject {
     }
 
     /// True when the app can open its main screens: either Codex is up or direct tools + Claude Code are ready.
-    var appReady: Bool { engine.ready || (engine.toolsReady && (claude.ready || searchesFromClaude)) }
+    var appReady: Bool { engine.ready || (engine.toolsReady && (claude.ready || searchesFromClaude || hasLocalModel)) }
 
     private var bootTask: Task<Void, Never>?
 
@@ -718,8 +734,8 @@ final class AppState: ObservableObject {
         if layout == .chat { layout = .split }
     }
 
-    /// Whether a model can answer: either Codex is signed in (ChatGPT or OpenAI API key) or Claude Code is signed in.
-    var modelReady: Bool { (engine.ready && engine.account != nil) || (claude.ready && setup.toolsReady) }
+    /// Whether a model can answer: Codex is signed in, Claude Code is signed in, or a local model server is configured.
+    var modelReady: Bool { (engine.ready && engine.account != nil) || (claude.ready && setup.toolsReady) || (hasLocalModel && setup.toolsReady) }
 
     /// On a first run, fetch what is missing without a press: the engine, then the tools, then start the engine so a
     /// sign-in can follow. A step that failed waits for its Try again in the checklist.
@@ -1236,8 +1252,8 @@ final class AppState: ObservableObject {
     private func nextTitle() {
         guard !titling, titleJobs.isEmpty, !titleQueue.isEmpty else { return }
         let job = titleQueue.removeFirst()
-        // Never route Claude threads or Claude model IDs through Codex.
-        if ChatModel.isClaudeThread(job.chat) {
+        // Never route Claude or local threads through Codex.
+        if ChatModel.isClaudeThread(job.chat) || ChatModel.isLocalThread(job.chat) {
             nextTitle()
             return
         }
@@ -1278,6 +1294,7 @@ final class AppState: ObservableObject {
     /// Cleanly terminate all child harnesses and MCP server processes on app quit.
     func shutdown() {
         claude.stopAll()
+        local.stopAll()
         engine.stop()
         engine.stopTools()
         Media.cleanupTemporaryFrames()
@@ -1321,6 +1338,7 @@ extension View {
             .environmentObject(app.setup)
             .environmentObject(app.engine)
             .environmentObject(app.claude)
+            .environmentObject(app.local)
             .environmentObject(app.store)
             .environmentObject(app.chat)
     }

@@ -518,8 +518,15 @@ struct ModelInfo: Identifiable, Hashable {
     }
 
     static func localModel(_ name: String) -> ModelInfo {
-        ModelInfo(id: "local/\(name)", name: "\(name) (Local)", readsImages: true, hearsAudio: false,
-                  isDefault: false, efforts: [], defaultEffort: nil)
+        let display = name.hasSuffix(":latest") ? String(name.dropLast(":latest".count)) : name
+        return ModelInfo(id: "local/\(name)", name: display, readsImages: true, hearsAudio: false,
+                         isDefault: false, efforts: ["minimal", "low", "medium", "high"], defaultEffort: "low",
+                         effortNotes: [
+                             "minimal": "Fastest local replies for routine checks.",
+                             "low": "Recommended default for local models such as Tyche-1.",
+                             "medium": "Deeper reasoning for careful vetting.",
+                             "high": "Slowest; may think longer on local hardware.",
+                         ])
     }
 
     /// Who makes a model, from its id: "anthropic/claude-sonnet-5-5" and "openai/gpt-6-luna" give "claude" and "gpt".

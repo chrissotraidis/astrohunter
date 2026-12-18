@@ -20,8 +20,16 @@ import numpy as np
 from astropy.io import fits
 from astropy.wcs import WCS
 
-SIMBAD_TAP = ["https://simbad.cds.unistra.fr/simbad/sim-tap/sync", "https://simbad.cfa.harvard.edu/simbad/sim-tap/sync"]
-VIZIER_ASU = ["https://vizier.cds.unistra.fr/viz-bin/asu-tsv", "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv"]
+SIMBAD_TAP = [
+    "https://simbad.cfa.harvard.edu/simbad/sim-tap/sync",
+    "https://simbad.idia.ac.za/simbad/sim-tap/sync",
+    "https://simbad.cds.unistra.fr/simbad/sim-tap/sync",
+]
+VIZIER_ASU = [
+    "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv",
+    "https://vizier.idia.ac.za/viz-bin/asu-tsv",
+    "https://vizier.cds.unistra.fr/viz-bin/asu-tsv",
+]
 EXOPLANET_TAP = "https://exoplanetarchive.ipac.caltech.edu/TAP/sync"
 SKYBOT = "https://ssp.imcce.fr/webservices/skybot/api/conesearch.php"
 ARXIV = "https://export.arxiv.org/api/query"

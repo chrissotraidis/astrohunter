@@ -525,3 +525,11 @@ Hardened both Swift harnesses and the Python MCP server (shared keep-alive HTTP 
 ### 2026-12-14 · Discord
 
 Verified the Kahris invite and the Citizen Science option in Channels & Roles. Dighouse and AstroHunter share science-news, science-chat and science-help.
+
+### 2026-12-18 · Local model main chat (Tyche-1 / Ollama), streaming reasoning, CDS mirrors, and harness guardrails
+
+Added native local OpenAI-compatible model support to interactive Mac chat via `LocalHarness.swift` alongside Codex and Claude Code, enabling local reasoning models such as `tyche-1:latest` (Ollama / LM Studio / MLX) as main chat models with selectable reasoning effort, persisted thread history, and zero API spend. Added SSE streaming (`reasoning_delta`, `reasoning_done`, `assistant_delta`) in `agent.py`, live collapsible chain-of-thought (`ThinkingRow`) and active-tense `StepRow` formatting in `ChatView.swift`, single-pill composer consolidation (`ModelControl`), and single-line local model settings in `SettingsView.swift`.
+
+Hardened the shared MCP server and local agent loop after testing `tyche-1:latest` on real cases: added read-only `case_status` (91 shared MCP tools), injected a live project-state brief with exact project path pinning, added closest-tool suggestions for unknown tool names, deduplicated identical read-only tool calls per turn, enforced model-ID signing (`by="<model>"`) on prediction save/reveal calls, and added a forward-time BTJD guardrail in `save_transit_prediction` rejecting predictions beyond all held-back observations. Reordered CDS SIMBAD/VizieR probes and endpoints to Harvard CfA and IDIA ahead of Strasbourg (`sim-tap/availability`, 15 s timeout + 1 retry) to prevent false launch-time CDS timeout banners during Strasbourg outages.
+
+Verified with `app/scripts/qa.sh` (`uv sync --locked`, 217 offline Python tests passed / 2 skipped, `swift build`, 72 Swift tests passed / 2 skipped), Python 3.11 bytecode compilation, `scripts/check_human_authors.sh`, live CDS archive check (`15/15` online), and a live `tyche-1:latest` `"continue"` turn on an isolated clean `TIC 1504460` case (4 tool calls, 0 errors, streamed reasoning and content). Not checked in this pass: full `pytest -m live` suite and manual click-through of every screen in the GUI.

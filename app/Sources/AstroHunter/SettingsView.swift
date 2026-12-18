@@ -226,12 +226,13 @@ private struct AccountSettings: View {
 
         GroupTitle("The search") {
             HStack(spacing: 10) {
-                let anyReady = (engine.ready && engine.account != nil) || claude.ready
+                let anyReady = (engine.ready && engine.account != nil) || claude.ready || (app.hasLocalModel && setup.toolsReady)
                 let statusText: String = {
                     if app.starting { return "Starting" }
                     if engine.ready && engine.account != nil && claude.ready { return "Codex & Claude Code ready" }
                     if claude.ready { return "Claude Code ready" }
                     if engine.ready { return "Codex \(Self.version(setup.codexVersion)) is running" }
+                    if app.hasLocalModel && setup.toolsReady { return "Local server ready" }
                     return engine.problem ?? (setup.codex == nil ? "Sign in to ChatGPT or Claude above" : "The engine is not running")
                 }()
                 StatusWord(ok: anyReady ? true : app.starting ? nil : false, text: statusText)
@@ -263,7 +264,7 @@ private struct AccountSettings: View {
         }
         .panel()
 
-        Text("\(app.availableModels.count) official search model\(app.availableModels.count == 1 ? "" : "s") across \(engine.account != nil && claude.loggedIn ? "Codex and Claude Code" : claude.loggedIn ? "Claude Code" : "Codex")\(app.hasAnthropicKey ? ", plus Anthropic API for second opinions" : ""). No third-party proxies.")
+        Text("\(app.availableModels.count) search model\(app.availableModels.count == 1 ? "" : "s") across \(([engine.account != nil ? "Codex" : nil, claude.loggedIn ? "Claude Code" : nil, app.hasLocalModel ? "Local server" : nil].compactMap { $0 }.joined(separator: ", ")))\(app.hasAnthropicKey ? ", plus Anthropic API for second opinions" : ""). No third-party proxies.")
             .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.faint).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
 
         GroupTitle("API spend limit") {
@@ -576,7 +577,7 @@ private struct ClaudeAccount: View {
     }
 }
 
-/// Optional local vision model (Ollama, LM Studio, MLX) for free, offline second opinions.
+/// Optional local model (Ollama, LM Studio, MLX) for free, offline chats and second opinions.
 /// Only loopback addresses are accepted, and port 10100 (OpenCodex) is blocked.
 private struct LocalModelAccount: View {
     @EnvironmentObject var app: AppState
@@ -586,7 +587,15 @@ private struct LocalModelAccount: View {
     @State private var checking = false
     @State private var said: (text: String, bad: Bool)?
 
+    private var inUseForChat: Bool { app.model?.id == "local/\(app.localModel)" && app.hasLocalModel }
     private var inUse: Bool { app.secondModelID == "local/\(app.localModel)" && app.hasLocalModel }
+    private var shortEndpoint: String {
+        var s = app.localBaseURL
+            .replacingOccurrences(of: "https://", with: "")
+            .replacingOccurrences(of: "http://", with: "")
+        if s.hasSuffix("/v1") { s = String(s.dropLast(3)) }
+        return s.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -594,23 +603,19 @@ private struct LocalModelAccount: View {
                 Glyph(name: "desktopcomputer", size: 16 * Theme.scale, weight: .medium).foregroundStyle(Theme.tan)
                     .frame(width: 42, height: 42).background(Circle().fill(Theme.tan.opacity(0.13))).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Local vision model").font(.system(size: 15 * Theme.scale, weight: .semibold))
+                    Text("Local model").font(.system(size: 15 * Theme.scale, weight: .semibold))
                     if app.hasLocalModel {
-                        Label("\(app.localModel) on \(app.localBaseURL)", systemImage: "checkmark.seal.fill")
+                        Label("\(app.localModel) · \(shortEndpoint)", systemImage: "checkmark.seal.fill")
                             .font(.system(size: 12.5 * Theme.scale, weight: .medium)).foregroundStyle(Theme.green)
+                            .lineLimit(1)
                     } else {
                         Text("Optional · Ollama, LM Studio or MLX").font(.system(size: 12.5 * Theme.scale, weight: .medium)).foregroundStyle(Theme.faint)
                     }
-                    Text("Runs second opinions on this Mac with zero API spend and zero account risk.")
+                    Text("Runs chats and second opinions on this Mac with zero API spend and zero account risk.")
                         .font(.system(size: 12.5 * Theme.scale)).foregroundStyle(Theme.dim).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 8)
                 if app.hasLocalModel, !editing {
-                    if inUse {
-                        StatusWord(ok: true, text: "Second opinions")
-                    } else {
-                        Button("Use for opinions") { app.secondModelID = "local/\(app.localModel)"; app.modelNotice = nil }.buttonStyle(SecondaryButton())
-                    }
                     Button("Edit") { openEditor() }.buttonStyle(SecondaryButton())
                     Button("Remove") {
                         Keys.write("local_base_url", "")
@@ -624,6 +629,23 @@ private struct LocalModelAccount: View {
                 }
             }
             .padding(14)
+            if app.hasLocalModel, !editing {
+                Hairline()
+                HStack(spacing: 12) {
+                    if inUseForChat {
+                        StatusWord(ok: true, text: "Main model")
+                    } else {
+                        Button("Use for chats") { app.modelID = "local/\(app.localModel)"; app.modelNotice = nil }.buttonStyle(SecondaryButton())
+                    }
+                    if inUse {
+                        StatusWord(ok: true, text: "Second opinions")
+                    } else {
+                        Button("Use for opinions") { app.secondModelID = "local/\(app.localModel)"; app.modelNotice = nil }.buttonStyle(SecondaryButton())
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 14).padding(.vertical, 10)
+            }
             if editing {
                 Hairline()
                 VStack(alignment: .leading, spacing: 8) {
@@ -1271,12 +1293,13 @@ private struct RunSettings: View {
                 Button("Change") { app.settingsSection = .account }.buttonStyle(SecondaryButton()).disabled(!app.appReady)
             }
             Hairline().padding(.leading, 48)   // aligns under the names
-            let harnessOK = engine.ready || claude.ready
+            let harnessOK = engine.ready || claude.ready || (app.hasLocalModel && setup.toolsReady)
             let harnessStatus: String = {
                 if app.starting { return "Starting" }
                 if engine.ready && claude.ready { return "Codex & Claude Code" }
                 if engine.ready { return "Codex " + AccountSettings.version(setup.codexVersion) }
                 if claude.ready { return "Claude Code" }
+                if app.hasLocalModel && setup.toolsReady { return "Local server" }
                 return setup.codex == nil ? "Not set up" : (engine.problem ?? "Not running")
             }()
             part(3, "The harness", "is Codex or Claude Code on this Mac. It carries the step out.",
@@ -1318,7 +1341,7 @@ private struct RunSettings: View {
             }
         }
         VStack(spacing: 0) {
-            SettingRow(title: "\(app.availableModels.count) official models across \(engine.ready && claude.ready ? "Codex & Claude Code" : claude.ready ? "Claude Code" : "Codex")",
+            SettingRow(title: "\(app.availableModels.count) models across \(([engine.ready && engine.account != nil ? "Codex" : nil, claude.ready ? "Claude Code" : nil, app.hasLocalModel ? "Local server" : nil].compactMap { $0 }.joined(separator: " & ")))",
                        note: app.hasAnthropicKey ? "Anthropic's official API is also connected for Claude second opinions."
                         : "AstroHunter connects directly to official provider endpoints and never routes through third-party proxies.") {
                 Button("Accounts") { app.settingsSection = .account }.buttonStyle(SecondaryButton())

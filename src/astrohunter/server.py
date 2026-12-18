@@ -432,15 +432,25 @@ def save_transit_prediction(project: str, first_dip_btjd: float, second_dip_btjd
         raise ValueError("Enter a name to sign the prediction.")
     windows = []
     opened = {oid for reveal in case.reveals(p) for oid in reveal["opened"]}
+    latest_stop: float | None = None
     for o in case.observations(p):
         if (not o["held_back"] or o["instrument"] != "TESS" or o["id"] in opened
                 or not o.get("flux_field") or o.get("reduction") == "SPOC target pixels"):
             continue
         start, stop = lightcurves.time_span(_archive_file(p, o))
-        for center in lightcurves.windows_in(first_dip_btjd, second_dip_btjd, cycles, start, stop):
+        latest_stop = stop if latest_stop is None else max(latest_stop, stop)
+        if stop <= second_dip_btjd:
+            continue
+        for center in lightcurves.windows_in(first_dip_btjd, second_dip_btjd, cycles, max(start, second_dip_btjd + 1e-6), stop):
             windows.append({"observation_ids": [o["id"]], "center": round(center, 5), "half_width_days": duration_hours / 48,
                             "time_system": "BTJD"})
     if not windows:
+        if latest_stop is not None and latest_stop <= second_dip_btjd:
+            raise ValueError(
+                f"second_dip_btjd ({second_dip_btjd}) is not before any held-back TESS observation "
+                f"(latest ends at BTJD {latest_stop:.2f}). Pass real TESS BTJD dip times from earlier sectors, "
+                "not MJD or future dates."
+            )
         raise ValueError("No held-back TESS light curve covers a predicted dip. Fetch later sectors with held_back first.")
     period = (second_dip_btjd - first_dip_btjd) / cycles
     basis = {"dips_btjd": [first_dip_btjd, second_dip_btjd], "cycles": cycles, "period_days": period,
@@ -722,6 +732,84 @@ def _check_movers(saved: dict, reveal: dict) -> list[dict]:
         ra, dec = (float(v) for v in w.all_pix2world([xy], 0)[0])
         out.append({**skychecks.known_asteroids(ra, dec, window["center"]), "about": f"track {i + 1}"})
     return out
+
+
+@tool
+def case_status(project: str) -> dict:
+    """Read-only summary of a project's current record: target, observations (held back vs opened), saved predictions
+    (with their basis and whether each is revealed), reveals, checks, reasons, and recommended next step.
+    Call this first when resuming or continuing a project instead of guessing file paths or redoing finished steps."""
+    p = Project(project).check()
+    t = case.target(p)
+    obs = case.observations(p)
+    preds = case.predictions(p)
+    revs = case.reveals(p)
+    revealed_ids = {r["prediction"] for r in revs}
+    opened_obs = {oid for r in revs for oid in r.get("opened", [])}
+    checks = case.checks(p)
+    opinions = case.opinions(p)
+    decisions = case.decisions(p)
+    unrevealed = [pr["id"] for pr in preds if pr["id"] not in revealed_ids]
+    if not t:
+        next_step = "No target set yet. Call set_target or start_target."
+    elif unrevealed:
+        next_step = f"Sealed unrevealed prediction(s) waiting: {', '.join(unrevealed)}. Reveal them with reveal_prediction before saving new predictions."
+    elif not revs:
+        next_step = "No prediction saved yet. Check available observations and orbits, fetch held-back sectors, and save a prediction."
+    elif not checks:
+        next_step = "Prediction(s) revealed, but archive/pixel checks have not been run yet. Call check_target."
+    elif not opinions:
+        next_step = "Reveals and checks are recorded; waiting for a person to request an independent second opinion and decide."
+    else:
+        next_step = "Case has reveals, checks, and second opinion(s); waiting for a person to decide."
+    return {
+        "project": str(p.root),
+        "target": t,
+        "observations": [
+            {
+                "id": o.get("id"),
+                "instrument": o.get("instrument"),
+                "sector": o.get("sector"),
+                "reduction": o.get("reduction"),
+                "held_back": bool(o.get("held_back")),
+                "opened": o.get("id") in opened_obs or not bool(o.get("held_back")),
+            }
+            for o in obs
+        ],
+        "predictions": [
+            {
+                "id": pr.get("id"),
+                "kind": pr.get("kind"),
+                "basis": pr.get("basis"),
+                "window_count": len(pr.get("windows") or []),
+                "saved_by": pr.get("saved_by"),
+                "saved": pr.get("saved"),
+                "revealed": pr.get("id") in revealed_ids,
+                "note": pr.get("note", ""),
+            }
+            for pr in preds
+        ],
+        "reveals": [
+            {
+                "prediction": r.get("prediction"),
+                "revealed": r.get("revealed"),
+                "revealed_by": r.get("revealed_by"),
+                "window_count": len(r.get("windows") or []),
+                "opened_count": len(r.get("opened") or []),
+            }
+            for r in revs
+        ],
+        "counts": {
+            "observations": len(obs),
+            "predictions": len(preds),
+            "reveals": len(revs),
+            "checks": len(checks),
+            "opinions": len(opinions),
+            "decisions": len(decisions),
+        },
+        "reasons": {**case.reasons(p), "before_closer_look": case.blockers(p, "closer_look")},
+        "next_step": next_step,
+    }
 
 
 @tool

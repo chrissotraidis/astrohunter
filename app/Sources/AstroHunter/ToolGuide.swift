@@ -145,6 +145,7 @@ enum ToolGuide {
                      Tool(name: "roman_parallax_check", title: "Roman parallax", does: "Checks whether a short arc distinguishes two possible distance ranges."),
                      Tool(name: "roman_benchmark_1083", title: "Roman 1083 benchmark", does: "Scores candidates against the exposure and difference image requirements."),
                      Tool(name: "run_science_check", title: "Optional science checks", does: "Runs a selected analysis on opened evidence without changing decisions or gates."),
+                     Tool(name: "case_status", title: "Case status", does: "Summarizes the project's target, observations, sealed predictions, reveals, checks, reasons, and next step in one read-only call."),
                      Tool(name: "reasons_for_target", title: "For and against", does: "Lists the reasons for and against the find, what is still open, and what stands before Worth a closer look."),
                      Tool(name: "search_literature", title: "Search the literature", does: "Searches an open index of scholarly works and returns abstracts."),
                      Tool(name: "read_source", title: "Open a source", does: "Opens a web page or a PDF and returns its text."),
@@ -292,15 +293,15 @@ enum ToolGuide {
                    image: "wise0855-s1", caption: "WISE 0855−0714 in NEOWISE's 2014 season, stacked by AstroHunter from the season's W2 exposures.",
                    ask: "How many NEOWISE seasons cover WISE 0855−0714, and how far does it move between them?"),
         DataSource(name: "CDS: Sesame, SIMBAD and VizieR",
-                   what: "The Strasbourg astronomical Data Centre, with a mirror at Harvard.", reach: "The whole sky",
+                   what: "The Strasbourg astronomical Data Centre, with mirrors at Harvard and IDIA.", reach: "The whole sky",
                    gives: "Names and positions (Sesame), what is known about each object (SIMBAD), and catalogues in VizieR: the variable star index and the TESS eclipsing binaries.",
                    usedFor: "Finding a star · Checks",
-                   url: "https://cds.unistra.fr", probe: "https://simbad.cds.unistra.fr/simbad/sim-tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=json&QUERY=SELECT%20TOP%201%20main_id%20FROM%20basic",
+                   url: "https://cds.unistra.fr", probe: "https://simbad.cfa.harvard.edu/simbad/sim-tap/availability",
                    image: "data-cds", caption: "The sky around TIC 1504460 in DSS2 colour, 12 arcminutes across, from CDS's hips2fits service.",
                    ask: "What does SIMBAD record within 30 arcseconds of TIC 1504460?",
-                   alsoProbe: ["https://vizier.cds.unistra.fr/viz-bin/asu-tsv?-source=B/vsx/vsx&-out.max=1", "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=B/vsx/vsx&-out.max=1"],
+                   alsoProbe: ["https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=B/vsx/vsx&-out.max=1", "https://vizier.idia.ac.za/viz-bin/asu-tsv?-source=B/vsx/vsx&-out.max=1", "https://vizier.cds.unistra.fr/viz-bin/asu-tsv?-source=B/vsx/vsx&-out.max=1"],
                    alsoNote: "SIMBAD answers. VizieR does not, so the variable star and eclipsing binary checks stay open until it does.",
-                   mirrors: ["https://simbad.cfa.harvard.edu/simbad/sim-tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=json&QUERY=SELECT%20TOP%201%20main_id%20FROM%20basic"]),
+                   mirrors: ["https://simbad.idia.ac.za/simbad/sim-tap/availability", "https://simbad.cds.unistra.fr/simbad/sim-tap/availability"]),
         DataSource(name: "NASA Exoplanet Archive",
                    what: "NASA's archive of planets and planet candidates, at IPAC.", reach: "Every TESS star",
                    gives: "TESS Objects of Interest: whether a star already has a planet candidate, and what became of it.",
@@ -440,6 +441,7 @@ enum ToolGuide {
         case "save_motion_prediction": return ("lock", "Saved where the point should be")
         case "reveal_prediction": return ("eye", "Revealed \(s("prediction_id")) and measured its windows")
         case "check_target": return ("checklist", "Checked the catalogues, papers, pixels and quality flags")
+        case "case_status": return ("doc.text.magnifyingglass", "Read the project record")
         case "reasons_for_target": return ("list.bullet", "Listed the reasons for and against")
         case "ask_sky_opinion": return ("person.2", "Asked a second model")
         case "decide_target": return ("hand.point.up", "Recorded a decision")

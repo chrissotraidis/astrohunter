@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/chrissotraidis/astrohunter/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/chrissotraidis/astrohunter?label=release&color=F2A33A"></a>
   <img alt="macOS 14 or later on Apple silicon" src="https://img.shields.io/badge/macOS%2014%2B-Apple%20silicon-0A84FF?logo=apple">
-  <img alt="90 shared MCP tools" src="https://img.shields.io/badge/MCP-90%20tools-1B2A4A">
+  <img alt="91 shared MCP tools" src="https://img.shields.io/badge/MCP-91%20tools-1B2A4A">
   <img alt="Your own AI model" src="https://img.shields.io/badge/AI-your%20own%20model-30D158">
   <a href="LICENSE"><img alt="Licence: Apache 2.0" src="https://img.shields.io/badge/licence-Apache%202.0-8A93A6"></a>
   <a href="https://discord.gg/xwHfUD2bxW"><img alt="Join the Discord" src="https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white"></a>
@@ -36,7 +36,7 @@
 
 Space telescopes publish what they record: TESS measures millions of stars every few minutes, NEOWISE photographed the infrared sky for a decade, and Gaia, Roman, SPHEREx, Pan-STARRS1, DECam, ZTF, and DESI add spectra, images, and positions. Survey pipelines catch what they were built for, while single dips, slow movers, and quiet changes still wait for a closer look.
 
-AstroHunter puts an AI agent to work on that data using your own ChatGPT (Codex) or Claude (Claude Code) account. It checks what is already known before starting, seals predictions before opening later observations, measures every result with code, runs archive and pixel checks, and leaves every decision and report to you.
+AstroHunter puts an AI agent to work on that data using your own ChatGPT (Codex), Claude (Claude Code), or local OpenAI-compatible model (such as Tyche-1 via Ollama, LM Studio, or MLX). It checks what is already known before starting, seals predictions before opening later observations, measures every result with code, runs archive and pixel checks, and leaves every decision and report to you.
 
 - **Newcomers:** **Toolbox -> Start here** walks through real data in five short steps.
 - **Citizen scientists:** Screen stars, inspect dips and TESS pixels, and generate local drafts for ExoFOP, TNS, MPC, or Skydex.
@@ -44,11 +44,11 @@ AstroHunter puts an AI agent to work on that data using your own ChatGPT (Codex)
 
 ## Install
 
-Requires **macOS 14 or later on Apple silicon** (M1 or newer) and a ChatGPT (Codex), OpenAI API, or Claude (Claude Code) account.
+Requires **macOS 14 or later on Apple silicon** (M1 or newer) and a ChatGPT (Codex), OpenAI API, Claude (Claude Code), or local OpenAI-compatible model (Ollama, LM Studio, MLX -- including Tyche-1).
 
 1. Open the [latest release](https://github.com/chrissotraidis/astrohunter/releases/latest) and download `AstroHunter-*.dmg`.
 2. Open the disk image and drag **AstroHunter** into **Applications**.
-3. Launch **AstroHunter** (Apple-notarized and signed). On first start it prepares the local tools and lets you sign in with ChatGPT, an OpenAI API key, or Claude Code directly inside the app (with optional Anthropic API or local Ollama/LM Studio/MLX second opinions and a configurable API spend cap).
+3. Launch **AstroHunter** (Apple-notarized and signed). On first start it prepares the local tools and lets you sign in with ChatGPT, an OpenAI API key, or Claude Code directly inside the app (with optional Anthropic API or local Ollama/LM Studio/MLX models for chats and second opinions, plus a configurable API spend cap).
 
 <details>
 <summary><b>Build from source (Mac) or try the Windows preview</b></summary>
@@ -118,7 +118,7 @@ See [docs/REFERENCE.md](docs/REFERENCE.md) for the project folder layout, all 15
 
 ## For developers
 
-AstroHunter is a SwiftUI Mac app (`app/`) over a 90-tool Python MCP server (`src/astrohunter/`, `uv run astrohunter-tools`) and standalone CLI agent (`uv run astrohunter-agent`), driven by official local Codex and Claude Code harnesses.
+AstroHunter is a SwiftUI Mac app (`app/`) over a 91-tool Python MCP server (`src/astrohunter/`, `uv run astrohunter-tools`) and standalone CLI agent (`uv run astrohunter-agent`), driven by official Codex, Claude Code, and local OpenAI-compatible harnesses.
 
 ~~~sh
 uv sync

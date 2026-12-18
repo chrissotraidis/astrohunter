@@ -53,7 +53,7 @@ def test_mcp_stdio_multi_cycle_soak_and_schema_audit(tmp_path):
         talk.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
 
         listed = talk.ask("tools/list", wait=30, jsonrpc="2.0")["tools"]
-        assert len(listed) == 90, f"Expected 90 shared MCP tools, got {len(listed)}"
+        assert len(listed) == 91, f"Expected 91 shared MCP tools, got {len(listed)}"
         for spec in listed:
             assert spec.get("name"), f"Tool missing name: {spec}"
             assert (spec.get("description") or "").strip(), f"Tool {spec['name']} missing description"
