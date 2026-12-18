@@ -39,7 +39,8 @@ def test_a_saved_chat_is_replayed_with_its_tool_call(engine, tmp_path):
 
     first = len(engine.seen)
     turn = engine.ask("turn/start", {"threadId": thread, "input": [{"type": "text", "text": "Where is “TIC 1504460”?"}]})["turn"]["id"]
-    done = engine.until(lambda m: m.get("method") == "turn/completed", wait=20)
+    # With ASTROHUNTER_FAKE_PAUSE=0 the replay thread can emit turn/completed before turn/start's response arrives.
+    done = next((m for m in engine.seen[first:] if m.get("method") == "turn/completed"), None) or engine.until(lambda m: m.get("method") == "turn/completed", wait=20)
     assert done and done["params"]["turn"]["id"] == turn and done["params"]["turn"]["status"] == "completed"
     said = [m for m in engine.seen[first:] if "method" in m]
     assert all(m["params"].get("threadId", thread) == thread for m in said)
@@ -63,7 +64,7 @@ def test_the_apps_own_tool_calls_reach_the_real_tools(engine):
     """Listing the tools and calling one go to the tool server itself, started as the engine starts it."""
     servers = engine.ask("mcpServerStatus/list", wait=120)["data"]
     assert [s["name"] for s in servers] == ["astrohunter"]
-    assert len(servers[0]["tools"]) == 90 and "find_target" in servers[0]["tools"]   # the astronomy tools, and no others
+    assert len(servers[0]["tools"]) == 91 and "find_target" in servers[0]["tools"]   # the astronomy tools, and no others
     thread = engine.ask("thread/start", {"ephemeral": True, "approvalPolicy": "never"})["thread"]["id"]
     out = engine.ask("mcpServer/tool/call", {"threadId": thread, "server": "astrohunter", "tool": "two_dip_orbits", "arguments": {"first_dip_btjd": 2261.124, "second_dip_btjd": 2993.842}}, wait=120)
     assert not out.get("isError") and "732.718" in out["content"][0]["text"]

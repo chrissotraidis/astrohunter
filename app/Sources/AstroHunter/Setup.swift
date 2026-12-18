@@ -19,6 +19,7 @@ final class Setup: ObservableObject {
 
     private var venv: String { Paths.support.appendingPathComponent("tools-env").path }
     var toolsBinary: String { venv + "/bin/astrohunter-tools" }
+    var agentBinary: String { venv + "/bin/astrohunter-agent" }
     private var marker: URL { Paths.support.appendingPathComponent("tools-source.txt") }
 
     /// What the prepared tools were built from: where they live and the exact list of parts they need.
@@ -73,7 +74,8 @@ final class Setup: ObservableObject {
               let saved = found["path"] else { return false }
         let codexBin = found["codex"].flatMap { !$0.isEmpty && FileManager.default.isExecutableFile(atPath: $0) ? $0 : nil }
         let claudeBin = found["claude"].flatMap { !$0.isEmpty && FileManager.default.isExecutableFile(atPath: $0) ? $0 : nil }
-        guard codexBin != nil || claudeBin != nil else { return false }
+        let hasLocal = Keys.allowedLocalURL(Keys.read("local_base_url")) != nil && !Keys.read("local_model").isEmpty
+        guard codexBin != nil || claudeBin != nil || hasLocal else { return false }
         path = saved
         codex = codexBin
         codexVersion = codexBin == nil ? "" : found["version"] ?? ""

@@ -140,3 +140,13 @@ def test_new_transit_uses_only_unopened_light_curves(tmp_path, monkeypatch):
     monkeypatch.setattr(lightcurves, "time_span", header)
     saved = server.save_transit_prediction(str(p.root), -1, 1, 1, 2, who)
     assert [w["observation_ids"] for w in saved["windows"]] == [["new"]]
+
+
+def test_save_transit_prediction_rejects_future_or_backwards_btjd(tmp_path, monkeypatch):
+    p = Project.create(tmp_path / "case-btjd", "Test", "Test")
+    case.add_observation(p, dict(id="TESS-S0088-QLP", instrument="TESS", product="s88", url="test", time_system="BTJD",
+                                 held_back=True, sector="88", sha256="1" * 64, flux_field="FLUX", reduction="QLP"))
+    monkeypatch.setattr(lightcurves, "time_span", lambda _file: (3685.0, 3712.0))
+    with pytest.raises(ValueError, match="not before any held-back TESS observation"):
+        server.save_transit_prediction(str(p.root), 5975.56, 6127.36, 10, 4.0, "local/tyche-1:latest")
+    assert not case.predictions(p)

@@ -535,11 +535,15 @@ private struct Messages: View {
     @EnvironmentObject var chat: ChatModel
     @StateObject private var scroller = ChatScrollController()
 
-    /// What the agent is on now: the step running, or else the step its plan marks in progress.
+    /// Whether a running step or live thinking card is already displaying progress in the list.
+    private var hasLiveStep: Bool {
+        chat.items.contains { $0.kind == .step && $0.state == .running }
+    }
+
+    /// What the agent is on now: the step its plan marks in progress, or Thinking while waiting on the model.
     private var working: String {
-        if let step = chat.items.last(where: { $0.kind == .step && $0.state == .running }) { return step.text }
         guard let plan = chat.items.last(where: { $0.kind == .plan })?.plan,
-              let i = plan.firstIndex(where: { $0.status.lowercased().contains("progress") }) else { return "Working" }
+              let i = plan.firstIndex(where: { $0.status.lowercased().contains("progress") }) else { return "Thinking…" }
         return "Step \(i + 1) of \(plan.count): \(plan[i].text)"
     }
 
@@ -553,11 +557,13 @@ private struct Messages: View {
                         case .steps(_, let steps): StepGroup(steps: steps)
                         }
                     }
-                    if chat.running {
+                    if chat.running && !hasLiveStep {
                         HStack(spacing: 8) {
                             TransitIndicator()
                             Text(working).font(.system(size: 13 * Theme.scale)).foregroundStyle(Theme.faint).lineLimit(1)
                         }
+                        .padding(.horizontal, 10).padding(.vertical, 6)
+                        .background(Capsule().fill(Theme.ink.opacity(0.04)))
                         .padding(.top, 2)
                     }
                     Color.clear.frame(height: 10).id("end")
@@ -576,6 +582,7 @@ private struct Messages: View {
                 }
             }
             .onChange(of: chat.items.last?.text) { scroller.followIfActive(proxy: scroll) }
+            .onChange(of: chat.items.last?.result) { scroller.followIfActive(proxy: scroll) }
             .onChange(of: chat.running) { _, isRunning in
                 if isRunning { scroller.followIfActive(proxy: scroll) }
             }
@@ -840,6 +847,96 @@ private struct StepGroup: View {
     }
 }
 
+/// Live, collapsible chain-of-thought reasoning card. Opens automatically while thinking and folds neatly once done.
+private struct ThinkingRow: View {
+    let item: ChatItem
+    @State private var open: Bool
+    @State private var hover = false
+
+    init(item: ChatItem) {
+        self.item = item
+        _open = State(initialValue: item.state == .running)
+    }
+
+    private var bodyText: String {
+        (item.result ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var previewLine: String {
+        let first = bodyText.split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .first { !$0.isEmpty } ?? ""
+        return first.count > 90 ? String(first.prefix(89)) + "…" : first
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Button { withAnimation(Motion.ease(0.14)) { open.toggle() } } label: {
+                HStack(spacing: 8) {
+                    Group {
+                        if item.state == .running {
+                            TransitIndicator(size: 12)
+                        } else {
+                            Image(systemName: "sparkles")
+                                .font(.system(size: 11.5 * Theme.scale, weight: .medium))
+                                .foregroundStyle(Theme.tan)
+                        }
+                    }
+                    .frame(width: 20)
+                    Text(item.state == .running ? "Thinking" : "Thought it through")
+                        .font(.system(size: 12.5 * Theme.scale, weight: .medium))
+                        .foregroundStyle(item.state == .running || hover ? Theme.text : Theme.dim)
+                    if !open, !previewLine.isEmpty {
+                        Text(previewLine)
+                            .font(.system(size: 12 * Theme.scale))
+                            .foregroundStyle(Theme.faint)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 8.5 * Theme.scale, weight: .bold))
+                        .foregroundStyle(Theme.faint)
+                        .rotationEffect(.degrees(open ? 90 : 0))
+                }
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.ink.opacity(hover || open ? 0.05 : 0.025)))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Theme.line.opacity(open ? 0.8 : 0.4)))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .onHover { hover = $0 }
+
+            if open, !bodyText.isEmpty {
+                ScrollView {
+                    Text(bodyText)
+                        .font(.system(size: 12.5 * Theme.scale))
+                        .foregroundStyle(Theme.dim)
+                        .lineSpacing(4)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(maxHeight: item.state == .running ? 200 : 320)
+                .padding(.horizontal, 12).padding(.vertical, 10)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.ink.opacity(0.03)))
+                .overlay(alignment: .leading) {
+                    RoundedRectangle(cornerRadius: 1).fill(Theme.tan.opacity(item.state == .running ? 0.8 : 0.35))
+                        .frame(width: 2)
+                        .padding(.vertical, 8)
+                }
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.line.opacity(0.6)))
+                .padding(.leading, 10)
+            }
+        }
+        .onChange(of: item.state) { _, newState in
+            if newState == .done {
+                withAnimation(Motion.ease(0.18)) { open = false }
+            } else if newState == .running {
+                withAnimation(Motion.ease(0.14)) { open = true }
+            }
+        }
+    }
+}
+
 /// One thing the agent did. Click it to see the tool, what it was given and what came back.
 private struct StepRow: View {
     let item: ChatItem
@@ -848,48 +945,167 @@ private struct StepRow: View {
 
     private var expandable: Bool { !item.details.isEmpty || !(item.result ?? "").isEmpty || !item.images.isEmpty }
 
+    /// Convert past-tense step descriptions ("Picked …", "Checked …") into active phrasing while running.
+    static func liveTitle(for text: String, running: Bool) -> String {
+        guard running else { return text }
+        let rewrites: [(String, String)] = [
+            ("Picked ", "Picking "),
+            ("Checked ", "Checking "),
+            ("Fetched ", "Fetching "),
+            ("Searched ", "Searching "),
+            ("Listed ", "Listing "),
+            ("Measured ", "Measuring "),
+            ("Saved ", "Saving "),
+            ("Revealed ", "Revealing "),
+            ("Wrote ", "Writing "),
+            ("Read ", "Reading "),
+            ("Ran ", "Running "),
+            ("Looked ", "Looking "),
+            ("Started ", "Starting "),
+            ("Opened ", "Opening "),
+            ("Built ", "Building "),
+            ("Folded ", "Folding "),
+            ("Plotted ", "Plotting "),
+            ("Computed ", "Computing "),
+            ("Screened ", "Screening "),
+            ("Estimated ", "Estimating "),
+            ("Propagated ", "Propagating "),
+            ("Evaluated ", "Evaluating "),
+        ]
+        for (past, active) in rewrites where text.hasPrefix(past) {
+            return active + text.dropFirst(past.count)
+        }
+        return text
+    }
+
+    private var parsedDetails: [(key: String, value: String)] {
+        item.details.compactMap { line in
+            guard let idx = line.firstIndex(of: ":") else { return nil }
+            let k = String(line[..<idx]).trimmingCharacters(in: .whitespaces)
+            let v = String(line[line.index(after: idx)...]).trimmingCharacters(in: .whitespaces)
+            return k.isEmpty ? nil : (k, v)
+        }
+    }
+
+    private var inlineSummary: String? {
+        guard !open, let first = parsedDetails.first else { return nil }
+        let s = "\(first.key): \(first.value)"
+        return s.count > 36 ? String(s.prefix(35)) + "…" : s
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Button { if expandable { open.toggle() } } label: {
+        if item.tool == "thinking" {
+            ThinkingRow(item: item)
+        } else {
+            toolBody
+        }
+    }
+
+    private var toolBody: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Button { if expandable { withAnimation(Motion.ease(0.14)) { open.toggle() } } } label: {
                 HStack(spacing: 8) {
                     Group {
-                        if item.state == .running { TransitIndicator(size: 12) } else { Glyph(name: item.icon, size: 13 * Theme.scale) }
+                        if item.state == .running {
+                            TransitIndicator(size: 12)
+                        } else {
+                            Glyph(name: item.icon, size: 13 * Theme.scale)
+                        }
                     }
-                    .frame(width: 22)
-                    Text(item.text).lineLimit(open ? 3 : 1).multilineTextAlignment(.leading)
+                    .frame(width: 20)
+                    Text(Self.liveTitle(for: item.text, running: item.state == .running))
+                        .font(.system(size: 13 * Theme.scale, weight: item.state == .running ? .medium : .regular))
+                        .lineLimit(open ? 3 : 1)
+                        .multilineTextAlignment(.leading)
+                    if let summary = inlineSummary {
+                        Text(summary)
+                            .font(.system(size: 11.5 * Theme.scale))
+                            .foregroundStyle(Theme.faint)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 8)
+                    if item.state == .running {
+                        Text("Running")
+                            .font(.system(size: 11 * Theme.scale, weight: .medium))
+                            .foregroundStyle(Theme.tan)
+                            .padding(.horizontal, 8).padding(.vertical, 2)
+                            .background(Capsule().fill(Theme.tan.opacity(0.14)))
+                    } else if item.state == .failed {
+                        Text("Failed")
+                            .font(.system(size: 11 * Theme.scale, weight: .medium))
+                            .foregroundStyle(Theme.amber)
+                            .padding(.horizontal, 8).padding(.vertical, 2)
+                            .background(Capsule().fill(Theme.amber.opacity(0.14)))
+                    }
                     if expandable {
-                        Image(systemName: "chevron.right").font(.system(size: 8.5 * Theme.scale, weight: .bold)).foregroundStyle(Theme.faint)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 8.5 * Theme.scale, weight: .bold))
+                            .foregroundStyle(Theme.faint)
                             .rotationEffect(.degrees(open ? 90 : 0))
                     }
-                    Spacer(minLength: 0)
                 }
-                .font(.system(size: 13 * Theme.scale))
-                .foregroundStyle(item.state == .failed ? Theme.amber : hover ? Theme.text : Theme.dim)
+                .foregroundStyle(item.state == .failed ? Theme.amber : (item.state == .running || hover) ? Theme.text : Theme.dim)
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.ink.opacity(hover || open || item.state == .running ? 0.045 : 0)))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .onHover { hover = $0 }
 
             if open {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 10) {
                     if let tool = item.tool {
-                        Text(tool).font(.system(size: 12 * Theme.scale, weight: .medium, design: .monospaced)).foregroundStyle(Theme.green)
+                        HStack(spacing: 8) {
+                            Text(tool)
+                                .font(.system(size: 11.5 * Theme.scale, weight: .medium, design: .monospaced))
+                                .foregroundStyle(Theme.dim)
+                                .padding(.horizontal, 8).padding(.vertical, 2)
+                                .background(Capsule().fill(Theme.ink.opacity(0.06)))
+                            Spacer(minLength: 0)
+                            Text(item.state == .running ? "In progress" : item.state == .failed ? "Failed" : "Completed")
+                                .font(.system(size: 11 * Theme.scale))
+                                .foregroundStyle(item.state == .failed ? Theme.amber : Theme.faint)
+                        }
                     }
-                    if !item.details.isEmpty {
-                        Text(item.details.joined(separator: "\n")).foregroundStyle(Theme.dim).lineLimit(14)
+                    if !parsedDetails.isEmpty {
+                        VStack(alignment: .leading, spacing: 4) {
+                            ForEach(Array(parsedDetails.enumerated()), id: \.offset) { _, pair in
+                                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                    Text(pair.key)
+                                        .font(.system(size: 11.5 * Theme.scale, weight: .medium))
+                                        .foregroundStyle(Theme.faint)
+                                    Text(pair.value)
+                                        .font(.system(size: 11.5 * Theme.scale, design: .monospaced))
+                                        .foregroundStyle(Theme.text)
+                                        .lineLimit(3)
+                                }
+                            }
+                        }
+                    } else if !item.details.isEmpty {
+                        Text(item.details.joined(separator: "\n"))
+                            .font(.system(size: 11.5 * Theme.scale, design: .monospaced))
+                            .foregroundStyle(Theme.dim)
+                            .lineLimit(12)
                     }
                     if let result = item.result, !result.isEmpty {
                         Hairline()
-                        Text(String(result.prefix(1400))).foregroundStyle(Theme.dim).lineLimit(18)
+                        ScrollView {
+                            Text(String(result.prefix(2400)))
+                                .font(.system(size: 11.5 * Theme.scale, design: .monospaced))
+                                .foregroundStyle(Theme.dim)
+                                .lineSpacing(2)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .frame(maxHeight: 220)
                     }
                     ForEach(item.images, id: \.self) { path in picture(path, height: 280) }
                 }
-                .font(.system(size: 11.5 * Theme.scale, design: .monospaced)).textSelection(.enabled)
+                .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .panel(padding: 12, radius: 10)
-                .padding(.leading, 26)   // aligns under an icon
+                .padding(.leading, 10)
             } else if item.showsImage, let path = item.images.first {
-                picture(path, height: 150).padding(.leading, 26)   // aligns under an icon
+                picture(path, height: 150).padding(.leading, 10)
             }
         }
     }
@@ -1067,13 +1283,26 @@ struct ModelControl: View {
     @EnvironmentObject var claude: ClaudeHarness
     @State private var open = false
 
+    private var onLocal: Bool { ModelInfo.viaLocalAPI(app.model?.id ?? "") }
+    private var onClaude: Bool { ModelInfo.viaClaudeHarness(app.model?.id ?? "") }
+
     var body: some View {
         Button { open = true } label: {
             HStack(spacing: 6) {
+                if onLocal {
+                    Image(systemName: "desktopcomputer")
+                        .font(.system(size: 11 * Theme.scale, weight: .medium))
+                        .foregroundStyle(Theme.tan)
+                }
                 Text(app.modelName).foregroundStyle(Theme.text).lineLimit(1).layoutPriority(1)
-                // Always show which official harness is active when both Codex and Claude Code are signed in.
-                if engine.account != nil && claude.loggedIn {
-                    Text(app.activeHarnessName).foregroundStyle(Theme.tan).lineLimit(1)
+                if onLocal {
+                    Text("Local").foregroundStyle(Theme.tan).lineLimit(1)
+                } else {
+                    // Show Codex label only when multiple providers are active and the model name does not already say it.
+                    let harnessCount = (engine.account != nil ? 1 : 0) + (claude.loggedIn ? 1 : 0) + (app.hasLocalModel ? 1 : 0)
+                    if harnessCount > 1, !onClaude {
+                        Text(app.activeHarnessName).foregroundStyle(Theme.tan).lineLimit(1)
+                    }
                 }
                 // The effort gives way first when the box is narrow, so the model's name stays whole.
                 if let effort = app.activeEffort { Text(Effort.label(effort)).foregroundStyle(Theme.faint).lineLimit(1) }
@@ -1457,7 +1686,8 @@ struct Composer: View {
                 TransitIndicator().padding(.trailing, 4).help("Reading the attachments")
             }
             let onClaude = ModelInfo.viaClaudeHarness(app.model?.id ?? "")
-            let activeLeft = onClaude ? claude.usageLeft : chat.usageLeft
+            let onLocal = ModelInfo.viaLocalAPI(app.model?.id ?? "")
+            let activeLeft = onLocal ? nil : (onClaude ? claude.usageLeft : chat.usageLeft)
             if let left = activeLeft {
                 // How much of the active harness's plan is left, as a dial in the box rather than a line under it.
                 Button { app.settingsSection = .account; app.show(.settings) } label: { UsageDial(left: left).frame(width: 30, height: 30).contentShape(Rectangle()) }

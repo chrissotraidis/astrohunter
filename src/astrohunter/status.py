@@ -24,15 +24,17 @@ ARCHIVE_PROBES: list[dict] = [
     {
         "name": "SIMBAD",
         "urls": [
-            "https://simbad.cds.unistra.fr/simbad/sim-tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=json&QUERY=SELECT%20TOP%201%20main_id%20FROM%20basic",
-            "https://simbad.cfa.harvard.edu/simbad/sim-tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=json&QUERY=SELECT%20TOP%201%20main_id%20FROM%20basic",
+            "https://simbad.cfa.harvard.edu/simbad/sim-tap/availability",
+            "https://simbad.idia.ac.za/simbad/sim-tap/availability",
+            "https://simbad.cds.unistra.fr/simbad/sim-tap/availability",
         ],
     },
     {
         "name": "VizieR (VSX / Gaia / EBs)",
         "urls": [
-            "https://vizier.cds.unistra.fr/viz-bin/asu-tsv?-source=B/vsx/vsx&-out.max=1",
             "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=B/vsx/vsx&-out.max=1",
+            "https://vizier.idia.ac.za/viz-bin/asu-tsv?-source=B/vsx/vsx&-out.max=1",
+            "https://vizier.cds.unistra.fr/viz-bin/asu-tsv?-source=B/vsx/vsx&-out.max=1",
         ],
     },
     {

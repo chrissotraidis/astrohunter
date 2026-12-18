@@ -5,7 +5,7 @@ description: Investigate public telescope data with the AstroHunter tools. Use w
 
 # Working in AstroHunter
 
-Work inside one project folder and pass its absolute path to every tool that takes a project. Each project is its own folder and git repository. Its `case/` folder is the record: the target, every observation with its file's SHA-256, every prediction (sealed when saved), every reveal and what it measured, every check, every second opinion and every decision. Read it first, through `reasons_for_target` and the case files, and build on it; do not redo what it holds unless you say why.
+Work inside one project folder and pass its absolute path to every tool that takes a project. Each project is its own folder and git repository. Its `case/` folder is the record: the target, every observation with its file's SHA-256, every prediction (sealed when saved), every reveal and what it measured, every check, every second opinion and every decision. Read it first, through `case_status` and `reasons_for_target` (or the case files), and build on it; do not redo what it holds unless you say why.
 
 Begin your first message in a project by saying, in a sentence or two, what the record shows is already done, and then what you will do now.
 

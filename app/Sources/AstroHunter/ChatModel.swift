@@ -128,8 +128,11 @@ final class ChatModel: ObservableObject {
 
     var engine: Engine?
     var claude: ClaudeHarness?
+    var local: LocalHarness?
     var claudeBinary: () -> String? = { nil }
     var toolsBinary: () -> String = { "" }
+    var agentBinary: () -> String = { "" }
+    var localBaseURL: () -> String = { "" }
     var pathEnv: () -> String = { "/usr/bin:/bin" }
     var instructions: () -> String = { "" }
     var model: () -> ModelInfo? = { nil }
@@ -138,6 +141,8 @@ final class ChatModel: ObservableObject {
     var effort: () -> String? = { nil }
 
     nonisolated static func isClaudeThread(_ id: String) -> Bool { id.hasPrefix("claude-") }
+    nonisolated static func isLocalThread(_ id: String) -> Bool { id.hasPrefix("local-") }
+    nonisolated static func isExternalThread(_ id: String) -> Bool { isClaudeThread(id) || isLocalThread(id) }
     /// Called for a chat that has no name yet, with the text it began with.
     var onUntitled: ((String, String) -> Void)?
     var onToolFinished: ((String, JSON) -> Void)?
@@ -208,6 +213,7 @@ final class ChatModel: ObservableObject {
 
     private var refreshTask: Task<Void, Never>?
     private var pendingDeltas: [String: String] = [:]
+    private var pendingReasoningDeltas: [String: String] = [:]
     private var deltaFlushTask: Task<Void, Never>?
     private var lastDeltaFlush: Date = .distantPast
     /// Diagnostic counter incremented each time batched streaming deltas publish to `items`.
@@ -218,9 +224,11 @@ final class ChatModel: ObservableObject {
     func flushPendingDeltas() {
         deltaFlushTask?.cancel()
         deltaFlushTask = nil
-        guard !pendingDeltas.isEmpty else { return }
+        guard !pendingDeltas.isEmpty || !pendingReasoningDeltas.isEmpty else { return }
         let batch = pendingDeltas
+        let rBatch = pendingReasoningDeltas
         pendingDeltas.removeAll(keepingCapacity: true)
+        pendingReasoningDeltas.removeAll(keepingCapacity: true)
         for (id, chunk) in batch where !chunk.isEmpty {
             if let i = items.lastIndex(where: { $0.id == id }) {
                 items[i].text += chunk
@@ -228,8 +236,45 @@ final class ChatModel: ObservableObject {
                 items.append(ChatItem(id: id, kind: .agent, text: chunk))
             }
         }
+        for (id, chunk) in rBatch where !chunk.isEmpty {
+            if let i = items.lastIndex(where: { $0.id == id }) {
+                items[i].result = (items[i].result ?? "") + chunk
+            } else {
+                var s = ChatItem(id: id, kind: .step, text: "Thinking", icon: "sparkles", state: .running)
+                s.tool = "thinking"
+                s.result = chunk
+                items.append(s)
+            }
+        }
         lastDeltaFlush = Date()
         deltaPublishCount += 1
+    }
+
+    private func enqueueReasoningDelta(itemID: String, delta: String) {
+        guard !delta.isEmpty else { return }
+        let now = Date()
+        if pendingDeltas.isEmpty && pendingReasoningDeltas.isEmpty && now.timeIntervalSince(lastDeltaFlush) >= deltaBatchInterval {
+            if let i = items.lastIndex(where: { $0.id == itemID }) {
+                items[i].result = (items[i].result ?? "") + delta
+            } else {
+                var s = ChatItem(id: itemID, kind: .step, text: "Thinking", icon: "sparkles", state: .running)
+                s.tool = "thinking"
+                s.result = delta
+                items.append(s)
+            }
+            lastDeltaFlush = now
+            deltaPublishCount += 1
+            return
+        }
+        pendingReasoningDeltas[itemID, default: ""] += delta
+        if deltaFlushTask == nil {
+            let delay = max(0.005, deltaBatchInterval - now.timeIntervalSince(lastDeltaFlush))
+            deltaFlushTask = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(delay))
+                guard !Task.isCancelled else { return }
+                self?.flushPendingDeltas()
+            }
+        }
     }
 
     private func enqueueDelta(itemID: String, delta: String) {
@@ -302,10 +347,10 @@ final class ChatModel: ObservableObject {
         return missing + fresh
     }
 
-    /// The chats stored for a folder across both official harnesses (Codex and Claude Code).
+    /// The chats stored for a folder across all harnesses (Codex, Claude Code, and local server).
     private func list(_ cwd: String?) async -> [ChatThread]? {
         guard let cwd else { return nil }
-        var out: [ChatThread] = claude?.listThreads(cwd: cwd) ?? []
+        var out: [ChatThread] = (claude?.listThreads(cwd: cwd) ?? []) + (local?.listThreads(cwd: cwd) ?? [])
         if let engine, engine.ready, let listed = try? await engine.request("thread/list", ["cwd": cwd, "limit": 40]) {
             // A chat taken back to an earlier message can be listed twice; it is one chat.
             var seen = Set<String>()
@@ -327,6 +372,8 @@ final class ChatModel: ObservableObject {
         guard !name.isEmpty else { return }
         if Self.isClaudeThread(id) {
             claude?.rename(threadID: id, to: name)
+        } else if Self.isLocalThread(id) {
+            local?.rename(threadID: id, to: name)
         } else if let engine {
             _ = try? await engine.request("thread/name/set", ["threadId": id, "name": name])
         }
@@ -359,9 +406,11 @@ final class ChatModel: ObservableObject {
         if let previous = active, !items.isEmpty { remember(previous, items) }
         dropExample()
         active = thread.id
-        if Self.isClaudeThread(thread.id) {
+        if Self.isClaudeThread(thread.id) || Self.isLocalThread(thread.id) {
             if live[thread.id] != nil, let cached = shown[thread.id], !cached.isEmpty {
                 items = cached
+            } else if Self.isLocalThread(thread.id) {
+                items = local?.readItems(threadID: thread.id) ?? shown[thread.id] ?? []
             } else {
                 items = claude?.readItems(threadID: thread.id) ?? shown[thread.id] ?? []
             }
@@ -459,6 +508,8 @@ final class ChatModel: ObservableObject {
         guard !name.isEmpty else { return }
         if Self.isClaudeThread(thread.id) {
             claude?.rename(threadID: thread.id, to: name)
+        } else if Self.isLocalThread(thread.id) {
+            local?.rename(threadID: thread.id, to: name)
         } else if let engine {
             _ = try? await engine.request("thread/name/set", ["threadId": thread.id, "name": name])
         }
@@ -507,6 +558,20 @@ final class ChatModel: ObservableObject {
             note("This is a copy of the chat. What you do here leaves the original as it was.")
             return
         }
+        if Self.isLocalThread(active) {
+            let title = "Copy of " + ((threads + generalThreads).first { $0.id == active }?.title ?? "chat")
+            guard let copied = local?.duplicate(threadID: active, title: title) else {
+                note("Could not copy the chat.")
+                return
+            }
+            let copy = ChatThread(id: copied.id, title: copied.title, named: true)
+            startedHere.insert(copied.id)
+            if project == nil { generalThreads.insert(copy, at: 0) } else { threads.insert(copy, at: 0) }
+            remember()
+            await select(copy)
+            note("This is a copy of the chat. What you do here leaves the original as it was.")
+            return
+        }
         guard let engine else { return }
         do {
             var params: JSON = ["threadId": active]
@@ -539,6 +604,20 @@ final class ChatModel: ObservableObject {
         if Self.isClaudeThread(id) {
             guard let movedStored = claude?.move(threadID: id, toCwd: path, title: title) else {
                 throw EngineError(message: "The Claude chat could not be moved.")
+            }
+            let moved = ChatThread(id: movedStored.id, title: movedStored.title, named: true)
+            generalThreads.removeAll { $0.id == id }
+            startedHere.insert(moved.id)
+            self.moved[path, default: []].insert(moved, at: 0)
+            known[path] = [moved] + (known[path] ?? []).filter { $0.id != moved.id }
+            if project == path { threads = known[path] ?? [] }
+            if active == id { newChat() }
+            remember()
+            return moved
+        }
+        if Self.isLocalThread(id) {
+            guard let movedStored = local?.move(threadID: id, toCwd: path, title: title) else {
+                throw EngineError(message: "The local chat could not be moved.")
             }
             let moved = ChatThread(id: movedStored.id, title: movedStored.title, named: true)
             generalThreads.removeAll { $0.id == id }
@@ -599,6 +678,11 @@ final class ChatModel: ObservableObject {
             items = claude?.readItems(threadID: active) ?? []
             return text
         }
+        if Self.isLocalThread(active) {
+            guard let text = local?.undoLastTurn(threadID: active) else { return nil }
+            items = local?.readItems(threadID: active) ?? []
+            return text
+        }
         guard let engine else { return nil }
         let lastMessage = items.last { $0.kind == .user }
         let last = lastMessage.map { $0.result ?? $0.text }
@@ -636,6 +720,10 @@ final class ChatModel: ObservableObject {
             note("Claude Code manages its own context window automatically as the chat grows.")
             return
         }
+        if Self.isLocalThread(active) {
+            note("Start a new chat when you want a fresh context window on your local server.")
+            return
+        }
         guard let engine else { return }
         do {
             try await resume(active)
@@ -652,8 +740,9 @@ final class ChatModel: ObservableObject {
         let objective = objective.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !objective.isEmpty else { return }
         let selectedForGoal = modelID() ?? engine?.defaultModel ?? ""
-        // Interactive whole searches on Claude Code run as a standard Claude Code turn (native multi-step tool loop).
-        if deadline == nil, ModelInfo.viaClaudeHarness(selectedForGoal) || (active.map(Self.isClaudeThread) == true) {
+        // Interactive whole searches on Claude Code or a local server run as a native multi-step tool loop.
+        if deadline == nil, ModelInfo.viaClaudeHarness(selectedForGoal) || ModelInfo.viaLocalAPI(selectedForGoal)
+            || (active.map(Self.isExternalThread) == true) {
             await send(objective, title: title)
             return
         }
@@ -746,6 +835,23 @@ final class ChatModel: ObservableObject {
                 claudeHits.append(Found(thread: ChatThread(id: t.id, title: t.title, named: t.named), folder: t.cwd, snippet: snippet))
             }
         }
+        if let local {
+            for t in local.loadStore() where !t.archived && folders.contains(t.cwd) {
+                let messages = ([t.title] + t.messages.map(\.text)).filter { !$0.isEmpty }
+                let all = messages.joined(separator: "\n").lowercased()
+                guard words.allSatisfy({ all.contains($0) }) else { continue }
+                let hit = messages.first { m in words.contains { m.lowercased().contains($0) } } ?? t.title
+                let snippet: String
+                if let r = hit.lowercased().range(of: words[0]) {
+                    let start = hit.index(r.lowerBound, offsetBy: -60, limitedBy: hit.startIndex) ?? hit.startIndex
+                    let end = hit.index(r.upperBound, offsetBy: 100, limitedBy: hit.endIndex) ?? hit.endIndex
+                    snippet = (start > hit.startIndex ? "…" : "") + hit[start..<end].replacingOccurrences(of: "\n", with: " ") + (end < hit.endIndex ? "…" : "")
+                } else {
+                    snippet = String(hit.prefix(160))
+                }
+                claudeHits.append(Found(thread: ChatThread(id: t.id, title: t.title, named: t.named), folder: t.cwd, snippet: snippet))
+            }
+        }
         guard let engine, engine.ready else { return claudeHits }
         if library.isEmpty {
             library = await withTaskGroup(of: [(found: Found, path: String)].self) { group in
@@ -806,6 +912,11 @@ final class ChatModel: ObservableObject {
                 out += claude.listThreads(cwd: folder, archived: true).map { Found(thread: $0, folder: folder, snippet: "") }
             }
         }
+        if let local {
+            for folder in folders {
+                out += local.listThreads(cwd: folder, archived: true).map { Found(thread: $0, folder: folder, snippet: "") }
+            }
+        }
         if let engine, engine.ready {
             for folder in folders {
                 guard let listed = try? await engine.request("thread/list", ["cwd": folder, "archived": true, "limit": 40]) else { continue }
@@ -828,6 +939,8 @@ final class ChatModel: ObservableObject {
     func unarchive(_ found: Found) async -> Bool {
         if Self.isClaudeThread(found.thread.id) {
             claude?.setArchived(threadID: found.thread.id, archived: false)
+        } else if Self.isLocalThread(found.thread.id) {
+            local?.setArchived(threadID: found.thread.id, archived: false)
         } else {
             guard let engine, (try? await engine.request("thread/unarchive", ["threadId": found.thread.id])) != nil else { return false }
         }
@@ -843,6 +956,8 @@ final class ChatModel: ObservableObject {
     func archive(_ thread: ChatThread) async {
         if Self.isClaudeThread(thread.id) {
             claude?.setArchived(threadID: thread.id, archived: true)
+        } else if Self.isLocalThread(thread.id) {
+            local?.setArchived(threadID: thread.id, archived: true)
         } else if let engine {
             _ = try? await engine.request("thread/archive", ["threadId": thread.id])
         }
@@ -867,7 +982,8 @@ final class ChatModel: ObservableObject {
         let sendProject = project
         let chosenModel = targetThreadAtStart.flatMap({ timed.model(for: $0) }) ?? modelID() ?? engine?.defaultModel ?? ""
         let useClaude = targetThreadAtStart.map(Self.isClaudeThread) ?? ModelInfo.viaClaudeHarness(chosenModel)
-        if !useClaude, engine == nil { return }
+        let useLocal = targetThreadAtStart.map(Self.isLocalThread) ?? ModelInfo.viaLocalAPI(chosenModel)
+        if !useClaude, !useLocal, engine == nil { return }
         let title = targetThreadAtStart == nil ? title.map(fresh) : title
         let sending = attachments
         attachments = []
@@ -930,6 +1046,36 @@ final class ChatModel: ObservableObject {
             return
         }
 
+        if useLocal {
+            let bin = agentBinary()
+            let base = localBaseURL()
+            guard let local, !bin.isEmpty, FileManager.default.isExecutableFile(atPath: bin), !base.isEmpty else {
+                if active == targetThreadAtStart {
+                    items.append(problem("Local model is not ready. Check Settings, Account and models (Local model) and Tools."))
+                }
+                return
+            }
+            let localModel = ModelInfo.viaLocalAPI(chosenModel) ? chosenModel : (local.thread(id: targetThreadAtStart ?? "")?.model ?? chosenModel)
+            var resolvedThreadID = targetThreadAtStart
+            if resolvedThreadID == nil {
+                let stored = local.createThread(cwd: sendScope, title: title ?? String((text.isEmpty ? sending.first?.name ?? "Chat" : text).prefix(80)), named: title != nil, model: localModel)
+                resolvedThreadID = stored.id
+                if active == nil && project == sendProject { active = stored.id }
+                startedHere.insert(stored.id)
+                let new = ChatThread(id: stored.id, title: stored.title, named: stored.named)
+                if sendProject == nil { generalThreads.insert(new, at: 0) } else if project == sendProject { threads.insert(new, at: 0) }
+                remember()
+            }
+            guard let threadID = resolvedThreadID else { return }
+            if active == threadID { running = true }
+            local.sendTurn(
+                threadID: threadID, cwd: sendScope, model: localModel, effort: effort() ?? model()?.defaultEffort,
+                instructions: instructions(), text: full, imagePaths: imagePaths,
+                agentBinary: bin, localBaseURL: base, pathEnv: pathEnv()
+            )
+            return
+        }
+
         guard let engine else { return }
         var resolvedThreadID = targetThreadAtStart
 
@@ -973,6 +1119,10 @@ final class ChatModel: ObservableObject {
             claude?.interrupt(active)
             return
         }
+        if Self.isLocalThread(active) {
+            local?.interrupt(active)
+            return
+        }
         guard let engine, let turn else { return }
         timed.remove(active)
         // A chat with a goal would start its next turn on its own, so pause the goal first.
@@ -988,6 +1138,11 @@ final class ChatModel: ObservableObject {
             claude?.interrupt(active)
             return
         }
+        if Self.isLocalThread(active) {
+            stoppedByPerson.insert(active)
+            local?.interrupt(active)
+            return
+        }
         guard let engine else { return }
         stoppedByPerson.insert(active)
         timed.remove(active)
@@ -1001,6 +1156,10 @@ final class ChatModel: ObservableObject {
         stoppedByPerson.insert(thread)
         if Self.isClaudeThread(thread) {
             claude?.interrupt(thread)
+            return
+        }
+        if Self.isLocalThread(thread) {
+            local?.interrupt(thread)
             return
         }
         guard let engine else { return }
@@ -1019,17 +1178,17 @@ final class ChatModel: ObservableObject {
         for thread in Set(live.keys).union(goals).union(timed.threadIDs) { await stop(chat: thread) }
     }
 
-    /// Clear Codex-specific live/resumed state when the Codex engine stops or crashes (leaving Claude threads intact).
+    /// Clear Codex-specific live/resumed state when the Codex engine stops or crashes (leaving Claude and local threads intact).
     func handleCodexEnded() {
         flushPendingDeltas()
         resumed.removeAll()
-        for id in Array(live.keys) where !Self.isClaudeThread(id) {
+        for id in Array(live.keys) where !Self.isExternalThread(id) {
             live.removeValue(forKey: id)
         }
-        for id in Array(goals) where !Self.isClaudeThread(id) {
+        for id in Array(goals) where !Self.isExternalThread(id) {
             goals.remove(id)
         }
-        if let active, !Self.isClaudeThread(active) {
+        if let active, !Self.isExternalThread(active) {
             running = false
             turn = nil
         }
@@ -1141,6 +1300,19 @@ final class ChatModel: ObservableObject {
                         }
                         shown[thread] = bg
                     }
+                case "item/reasoning/delta", "item/reasoning/summaryTextDelta":
+                    if let id = params["itemId"] as? String {
+                        let delta = params["delta"] as? String ?? ""
+                        if let i = bg.lastIndex(where: { $0.id == id }) {
+                            bg[i].result = (bg[i].result ?? "") + delta
+                        } else if !delta.isEmpty {
+                            var s = ChatItem(id: id, kind: .step, text: "Thinking", icon: "sparkles", state: .running)
+                            s.tool = "thinking"
+                            s.result = delta
+                            bg.append(s)
+                        }
+                        shown[thread] = bg
+                    }
                 case "item/completed":
                     if let raw = params["item"] as? JSON, raw["type"] as? String != "userMessage" {
                         if var done = item(from: raw, finished: true) {
@@ -1174,6 +1346,9 @@ final class ChatModel: ObservableObject {
         case "item/agentMessage/delta":
             guard let id = params["itemId"] as? String else { return }
             enqueueDelta(itemID: id, delta: params["delta"] as? String ?? "")
+        case "item/reasoning/delta", "item/reasoning/summaryTextDelta":
+            guard let id = params["itemId"] as? String else { return }
+            enqueueReasoningDelta(itemID: id, delta: params["delta"] as? String ?? "")
         case "item/completed":
             flushPendingDeltas()
             guard let raw = params["item"] as? JSON, raw["type"] as? String != "userMessage" else { return }
@@ -1270,8 +1445,8 @@ final class ChatModel: ObservableObject {
             return ChatItem(id: id, kind: .agent, text: raw["text"] as? String ?? "")
         case "reasoning":
             let summary = (raw["summary"] as? [String] ?? []).joined(separator: "\n\n").trimmingCharacters(in: .whitespacesAndNewlines)
-            guard finished, !summary.isEmpty else { return nil }
-            var s = step("brain", "Thought it through", tool: "thinking")
+            if finished, summary.isEmpty { return nil }
+            var s = step("sparkles", finished ? "Thought it through" : "Thinking", tool: "thinking")
             s.result = summary
             return s
         case "mcpToolCall":
