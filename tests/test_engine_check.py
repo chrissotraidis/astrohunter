@@ -100,6 +100,12 @@ def test_codex_home_sanitizes_config_and_strips_proxies(tmp_path, monkeypatch):
                 'openai_base_url = "http://127.0.0.1:10100/v1"',
                 'model_catalog_json = "opencodex-catalog.json"',
                 'model_reasoning_effort = "medium"',
+                'sandbox_mode = "danger-full-access"',
+                'approval_policy = "on-request"',
+                'default_permissions = "custom"',
+                "",
+                "[permissions.custom]",
+                'extends = ":danger-full-access"',
                 "",
                 "[model_providers.opencodex]",
                 'base_url = "http://localhost:10100/v1"',
@@ -131,5 +137,18 @@ def test_codex_home_sanitizes_config_and_strips_proxies(tmp_path, monkeypatch):
     assert "[features]" in written and "memories = false" in written
     assert "[plugins.astrohunter]" in written and "enabled = true" in written
     assert 'inherit = "core"' in written
-    for forbidden in ("opencodex", "127.0.0.1", "localhost", "10100", "[model_providers", "[profiles", "base_url", "catalog_json"):
+    for forbidden in (
+        "opencodex",
+        "127.0.0.1",
+        "localhost",
+        "10100",
+        "[model_providers",
+        "[profiles",
+        "base_url",
+        "catalog_json",
+        "sandbox_mode",
+        "approval_policy",
+        "default_permissions",
+        "[permissions",
+    ):
         assert forbidden not in written.lower()

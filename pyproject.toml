@@ -1,6 +1,6 @@
 [project]
 name = "astrohunter"
-version = "0.6.0"
+version = "0.7.0"
 description = "Astronomy verification and discovery workbench for agent harnesses: TESS, NEOWISE, Roman WFI, SPHEREx, Gaia DR3/DR4, Pan-STARRS1, DECam/NSC, DESI, LoTSS/RACS, sealed predictions, G1-G8 verification gates, and human-gated draft writers."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -20,7 +20,7 @@ dependencies = [
     "scipy",
     "pillow",
     "httpx",
-    "pypdf>=7.0.1",
+    "pypdf>=7.2.0",
     "pypdfium2>=4.30,<6",
     "astropy>=7",
     "astro-datalab==2.24.0 ; python_full_version >= '3.12'",

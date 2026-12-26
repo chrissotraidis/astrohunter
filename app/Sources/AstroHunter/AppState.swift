@@ -294,7 +294,9 @@ final class AppState: ObservableObject {
         Task { @MainActor in
             var startedThread: String?
             do {
-                let started = try await engine.request("thread/start", ["ephemeral": true, "approvalPolicy": "never", "sandbox": "read-only", "model": id])
+                var params: JSON = ["cwd": Paths.general.path, "ephemeral": true, "approvalPolicy": "never", "model": id]
+                params.merge(engine.sandboxParams(readOnly: true)) { _, new in new }
+                let started = try await engine.request("thread/start", params)
                 guard let thread = (started["thread"] as? JSON)?["id"] as? String else { throw EngineError(message: "No chat was created.") }
                 startedThread = thread
                 checkJobs[thread] = id
@@ -1270,9 +1272,11 @@ final class AppState: ObservableObject {
                 return
             }
             do {
-                let started = try await engine.request("thread/start", [
-                    "cwd": Paths.support.path, "ephemeral": true, "approvalPolicy": "never", "sandbox": "read-only", "model": model.id,
-                ])
+                var titleParams: JSON = [
+                    "cwd": Paths.general.path, "ephemeral": true, "approvalPolicy": "never", "model": model.id,
+                ]
+                titleParams.merge(engine.sandboxParams(readOnly: true)) { _, new in new }
+                let started = try await engine.request("thread/start", titleParams)
                 guard let id = (started["thread"] as? JSON)?["id"] as? String else { throw EngineError(message: "No chat was created.") }
                 startedID = id
                 titleJobs[id] = job.chat

@@ -383,6 +383,8 @@ final class LocalHarness: ObservableObject {
         p.currentDirectoryURL = URL(fileURLWithPath: cwd)
         var env = ProcessInfo.processInfo.environment
         if !pathEnv.isEmpty { env["PATH"] = pathEnv }
+        env.removeValue(forKey: "OPENAI_BASE_URL")
+        env.removeValue(forKey: "ANTHROPIC_BASE_URL")
         env["PYTHONUNBUFFERED"] = "1"
         env["ASTROHUNTER_PROJECTS_HOME"] = Paths.projectsHome.path
         env["ASTROHUNTER_GITHUB_HOME"] = Paths.githubHome.path

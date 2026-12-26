@@ -48,7 +48,7 @@ Requires **macOS 14 or later on Apple silicon** (M1 or newer) and a ChatGPT (Cod
 
 1. Open the [latest release](https://github.com/chrissotraidis/astrohunter/releases/latest) and download `AstroHunter-*.dmg`.
 2. Open the disk image and drag **AstroHunter** into **Applications**.
-3. Launch **AstroHunter** (Apple-notarized and signed). On first start it prepares the local tools and lets you sign in with ChatGPT, an OpenAI API key, or Claude Code directly inside the app (with optional Anthropic API or local Ollama/LM Studio/MLX models for chats and second opinions, plus a configurable API spend cap).
+3. Launch **AstroHunter** (Apple-notarized and signed). On first start it prepares the local tools and lets you sign in with ChatGPT, an OpenAI API key, or Claude Code directly inside the app; in **Settings -> Account and models**, you can also configure a local OpenAI-compatible model (such as Tyche-1 via Ollama, LM Studio, or MLX) for main chats and second opinions at $0 API cost, add an optional Anthropic API key, or set a per-project API spend cap. See [local model setup](docs/REFERENCE.md#local-models-tyche-1-ollama-lm-studio-mlx).
 
 <details>
 <summary><b>Build from source (Mac) or try the Windows preview</b></summary>
@@ -104,11 +104,12 @@ These rules live in the Python tools, so they hold whichever model is running:
 - **No double-counting.** SPOC and QLP reductions of the same TESS sector count as one observation.
 - **Independent second opinion.** A different model reviews the same evidence packet without seeing the first model's answer.
 - **Nothing is called a discovery, and a person decides.** AstroHunter never submits anything externally and keeps every file with its SHA-256 so any case replays offline.
+- **Confined to the project folder.** Codex permission profiles and Claude Code `--restricted` confine agent reads and writes to the open project folder; AstroHunter never needs Desktop, Documents, Music, Pictures, or iCloud Drive (see [SECURITY.md](SECURITY.md)).
 
 > [!NOTE]
 > AstroHunter cannot confirm a planet or brown dwarf -- that requires telescope follow-up. On 13 December 2026, **Test it blind** recovered **7 of 8** known signals (`missed 0/8`), promoted **0 of 3** negative controls, and abstained on **4 of 12** cases (including the 500 ppm noise-floor injection).
 
-See [docs/REFERENCE.md](docs/REFERENCE.md) for the project folder layout, all 15 open data archives, CSV mark formats, FAQ, and troubleshooting.
+See [docs/REFERENCE.md](docs/REFERENCE.md) for local model setup (including Tyche-1), the project folder layout, all 15 open data archives, CSV mark formats, FAQ, and troubleshooting.
 
 ## Community and help
 

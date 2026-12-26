@@ -77,22 +77,43 @@ Run `uv run pytest -m live` for live archive controls and `uv run python scripts
 
 Please cite the archives and missions whose data you use. Each project's `notes/` lists them.
 
+## Local models (Tyche-1, Ollama, LM Studio, MLX)
+
+AstroHunter runs local OpenAI-compatible models on your Mac for both **main chats** (with all 91 shared MCP tools) and **second opinions**, at **$0 API cost**.
+
+1. Start your local OpenAI-compatible server (for example, Ollama serving `tyche-1:latest` at `http://127.0.0.1:11434/v1`, or LM Studio / MLX on loopback).
+2. In AstroHunter, open **Settings -> Account and models -> Local model** and click **Set up**.
+3. Enter the loopback base URL (such as `http://127.0.0.1:11434/v1`) and model name (such as `tyche-1:latest`), then click **Save**.
+4. Click **Use for chats** to run interactive searches with it, **Use for opinions** to use it for independent second opinions, or choose it directly from the chat composer pill (for example `tyche-1 · Local · Low`).
+
+- **Reasoning effort & live thinking:** Local models support `minimal`, `low` (recommended default for models such as Tyche-1), `medium`, and `high` reasoning effort. While a reasoning model works, chat streams a collapsible **Thinking** row that folds automatically when the reply arrives.
+- **Safety & local storage:** Only loopback addresses (`127.0.0.1`, `localhost`, `::1`; port `10100` blocked) are accepted. Local chat threads are stored in `~/Library/Application Support/AstroHunter/Local/threads.json`.
+- **CLI usage:** Run the same local model from a terminal with `ASTROHUNTER_LOCAL_URL=http://127.0.0.1:11434/v1 uv run astrohunter-agent --model local/tyche-1:latest "Check TIC 1504460"`.
+
 ## Frequently asked questions
 
 **Do I need to know astronomy?**
 No. **Toolbox -> Start here** walks through real data one step at a time, explains each term where it first appears, and lets you practice spotting dips before searching on your own.
 
 **What does it cost?**
-The app and telescope data are free. Interactive searches run on your own ChatGPT (Codex) or Claude (Claude Code) account. Direct second opinions and unattended multi-hour runs use an OpenAI API key, an Anthropic API key, or a local vision server on your Mac ($0 API cost). You can set a per-project API spend cap (default $5) in **Settings -> Account and models**.
+The app and telescope data are free. Interactive searches run on your own ChatGPT (Codex) account, Claude (Claude Code) account, or a local OpenAI-compatible model on your Mac (such as Tyche-1 via Ollama, LM Studio, or MLX, at $0 API cost). Direct second opinions and unattended multi-hour runs use an OpenAI API key, an Anthropic API key, or a local server on your Mac ($0 API cost). You can set a per-project API spend cap (default $5) in **Settings -> Account and models**.
 
 **Which models can I use?**
-Any official OpenAI model through Codex, Claude Sonnet/Haiku/Opus through Anthropic's official Claude Code harness, or direct OpenAI / Anthropic APIs and loopback local vision servers (Ollama, LM Studio, MLX) for second opinions. No third-party proxies are used, and second opinions always come from a different model.
+Any official OpenAI model through Codex, Claude Sonnet/Haiku/Opus through Anthropic's official Claude Code harness, or a loopback local OpenAI-compatible server (Ollama, LM Studio, MLX -- including reasoning models such as Tyche-1) for both main chats and second opinions, plus direct OpenAI / Anthropic APIs for second opinions and CLI runs. No third-party proxies are used, and second opinions should come from a different model than the agent.
 
 **Where are my projects and how much disk space do they use?**
 Each project lives in `~/AstroHunter` (changeable in **Settings -> Data and keys**). A TESS star with pixel files uses roughly 100 MB, mostly in `data/archive/`.
 
+**What files can the AI agent access? Does AstroHunter need Desktop, Music, or iCloud Drive?**
+No. AstroHunter does not need access to your Desktop, Documents, Music, Pictures, or iCloud Drive. If macOS ever asks for permission to one of those folders, click **Don't Allow** (unless you just picked a CSV or project folder stored there).
+
+- **Codex** runs with `approvalPolicy: "never"`, `features.shell_snapshot=false`, and named permission profiles (`astrohunter` / `astrohunter_readonly`) that deny reads and writes across your home folder outside the active project directory (kernel-enforced by macOS Seatbelt). Older Codex versions without permission profiles fall back to legacy `workspace-write`, which blocks writes outside the project folder but allows reads; updating Codex restores full read confinement.
+- **Claude Code** runs in `--restricted` mode with read-only file tools (`Read`, `Glob`, `Grep`) confined to the project folder and no shell or file-writing tools.
+- **Local models** (`LocalHarness` / `astrohunter-agent`) expose only AstroHunter's 91 shared MCP tools with no shell or generic filesystem tools.
+- **Local tools** (`astrohunter-tools`) access your project folder, download cache, and `keys.json`. See [SECURITY.md](../SECURITY.md) for full details.
+
 **Does it work offline?**
-Once a project's files are downloaded, yes: light curves, pixels, blinks, and records all work offline. Downloading new observations, catalogue checks, sky images, and AI turns need internet access.
+Once a project's files are downloaded, yes: light curves, pixels, blinks, and records all work offline, and AI turns also work offline when using a local model (such as Tyche-1 via Ollama, LM Studio, or MLX). Downloading new observations, catalogue checks, sky images, and cloud AI turns need internet access.
 
 **Can someone else verify my work?**
 Yes. Share the project folder or use **Data -> Export project** for a zip containing the archive files. Anyone can open it in AstroHunter and replay the sealed predictions, reveals, checksums, and checks offline.
@@ -112,7 +133,7 @@ Yes. Share the project folder or use **Data -> Export project** for a zip contai
 
 ~~~mermaid
 flowchart LR
-  App["AstroHunter.app<br/>SwiftUI, app/"] --> Harness["Codex or Claude Code<br/>your model"]
+  App["AstroHunter.app<br/>SwiftUI, app/"] --> Harness["Codex, Claude Code,<br/>or local server"]
   App -- "direct MCP" --> Tools
   Harness -- MCP --> Tools["astrohunter-tools<br/>Python, src/astrohunter/"]
   Tools --> Archives["MAST · IRSA · VizieR · SIMBAD<br/>ExoFOP · SkyBoT · arXiv"]
@@ -120,7 +141,7 @@ flowchart LR
 ~~~
 
 - **MCP server (`uv run astrohunter-tools`):** Exposes **91 shared tools** (including `case_status`, pre-project `whats_known` dossiers, spoiler guards, coverage-filtered `two_dip_orbits` and `sector_test_plan`, dip previews, orbit timelines, Gaia/TESS-grid sky cutouts, local null-result index, G1-G8 verification gates, paired controls, Roman WFI, SPHEREx, Gaia DR3/DR4, PS1, DECam/NSC, DESI DR1, LoTSS/RACS, and local draft writers). Ten desktop-only actions (decisions, second opinions, blind review) stay outside the shared list. Search all 91 tools in **Settings -> Tools**.
-- **Standalone CLI agent:** `uv run astrohunter-agent --model openai/gpt-6-luna "Check TIC 1504460"` runs the same shared tools over official OpenAI, Anthropic, or local APIs with spend caps. Agent instructions live in [skills/astrohunter/SKILL.md](../skills/astrohunter/SKILL.md).
+- **Standalone CLI agent:** `uv run astrohunter-agent --model openai/gpt-6-luna "Check TIC 1504460"` (or `--model local/tyche-1:latest` with `ASTROHUNTER_LOCAL_URL` set) runs the same shared tools over official OpenAI, Anthropic, or local OpenAI-compatible APIs with spend caps. Agent instructions live in [skills/astrohunter/SKILL.md](../skills/astrohunter/SKILL.md).
 - **Optional science packages:** Isolated environments for KBMOD, HelioLinC, LEO-Vetter, TRICERATOPS, TLS, Photutils, `adam_core`, and IRSA Parquet inspection are documented in [docs/SCIENCE.md](SCIENCE.md).
 - **Windows x64 preview:** Build an unsigned portable Python/Tk ZIP with `uv run python windows/package.py` or run from source. See [windows/README.md](../windows/README.md).
 - **Research replay:** Original replay code is in [research/](../research) (`uv run --python 3.11 --with numpy==2.4.6 --with astropy==8.0.3 python research/window_check.py --cache .cache/tess`).

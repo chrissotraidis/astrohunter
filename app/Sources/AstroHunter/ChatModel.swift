@@ -1208,10 +1208,10 @@ final class ChatModel: ObservableObject {
         var settings: JSON = [
             "cwd": scope,
             "approvalPolicy": "never",
-            "sandbox": "workspace-write",
             "serviceName": "AstroHunter",
             "developerInstructions": instructions(),
         ]
+        settings.merge(engine?.sandboxParams(readOnly: false) ?? ["sandbox": "workspace-write"]) { _, new in new }
         if let model = modelID() { settings["model"] = model }
         return settings.merging(extra) { _, new in new }
     }

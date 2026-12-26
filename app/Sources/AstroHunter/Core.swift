@@ -379,7 +379,7 @@ enum Paths {
                 out.append(line)
             } else {
                 let key = lower.split(separator: "=", maxSplits: 1).first?.trimmingCharacters(in: .whitespaces) ?? ""
-                let blockedKey = ["notify", "model", "model_provider", "model_catalog_json", "openai_base_url", "chatgpt_base_url", "base_url"].contains(key)
+                let blockedKey = ["notify", "model", "model_provider", "model_catalog_json", "openai_base_url", "chatgpt_base_url", "base_url", "sandbox_mode", "approval_policy", "default_permissions"].contains(key)
                     || key.hasSuffix("_base_url") || key.hasSuffix("_catalog_json")
                 let blockedValue = lower.contains("127.0.0.1") || lower.contains("localhost") || lower.contains("10100") || lower.contains("opencodex")
                 if !t.isEmpty, !t.hasPrefix("#"), !blockedKey, !blockedValue {
@@ -400,18 +400,17 @@ enum Paths {
         return "\(parts[0]) = \"\(codex.appendingPathComponent(path).path)\""
     }
 
-    /// Folders that macOS keeps in iCloud when Desktop and Documents sync is on. Files there go offline, and every read
-    /// of one waits for a download, so AstroHunter offers to move projects out of them.
-    static var cloudFolders: [String] {
-        var out: [String] = []
-        if FileManager.default.fileExists(atPath: home + "/Library/Mobile Documents/com~apple~CloudDocs/Documents") {
-            out += [home + "/Documents", home + "/Desktop", home + "/Library/Mobile Documents"]
-        }
-        if let test = UserDefaults.standard.string(forKey: "cloudFolderForTest") { out.append(test) }
-        return out
+    /// Whether a path sits inside a folder macOS keeps in iCloud (iCloud Drive, or Desktop/Documents when synced).
+    /// Checks path prefixes first so paths under ~/AstroHunter never touch ~/Library/Mobile Documents or trigger macOS
+    /// iCloud Drive permission prompts.
+    static func inCloud(_ path: String) -> Bool {
+        func inside(_ folder: String) -> Bool { path == folder || path.hasPrefix(folder + "/") }
+        if let test = UserDefaults.standard.string(forKey: "cloudFolderForTest"), inside(test) { return true }
+        if inside(home + "/Library/Mobile Documents") { return true }
+        guard inside(home + "/Documents") || inside(home + "/Desktop") else { return false }
+        if (try? URL(fileURLWithPath: path).resourceValues(forKeys: [.isUbiquitousItemKey]))?.isUbiquitousItem == true { return true }
+        return FileManager.default.fileExists(atPath: home + "/Library/Mobile Documents/com~apple~CloudDocs/Documents")
     }
-
-    static func inCloud(_ path: String) -> Bool { cloudFolders.contains { path == $0 || path.hasPrefix($0 + "/") } }
 
     /// Where projects go when they leave iCloud: the chosen projects folder if it is on this Mac, else ~/AstroHunter.
     static var localProjectsHome: URL {

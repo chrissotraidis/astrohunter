@@ -994,6 +994,8 @@ private struct PrivacyTable: View {
             Hairline()
             row("key", "Keys", "in a file only you can read")
             Hairline()
+            row("folder", "Agent files", "reads and writes stay inside the open project folder")
+            Hairline()
             row("bubble.left", "Messages and pictures", "to the model you chose, through the engine", to: "Model provider")
             Hairline()
             row("magnifyingglass", "A position or search words", "to the archive asked, and nothing else", to: "Archives")

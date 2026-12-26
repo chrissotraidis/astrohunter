@@ -55,6 +55,8 @@ final class ProjectStore: ObservableObject {
     /// Code or the tools in another harness. A project the person removed from the list stays off it.
     func adoptNew() {
         let home = Paths.projectsHome.path
+        // Never enumerate the user's home folder itself (would touch Desktop, Documents, Music, etc.).
+        if URL(fileURLWithPath: home).standardizedFileURL.path == URL(fileURLWithPath: Paths.home).standardizedFileURL.path { return }
         let removed = Set((UserDefaults.standard.stringArray(forKey: "removedProjects") ?? []).map(Self.identity))
         // Only folders made since this was added: before, a project taken off the list was not remembered, and it
         // should not come back.

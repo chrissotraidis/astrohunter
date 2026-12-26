@@ -128,6 +128,12 @@ final class BasicsTests: XCTestCase {
         openai_base_url = "http://127.0.0.1:10100/v1"
         model_catalog_json = "opencodex-catalog.json"
         model_reasoning_effort = "medium"
+        sandbox_mode = "danger-full-access"
+        approval_policy = "on-request"
+        default_permissions = "custom"
+
+        [permissions.custom]
+        extends = ":danger-full-access"
 
         [model_providers.opencodex]
         base_url = "http://localhost:10100/v1"
@@ -151,7 +157,7 @@ final class BasicsTests: XCTestCase {
         XCTAssertTrue(clean.contains("memories = false"))
         XCTAssertTrue(clean.contains("[plugins.astrohunter]"))
         XCTAssertTrue(clean.contains("inherit = \"core\""))
-        for forbidden in ["opencodex", "127.0.0.1", "localhost", "10100", "[model_providers", "[profiles", "base_url", "catalog_json"] {
+        for forbidden in ["opencodex", "127.0.0.1", "localhost", "10100", "[model_providers", "[profiles", "base_url", "catalog_json", "sandbox_mode", "approval_policy", "default_permissions", "[permissions"] {
             XCTAssertFalse(clean.lowercased().contains(forbidden), "Found forbidden token \(forbidden) in sanitized config")
         }
 
@@ -375,6 +381,7 @@ final class BasicsTests: XCTestCase {
         _ = await runTurn("Next step")
         let logged = try String(contentsOf: argsLog, encoding: .utf8).split(separator: "\n")
         XCTAssertEqual(logged.count, 2)
+        XCTAssertTrue(logged[0].contains("--restricted"))
         XCTAssertFalse(logged[0].contains("--resume"))
         XCTAssertTrue(logged[1].contains("--resume"))
         XCTAssertTrue(logged[1].contains("sess-live-1"))
@@ -767,5 +774,61 @@ extension BasicsTests {
         XCTAssertEqual(failed.stages.first { $0.id == "clear" }?.state, .failed)
         XCTAssertEqual(failed.gates.first { $0.id == "G5" }?.state, .failed)
         XCTAssertTrue(failed.nextStepTitle.contains("Clear"))
+    }
+
+    /// Codex engine arguments disable shell snapshots and define named permission profiles blocking reads across `~`.
+    func testCodexEngineArgumentsIncludeReadConfinementProfiles() {
+        let home = "/Users/example"
+        let insideHome = home + "/Library/Application Support/AstroHunter/engine/codex"
+        let args = Engine.engineArguments(
+            codexBinary: insideHome,
+            toolsBinary: "/opt/astrohunter/astrohunter-tools",
+            extraServers: [],
+            withPermissionProfiles: true,
+            home: home
+        )
+        XCTAssertTrue(args.contains("features.memories=false"))
+        XCTAssertTrue(args.contains("features.shell_snapshot=false"))
+        XCTAssertTrue(args.contains("default_permissions=\"astrohunter\""))
+        XCTAssertTrue(args.contains("permissions.astrohunter.extends=\":workspace\""))
+        XCTAssertTrue(args.contains("permissions.astrohunter_readonly.extends=\":read-only\""))
+        let wsFs = args.first { $0.hasPrefix("permissions.astrohunter.filesystem=") } ?? ""
+        XCTAssertTrue(wsFs.contains("\"~\"=\"deny\""))
+        XCTAssertTrue(wsFs.contains("\":workspace_roots\"=\"write\""))
+        XCTAssertTrue(wsFs.contains("\"\(home)/Library/Application Support/AstroHunter/engine\"=\"read\""))
+
+        // A codex binary outside home (e.g. Homebrew) needs no home-dir read exception.
+        let brewArgs = Engine.engineArguments(
+            codexBinary: "/opt/homebrew/bin/codex",
+            toolsBinary: "/opt/astrohunter/astrohunter-tools",
+            extraServers: [],
+            withPermissionProfiles: true,
+            home: home
+        )
+        let brewFs = brewArgs.first { $0.hasPrefix("permissions.astrohunter.filesystem=") } ?? ""
+        XCTAssertEqual(brewFs, "permissions.astrohunter.filesystem={\"~\"=\"deny\",\":workspace_roots\"=\"write\"}")
+
+        // Legacy fallback omits permission profile flags cleanly.
+        let legacy = Engine.engineArguments(
+            codexBinary: "/opt/homebrew/bin/codex",
+            toolsBinary: "/opt/astrohunter/astrohunter-tools",
+            extraServers: [],
+            withPermissionProfiles: false,
+            home: home
+        )
+        XCTAssertFalse(legacy.contains { $0.hasPrefix("default_permissions=") || $0.hasPrefix("permissions.") })
+    }
+
+    /// Paths under ~/AstroHunter are never flagged as iCloud and require no Mobile Documents probe; Mobile Documents is flagged directly.
+    func testInCloudMatchesMobileDocumentsWithoutFlaggingLocalProjects() {
+        let prev = getenv("ASTROHUNTER_HOME").map { String(cString: $0) }
+        let fakeHome = FileManager.default.temporaryDirectory.appendingPathComponent("ah-home-\(UUID().uuidString)").path
+        setenv("ASTROHUNTER_HOME", fakeHome, 1)
+        defer {
+            if let prev { setenv("ASTROHUNTER_HOME", prev, 1) } else { unsetenv("ASTROHUNTER_HOME") }
+        }
+        XCTAssertFalse(Paths.inCloud(fakeHome + "/AstroHunter/tic-1504460"))
+        XCTAssertFalse(Paths.inCloud(fakeHome + "/GitHub/astrohunter"))
+        XCTAssertTrue(Paths.inCloud(fakeHome + "/Library/Mobile Documents/com~apple~CloudDocs/AstroHunter"))
     }
 }
