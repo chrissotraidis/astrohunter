@@ -173,3 +173,49 @@ def test_agent_runs_end_to_end_over_real_local_http_socket(tmp_path, monkeypatch
     assert recorded["calls"] == 2
     assert recorded["input_tokens"] == 1200
     assert recorded["output_tokens"] == 65
+
+
+def test_synced_by_does_not_probe_icloud_for_local_projects(tmp_path, monkeypatch):
+    """Projects under ~/AstroHunter never touch ~/Library/Mobile Documents (which can trigger macOS TCC prompts)."""
+    fake_home = tmp_path / "home"
+    local_proj = fake_home / "AstroHunter" / "tic-1504460"
+    local_proj.mkdir(parents=True)
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: fake_home))
+    for var in ("OneDrive", "OneDriveConsumer", "OneDriveCommercial"):
+        monkeypatch.delenv(var, raising=False)
+
+    probed: list[Path] = []
+    real_exists = Path.exists
+
+    def spy_exists(self: Path, *args, **kwargs):
+        probed.append(self)
+        return real_exists(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "exists", spy_exists)
+
+    assert project.synced_by(local_proj) == ""
+    assert not any("Mobile Documents" in str(p) for p in probed)
+
+    # Paths inside Mobile Documents are detected by prefix without probing the filesystem.
+    probed.clear()
+    icloud_proj = fake_home / "Library" / "Mobile Documents" / "com~apple~CloudDocs" / "tic-1504460"
+    assert project.synced_by(icloud_proj) == "iCloud"
+    assert not probed
+
+    # Desktop/Documents only check iCloud sync when the target path itself sits inside Desktop or Documents.
+    cloud_docs = fake_home / "Library" / "Mobile Documents" / "com~apple~CloudDocs" / "Documents"
+    cloud_docs.mkdir(parents=True)
+    desktop_proj = fake_home / "Desktop" / "tic-1504460"
+    assert project.synced_by(desktop_proj) == "iCloud"
+    assert any("Mobile Documents" in str(p) for p in probed)
+
+
+def test_read_source_saved_page_blocks_path_traversal(tmp_path):
+    """Saved Sources page reads stay strictly inside sources/pages/ and reject path separators or traversal."""
+    import pytest
+
+    root = str(tmp_path / "traversal-proj")
+    Project.create(root, "TIC 1504460", "Check saved pages")
+    for bad in ("page-../private/state/project.json", "page-..\\private\\state\\project.json", "page-foo..bar"):
+        with pytest.raises(ValueError, match="sources/pages"):
+            server.read_source(root, bad)

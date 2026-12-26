@@ -1,6 +1,6 @@
 # Extensive Harness & Tool Testing Loop
 
-A repeatable, multi-stage testing and soak loop for verifying AstroHunter's desktop harnesses (`Engine`, `ToolsClient`, `ClaudeHarness`, `ChatModel`, `TimedResearch`), the 90-tool Python MCP server (`astrohunter-tools`), and live archive integrations.
+A repeatable, multi-stage testing and soak loop for verifying AstroHunter's desktop harnesses (`Engine`, `ToolsClient`, `ClaudeHarness`, `LocalHarness`, `ChatModel`, `TimedResearch`), the 91-tool Python MCP server (`astrohunter-tools`), and live archive integrations.
 
 ## Goals
 
@@ -14,7 +14,7 @@ Run stages in order. Stop and fix any failure, add a regression test for the roo
 
 ### Stage 1 — Static, Parity & Authorship Gate
 - `scripts/check_human_authors.sh` (human-only commit authorship).
-- `uv run pytest tests/test_fake_engine.py tests/test_app_spacing.py tests/test_docs_links.py -q` (exact MCP-to-Toolbox parity across all 90 shared tools, SwiftUI spacing tokens, and docs links).
+- `uv run pytest tests/test_fake_engine.py tests/test_app_spacing.py tests/test_docs_links.py -q` (exact MCP-to-Toolbox parity across all 91 shared tools, SwiftUI spacing tokens, and docs links).
 - Live MCP `tools/list` schema audit over stdio (validates every tool has a name, description, and valid JSON Schema object).
 
 ### Stage 2 — Python Suite & MCP Stdio Subprocess Soak
@@ -31,7 +31,7 @@ Run stages in order. Stop and fix any failure, add a regression test for the roo
 - Verify zero corrupt `fake-threads.json`, zero leaked processes after teardown, and clean stderr.
 
 ### Stage 4 — Swift Harness Soak & Fault Injection
-- Build and run the full Swift test suite (`cd app && swift test`), including `HarnessSoakTests` and `ChatScrollTests`:
+- Build and run the full Swift test suite (`cd app && swift test`), including `HarnessSoakTests`, `LocalHarnessTests`, and `ChatScrollTests`:
   - **ClaudeHarness soak:** 500-delta streaming turn verifying `threads.json` is written only on session/turn transitions (not per token), rapid interrupt + immediate restart verifying zero stale `terminationHandler` corruption, grandchild process holding stdout/stderr open verifying bounded drain without hanging `turn/completed`, split UTF-8 and partial NDJSON chunks, concurrent `signIn` cancellation, and `stopAll()` clean process teardown.
   - **Engine & ToolsClient soak:** concurrent `callTool` auto-restart coalescing, `stop()` draining pending continuations without hangs, stale process termination ignored after restart, broken-pipe write recovery, startup timeout on a hung child binary, and `ChatModel` state reset on Codex crash/restart.
   - **TimedResearch soak:** multi-turn 429 retry counter reset on success, bounded post-deadline failure cap, and stale-snapshot safety across `await`.

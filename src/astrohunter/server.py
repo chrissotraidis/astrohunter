@@ -1153,7 +1153,15 @@ def read_source(project: str = "", url: str = "", start: int = 0) -> dict:
     if not url.strip():
         raise ValueError("Give a source URL to read.")
     p = Project(project).check() if project.strip() else None
-    saved = p.path("sources", "pages", url) if (p is not None and url.startswith("page-") and "/" not in url) else None
+    saved = None
+    if p is not None and url.startswith("page-"):
+        if "/" in url or "\\" in url or ".." in url:
+            raise ValueError("Saved source names must be plain filenames inside sources/pages/.")
+        pages_dir = p.path("sources", "pages").resolve()
+        candidate = (pages_dir / url).resolve()
+        if not candidate.is_relative_to(pages_dir):
+            raise ValueError("Saved source names must stay inside sources/pages/.")
+        saved = candidate
     if p is None and url.startswith("page-"):
         raise ValueError("Reading a saved Sources page requires a project folder.")
     from . import spoilers

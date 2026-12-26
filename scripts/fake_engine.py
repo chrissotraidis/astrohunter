@@ -232,6 +232,18 @@ class Engine:
     def plugin_installed(self, p):
         return {"marketplaces": []}
 
+    def permissionProfile_list(self, p):
+        data = [
+            {"id": ":read-only", "description": None, "allowed": True},
+            {"id": ":workspace", "description": None, "allowed": True},
+            {"id": ":danger-full-access", "description": None, "allowed": True},
+        ]
+        if self.settings.get("default_permissions"):
+            for pid in ("astrohunter", "astrohunter_readonly"):
+                if f"permissions.{pid}.extends" in self.settings:
+                    data.append({"id": pid, "description": None, "allowed": True})
+        return {"data": data, "nextCursor": None}
+
     # -- AstroHunter's tools, which are real
 
     def tool_server(self) -> Talk:
@@ -272,7 +284,8 @@ class Engine:
 
     def thread_start(self, p):
         now = int(time.time())
-        asked = p.get("sandbox", "read-only")
+        perm = p.get("permissions")
+        asked = p.get("sandbox") or ("workspace-write" if perm == "astrohunter" else "read-only")
         t = {"id": str(uuid.uuid4()), "cwd": p.get("cwd") or os.getcwd(), "preview": "", "name": None, "ephemeral": bool(p.get("ephemeral")),
              "archived": False, "model": p.get("model") or MODELS[0]["id"], "createdAt": now, "updatedAt": now, "source": "vscode",
              "modelProvider": "openai", "turns": [], "goal": None}
@@ -280,8 +293,11 @@ class Engine:
         self.save()
         self.say({"method": "thread/started", "params": {"thread": self.shown(t)}})
         sandbox = {"type": "workspaceWrite", "writableRoots": [], "networkAccess": False} if asked == "workspace-write" else {"type": "readOnly", "networkAccess": False}
-        return {"thread": self.shown(t), "model": t["model"], "modelProvider": "openai", "cwd": t["cwd"],
-                "approvalPolicy": p.get("approvalPolicy", "on-request"), "sandbox": sandbox, "reasoningEffort": "medium"}
+        out = {"thread": self.shown(t), "model": t["model"], "modelProvider": "openai", "cwd": t["cwd"],
+               "approvalPolicy": p.get("approvalPolicy", "on-request"), "sandbox": sandbox, "reasoningEffort": "medium"}
+        if perm:
+            out["activePermissionProfile"] = {"id": perm, "extends": ":workspace" if perm == "astrohunter" else ":read-only"}
+        return out
 
     def thread_resume(self, p):
         t = self.thread(p)

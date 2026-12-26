@@ -28,7 +28,8 @@ from fake_engine import Talk  # noqa: E402
 REPO = Path(__file__).resolve().parent.parent
 KEEP = ("shell_environment_policy", "features", "plugins", "marketplaces")
 BLOCKED_KEYS = frozenset(
-    {"notify", "model", "model_provider", "model_catalog_json", "openai_base_url", "chatgpt_base_url", "base_url"}
+    {"notify", "model", "model_provider", "model_catalog_json", "openai_base_url", "chatgpt_base_url", "base_url",
+     "sandbox_mode", "approval_policy", "default_permissions"}
 )
 BLOCKED_VALUES = ("127.0.0.1", "localhost", "10100", "opencodex")
 
@@ -159,6 +160,7 @@ def engine(args) -> None:
         d.mkdir(parents=True, exist_ok=True)
     cmd = [codex, "app-server",
            "-c", "features.memories=false",
+           "-c", "features.shell_snapshot=false",
            "-c", f"mcp_servers.astrohunter.command={toml(tools_binary())}",
            "-c", "mcp_servers.astrohunter.args=[]",
            "-c", "mcp_servers.astrohunter.startup_timeout_sec=60",
@@ -189,7 +191,7 @@ def engine(args) -> None:
             if not cursor:
                 break
         print(f"ok    {len(models)} models listed:", ", ".join(m["id"] for m in models))
-        service = ask(t, "thread/start", {"cwd": str(home), "ephemeral": True, "approvalPolicy": "never"})
+        service = ask(t, "thread/start", {"cwd": str(work), "ephemeral": True, "approvalPolicy": "never", "sandbox": "read-only"})
         print("ok    the service thread:", json.dumps({k: v for k, v in service.items() if k != "thread"})[:500])
         status = ask(t, "mcpServerStatus/list", wait=120)
         ours = next((s for s in status.get("data", []) if s.get("name") == "astrohunter"), {})

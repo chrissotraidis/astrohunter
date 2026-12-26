@@ -34,7 +34,7 @@ Exit 0 means found did not fall and missed, false promotions and abstentions did
 
 ## What only a person can check
 
-Signing in with ChatGPT in the browser, a real API key, Claude Code, a second screen, Gatekeeper on a downloaded disk image, and whether the words make sense to someone new.
+Signing in with ChatGPT in the browser, a real API key, Claude Code, a local model server (such as Ollama with Tyche-1), a second screen, Gatekeeper on a downloaded disk image, and whether the words make sense to someone new.
 
 ## What is not checked by anything yet
 

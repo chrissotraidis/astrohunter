@@ -162,14 +162,25 @@ def synced_by(path: Path) -> str:
     """The service that keeps this folder in the cloud, where files go offline: iCloud on a Mac (Desktop and Documents
     sync, or iCloud Drive) or OneDrive on Windows. Empty when the folder stays on this computer."""
     home = Path.home()
-    cloud = {home / "Library" / "Mobile Documents": "iCloud"}
-    if (home / "Library" / "Mobile Documents" / "com~apple~CloudDocs" / "Documents").exists():
-        cloud |= {home / "Documents": "iCloud", home / "Desktop": "iCloud"}
-    # Windows names the person's OneDrive folders in these variables. Documents and Desktop move inside them when synced.
-    cloud |= {Path(os.environ[name]).resolve(): "OneDrive" for name in ("OneDrive", "OneDriveConsumer", "OneDriveCommercial")
-              if os.environ.get(name)}
     path = path.resolve()
-    return next((service for folder, service in cloud.items() if path == folder or folder in path.parents), "")
+
+    def inside(folder: Path) -> bool:
+        return path == folder or folder in path.parents
+
+    # Check path prefixes first so projects under ~/AstroHunter never probe ~/Library/Mobile Documents (which can
+    # trigger macOS iCloud Drive permission prompts).
+    if inside(home / "Library" / "Mobile Documents"):
+        return "iCloud"
+    if (inside(home / "Documents") or inside(home / "Desktop")) and (
+        home / "Library" / "Mobile Documents" / "com~apple~CloudDocs" / "Documents"
+    ).exists():
+        return "iCloud"
+    # Windows names the person's OneDrive folders in these variables. Documents and Desktop move inside them when synced.
+    for name in ("OneDrive", "OneDriveConsumer", "OneDriveCommercial"):
+        if value := os.environ.get(name):
+            if inside(Path(value).resolve()):
+                return "OneDrive"
+    return ""
 
 
 def new_folder(project: str | Path) -> Path:
